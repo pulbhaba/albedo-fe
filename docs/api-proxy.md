@@ -94,5 +94,6 @@ Notes for that change:
 - Remove the old `^/(oauth2|public|user|admin)` and
   `^/(novels|library|manuscripts)` locations. Otherwise reloading `/library`,
   `/novels/<id>`, or `/admin/requests` returns API responses instead of the app.
-- Deploy it together with (or before) a frontend release that includes the
-  `/api` prefix; an older frontend calls unprefixed paths and would break.
+- Deploy it together with the frontend release that includes the `/api`
+  prefix, not before it: older frontends call the unprefixed paths this change
+  removes, and this frontend needs the `/api` locations.

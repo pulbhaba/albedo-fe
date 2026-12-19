@@ -50,7 +50,7 @@ import AppAlert from '@/components/AppAlert.vue'
 import AppButton from '@/components/AppButton.vue'
 import AuthLayout from '@/components/AuthLayout.vue'
 import FormField from '@/components/FormField.vue'
-import { homeRouteFor, safeRedirectTarget } from '@/router/access'
+import { homeRouteFor, resolveAccess, safeRedirectTarget } from '@/router/access'
 import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
@@ -64,6 +64,20 @@ const errorMessage = ref('')
 const submitting = ref(false)
 
 const redirectTarget = computed(() => safeRedirectTarget(route.query.redirect))
+/** The redirect target when the user's roles allow it, otherwise their home page. */
+function landingPath (): string {
+  const target = redirectTarget.value
+  if (target) {
+    const resolved = router.resolve(target)
+    const session = { isAuthenticated: true, roles: authStore.roles }
+    if (resolveAccess({ fullPath: resolved.fullPath, meta: resolved.meta }, session) === true) {
+      return target
+    }
+  }
+
+  return homeRouteFor(authStore.roles)
+}
+
 const redirectQuery = computed(() => redirectTarget.value ? { redirect: redirectTarget.value } : {})
 const notice = computed(() => {
   if (route.query.reason === 'expired') {
@@ -83,7 +97,7 @@ async function handleLogin (): Promise<void> {
 
   try {
     await authStore.login({ username: username.value.trim(), password: password.value })
-    await router.replace(redirectTarget.value || homeRouteFor(authStore.roles))
+    await router.replace(landingPath())
   } catch {
     errorMessage.value = t('login.errorMessage')
   } finally {

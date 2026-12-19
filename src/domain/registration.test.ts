@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  ACCOUNT_CONFLICT_MESSAGE,
   PASSWORD_RULE,
   RegistrationForm,
   registrationErrorFromApi,
@@ -67,6 +68,25 @@ describe('sign-up service errors', () => {
       displayName: 'Display name must be at most 50 characters.'
     })
     expect(registrationErrorFromApi(apiError(400, 'emailAddress must be a valid email address.')).emailAddress).toBeTruthy()
+  })
+
+  it('shows a taken email address as taken, not as invalid', () => {
+    expect(registrationErrorFromApi(apiError(409, 'This email address is already used by another account.'))).toEqual({
+      emailAddress: 'This email address is already used by another account.'
+    })
+  })
+
+  it('places a duplicate username conflict on the username field', () => {
+    expect(registrationErrorFromApi(apiError(409, 'This username is already taken.'))).toEqual({
+      username: 'This username is already taken.'
+    })
+  })
+
+  it('shows a generic conflict as a form-level error', () => {
+    expect(registrationErrorFromApi(apiError(409, 'An account with these details already exists.'))).toEqual({
+      form: 'An account with these details already exists.'
+    })
+    expect(registrationErrorFromApi(apiError(409))).toEqual({ form: ACCOUNT_CONFLICT_MESSAGE })
   })
 
   it('falls back to a form-level message', () => {

@@ -96,22 +96,32 @@ export function validateRegistration (form: RegistrationForm): RegistrationError
   return errors
 }
 
+export const ACCOUNT_CONFLICT_MESSAGE = 'An account with this username or email address already exists.'
+
 /**
  * Places an auth service error message next to the field it concerns. The
- * service reports one problem at a time as `{ message }`.
+ * service reports one problem at a time as `{ message }`: 400 for invalid
+ * input and 409 when the username or email address is already taken. Messages
+ * other than the invalid-format ones are shown as the service wrote them.
  */
 export function registrationErrorFromApi (error: unknown): RegistrationErrors {
   const response = (error as { response?: { status?: number, data?: unknown } } | undefined)?.response
   const data = response?.data as { message?: unknown } | string | undefined
   const message = typeof data === 'string'
     ? data
-    : typeof data?.message === 'string' ? data.message : ''
+    : typeof data?.message === 'string' ? data.message.trim() : ''
 
   if (!response) {
     return { form: 'Could not reach the sign-up service. Check your connection and try again.' }
   }
 
-  if (!message || response.status === undefined || response.status >= 500) {
+  const status = response.status
+
+  if (status === 409 && !message) {
+    return { form: ACCOUNT_CONFLICT_MESSAGE }
+  }
+
+  if (!message || status === undefined || status >= 500) {
     return { form: 'Could not create your account. Please try again.' }
   }
 
@@ -123,8 +133,12 @@ export function registrationErrorFromApi (error: unknown): RegistrationErrors {
     return { displayName: message.replace(/^displayName/, 'Display name') }
   }
 
-  if (/emailAddress|email/i.test(message)) {
+  if (/^emailAddress must be a valid email address/.test(message)) {
     return { emailAddress: 'Enter a valid email address.' }
+  }
+
+  if (/email/i.test(message)) {
+    return { emailAddress: message.replace(/^emailAddress/, 'Email address') }
   }
 
   if (/username/i.test(message)) {

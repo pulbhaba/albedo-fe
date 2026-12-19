@@ -15,15 +15,16 @@ Registration grants `ROLE_USER`. An administrator grants `ROLE_EDITOR` by
 approving a writer request; new roles apply after the next sign-in or token
 refresh. Reading requires sign-in.
 
-After signing in, the app opens the `redirect` target when one is present
-(only same-origin app paths are accepted), otherwise the first home page in the
+After signing in, the app opens the `redirect` target when one is present and
+the user's roles allow it (only same-origin app paths are accepted), otherwise the first home page in the
 table above that the user's roles allow. A user with only `ROLE_ADMIN` sees only
 the admin area; a user with only `ROLE_EDITOR` sees only the writing area.
 
 ## Routes
 
-`requiresRoles` lists every role a route needs; the guard in
-`src/router/access.ts` checks them. A signed-out visitor is sent to
+Routes are defined in `src/router/routes.ts`. `requiresRoles` lists every role
+a route needs; the guard in `src/router/access.ts` checks them, and
+`src/router/access.test.ts` runs the role matrix against the real route table. A signed-out visitor is sent to
 `/login?redirect=<path>`; a signed-in user without the roles sees `/forbidden`.
 
 | Path | View | Required roles |

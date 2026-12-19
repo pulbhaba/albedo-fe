@@ -21,10 +21,13 @@
         Once approved, sign in again and <strong class="text-gray-1">My novels</strong> appears in the menu.
       </p>
 
-      <AppAlert v-if="pendingRoleRequest" tone="info" title="Request pending">
+      <AppAlert v-if="latestStatus === 'PENDING'" tone="info" title="Request pending">
         An administrator will review your request.
       </AppAlert>
-      <AppAlert v-else-if="rejectedRoleRequest" tone="warning" title="Your last request was declined">
+      <AppAlert v-else-if="latestStatus === 'APPROVED'" tone="success" title="Your request was approved">
+        Refresh your access, or sign out and sign in again, to start writing.
+      </AppAlert>
+      <AppAlert v-else-if="latestStatus === 'REJECTED'" tone="warning" title="Your last request was declined">
         You can send a new request.
       </AppAlert>
 
@@ -32,8 +35,11 @@
         {{ roleRequestMessage }}
       </AppAlert>
 
+      <AppButton v-if="latestStatus === 'APPROVED'" :loading="refreshingAccess" @click="refreshAccess">
+        {{ refreshingAccess ? 'Refreshing access…' : 'Refresh access' }}
+      </AppButton>
       <AppButton
-        v-if="!pendingRoleRequest"
+        v-else-if="latestStatus !== 'PENDING'"
         :loading="roleRequestSubmitting"
         @click="requestEditorRole"
       >
@@ -46,6 +52,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 
 import {
   createEditorRoleRequest,
@@ -62,6 +69,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
+const router = useRouter()
 const { canManageManuscripts } = storeToRefs(authStore)
 
 const roleRequests = ref<RoleRequest[]>([])
@@ -70,12 +78,11 @@ const roleRequestSubmitting = ref(false)
 const roleRequestMessage = ref('')
 const roleRequestError = ref(false)
 
-const pendingRoleRequest = computed(() => {
-  return roleRequests.value.find((request) => request.status === ROLE_REQUEST_STATUS.PENDING)
-})
-const rejectedRoleRequest = computed(() => {
-  return roleRequests.value.find((request) => request.status === ROLE_REQUEST_STATUS.REJECTED)
-})
+const refreshingAccess = ref(false)
+
+// The service lists requests newest first; only the latest one describes the
+// user's current state.
+const latestStatus = computed(() => roleRequests.value[0]?.status ?? null)
 
 async function loadRoleRequestStatus (): Promise<void> {
   if (canManageManuscripts.value) {
@@ -95,7 +102,7 @@ async function loadRoleRequestStatus (): Promise<void> {
 }
 
 async function requestEditorRole (): Promise<void> {
-  if (pendingRoleRequest.value || roleRequestSubmitting.value) {
+  if (latestStatus.value === ROLE_REQUEST_STATUS.PENDING || roleRequestSubmitting.value) {
     return
   }
 
@@ -112,6 +119,33 @@ async function requestEditorRole (): Promise<void> {
     roleRequestMessage.value = getApiErrorMessage(error, 'Could not request writer access.')
   } finally {
     roleRequestSubmitting.value = false
+  }
+}
+
+/** A token refresh loads the account's current roles, including an approved writer role. */
+async function refreshAccess (): Promise<void> {
+  if (refreshingAccess.value) {
+    return
+  }
+
+  refreshingAccess.value = true
+  roleRequestMessage.value = ''
+  roleRequestError.value = false
+
+  try {
+    await authStore.refreshToken()
+    if (canManageManuscripts.value) {
+      await router.push({ name: 'Writing' })
+      return
+    }
+
+    roleRequestError.value = true
+    roleRequestMessage.value = 'Writer access is not active yet. Sign out and sign in again.'
+  } catch {
+    roleRequestError.value = true
+    roleRequestMessage.value = 'Could not refresh your access. Sign out and sign in again.'
+  } finally {
+    refreshingAccess.value = false
   }
 }
 
