@@ -22,6 +22,7 @@ page always returns the app.
 | `/api/library...` | novels | `/library...` |
 | `/api/moderation...` | novels | `/moderation...` |
 | `/api/manuscripts...` | novels | `/manuscripts...` |
+| `/api/covers/...` | novels | `/covers/...` |
 
 A path matches when the first segment after `/api/` is exactly one of the names
 above (`/api/novels` and `/api/novels/1` match, `/api/novelsx` does not). No
@@ -29,8 +30,17 @@ unprefixed API path is proxied. Any other path is served by the app, which
 falls back to `index.html` so the router can render the page or its 404 page.
 
 The production Nginx configuration in the infrastructure repository routes the
-same novels paths, including `genres` and `moderation`. If the genre list
-cannot be loaded, the catalog hides its genre filter and keeps working.
+same novels paths, including `genres`, `moderation`, and `covers`
+(albedo-infrastructure#28). If the genre list cannot be loaded, the catalog
+hides its genre filter and keeps working.
+
+`/api/covers/{novelId}/{sha256}.{ext}` is loaded by plain `<img>` tags, without
+a bearer token: novel responses carry `coverImageUrl` as a path relative to the
+novels service (`/covers/...`), and the app prefixes it with the novels API
+base. Cover uploads
+(`PUT /api/manuscripts/{id}/cover`) send up to 2 MiB, which is above the Nginx
+default request body limit of 1 MiB; the novels location needs
+`client_max_body_size 3m`.
 
 The auth service endpoints the frontend calls today are `/oauth2/token`,
 `/oauth2/revoke`, `/user/logout`, `/user/me`, `/user/me/password`,
@@ -74,7 +84,8 @@ location ~ ^/api/(oauth2|public|user|admin)(/|$) {
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 
-location ~ ^/api/(novels|library|manuscripts)(/|$) {
+location ~ ^/api/(novels|genres|library|manuscripts|moderation|covers)(/|$) {
+    client_max_body_size 3m;
     rewrite ^/api/(.*)$ /$1 break;
     proxy_pass http://novels-api:8000;
     proxy_http_version 1.1;
