@@ -5,7 +5,7 @@
 
 const API_PREFIX = '/api'
 const AUTH_PATHS = ['oauth2', 'public', 'user', 'admin']
-const NOVELS_PATHS = ['novels', 'genres', 'library', 'manuscripts']
+const NOVELS_PATHS = ['novels', 'genres', 'library', 'manuscripts', 'moderation']
 
 function apiContext (paths) {
   return `^${API_PREFIX}/(${paths.join('|')})(/|$)`

@@ -106,12 +106,16 @@ relation a favorite (`/library/{novelId}/favorite`).
   is "Start reading" (chapter 1) or "Continue reading · Chapter N" when this
   browser has a last-read chapter for the signed-in user that is still
   published. The library toggle sends `PUT` or `DELETE
-  /api/library/{novelId}/favorite`; its state comes from `GET /api/library`.
+  /api/library/{novelId}/favorite`; its state comes from `GET /api/library`,
+  and it stays disabled until that state is known (an error with "Try again"
+  when the library cannot be loaded). After a change the library count is
+  reloaded from the novel.
   A `404` shows "Novel not found".
 - **Chapter reader** (`/novels/:novelId/chapters/:chapterId`): the chapter
   number and title, the body as plain-text paragraphs (split at blank lines,
   never parsed as HTML), previous/next links above and below the text, a table
-  of contents drawer, and ←/→ shortcuts (ignored while typing or while a
+  of contents drawer (a modal dialog: Tab stays inside it and the page behind
+  is inert), and ←/→ shortcuts (ignored while typing or while a
   drawer is open). Each chapter change scrolls to the top; an answer for a
   chapter the reader has already left is discarded. The latest published
   chapter ends with "End of published chapters — check back soon". Reader

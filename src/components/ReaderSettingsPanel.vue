@@ -23,9 +23,9 @@
         <button
           type="button"
           :class="optionClass(false)"
-          :disabled="modelValue.fontSize <= FONT_SIZES[0]"
+          :aria-disabled="atSmallest ? 'true' : undefined"
           aria-label="Smaller text"
-          @click="update({ fontSize: stepFontSize(modelValue.fontSize, -1) })"
+          @click="stepSize(-1)"
         >
           A−
         </button>
@@ -33,9 +33,9 @@
         <button
           type="button"
           :class="optionClass(false)"
-          :disabled="modelValue.fontSize >= FONT_SIZES[FONT_SIZES.length - 1]"
+          :aria-disabled="atLargest ? 'true' : undefined"
           aria-label="Larger text"
-          @click="update({ fontSize: stepFontSize(modelValue.fontSize, 1) })"
+          @click="stepSize(1)"
         >
           A+
         </button>
@@ -98,6 +98,8 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import {
   DEFAULT_READER_SETTINGS,
   FONT_SIZES,
@@ -116,9 +118,22 @@ function update (changes: Partial<ReaderSettings>): void {
   emit('update:modelValue', { ...props.modelValue, ...changes })
 }
 
+// The size buttons use aria-disabled rather than disabled at the ends of the
+// scale, so a keyboard user's focus stays on the button.
+const atSmallest = computed(() => props.modelValue.fontSize <= FONT_SIZES[0])
+const atLargest = computed(() => props.modelValue.fontSize >= FONT_SIZES[FONT_SIZES.length - 1])
+
+function stepSize (direction: 1 | -1): void {
+  if ((direction < 0 && atSmallest.value) || (direction > 0 && atLargest.value)) {
+    return
+  }
+
+  update({ fontSize: stepFontSize(props.modelValue.fontSize, direction) })
+}
+
 function optionClass (selected: boolean): string {
   return [
-    'rounded-md border px-3 py-2 font-medium transition disabled:cursor-not-allowed disabled:opacity-40',
+    'rounded-md border px-3 py-2 font-medium transition aria-disabled:cursor-not-allowed aria-disabled:opacity-40',
     selected ? 'border-blue-2 bg-blue-2/15' : 'border-[color:var(--reader-border)] hover:bg-[color:var(--reader-surface)]'
   ].join(' ')
 }

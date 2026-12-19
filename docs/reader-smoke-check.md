@@ -25,8 +25,8 @@ mocked API data.
 6. Tab to a card and press Enter: the novel page opens.
 7. Open `/novels?genre=not-a-genre`: the genre is dropped and the full list
    shows. Stop the novels service and reload: an error with **Try again**.
-8. If `GET /api/genres` is not routed (older web server configuration), the
-   genre filter is hidden and the catalog still works.
+8. If `GET /api/genres` fails, the genre filter is hidden and the catalog
+   still works.
 
 ## Novel page (`/novels/:novelId`)
 
@@ -34,8 +34,11 @@ mocked API data.
    catalog search), status, chapter count, "In libraries" count, last update,
    and the synopsis with its line breaks. No HTML in the synopsis is rendered.
 2. Before reading, the primary action is **Start reading** and opens chapter 1.
-3. **Add to library** changes to **✓ In library** and the count goes up by one;
-   choosing it again removes the novel. Reload: the state matches `/library`.
+3. While the page checks your library the button reads "Checking library…"
+   and cannot be used. **Add to library** then changes to **✓ In library** and
+   the count updates from the server; choosing it again removes the novel.
+   Reload: the state matches `/library`. If the library cannot be loaded, an
+   error with **Try again** appears and the button stays disabled.
 4. The table of contents lists published chapters numbered from 1 in display
    order, with the publication date when the service provides one.
 5. Open `/novels/does-not-exist`, or a novel that is not published: "Novel not
@@ -50,7 +53,11 @@ mocked API data.
    Previous is disabled. Each move scrolls to the top and focuses the title.
 3. Press → and ←: the reader moves between chapters. With the **Contents**
    drawer or **Reader settings** open, or while typing in a field, the arrows
-   do nothing. Escape closes the drawer and returns focus.
+   do nothing. With a drawer open, Tab and Shift+Tab cycle through the
+   drawer's controls only (never the header or the page behind it); Escape
+   closes the drawer and returns focus to the button that opened it.
+   In **Reader settings**, press **A+** until the largest size: the button
+   stays focused and reports itself as unavailable.
 4. **Contents** lists every published chapter with the current one marked;
    choosing one opens it and closes the drawer.
 5. **Reader settings**: change theme (Dark, Light, Sepia), text size, font

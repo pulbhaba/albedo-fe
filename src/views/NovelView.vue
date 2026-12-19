@@ -72,13 +72,21 @@
             <AppButton
               size="lg"
               :variant="inLibrary ? 'secondary' : (target ? 'secondary' : 'primary')"
-              :loading="libraryBusy"
+              :loading="libraryBusy || libraryState === 'loading'"
+              :disabled="libraryState !== 'known'"
               @click="toggleLibrary"
             >
-              {{ inLibrary ? '✓ In library' : 'Add to library' }}
+              <template v-if="libraryState === 'loading'">Checking library…</template>
+              <template v-else>{{ inLibrary ? '✓ In library' : 'Add to library' }}</template>
             </AppButton>
           </div>
-          <p v-if="inLibrary && !libraryBusy" class="text-xs text-gray-2">Select “In library” again to remove it from your library.</p>
+          <p v-if="libraryState === 'known' && inLibrary && !libraryBusy" class="text-xs text-gray-2">Select “In library” again to remove it from your library.</p>
+          <AppAlert v-if="libraryState === 'failed'" tone="error">
+            Could not check whether this novel is in your library.
+            <template #actions>
+              <AppButton variant="danger" size="sm" @click="loadLibraryState(novelId())">Try again</AppButton>
+            </template>
+          </AppAlert>
           <AppAlert v-if="libraryError" tone="error">{{ libraryError }}</AppAlert>
 
           <section aria-labelledby="synopsis-heading">
@@ -162,7 +170,12 @@ const errorMessage = ref('')
 const inLibrary = ref(false)
 const libraryBusy = ref(false)
 const libraryError = ref('')
+/** Whether `inLibrary` reflects the server; the toggle works only when it does. */
+const libraryState = ref<'loading' | 'known' | 'failed'>('loading')
 let requestVersion = 0
+// Bumped by every library list request and toggle, so a list answer that was
+// requested before a later change is ignored.
+let libraryVersion = 0
 
 const target = computed(() => readingTarget(chapters.value, lastRead.value))
 const lastUpdated = computed(() => relativeTime(novel.value?.latestChapterPublishedAt || novel.value?.updatedAt))
@@ -171,15 +184,21 @@ function novelId (): string {
   return String(route.params.novelId)
 }
 
-async function loadLibraryState (id: string, version: number): Promise<void> {
+async function loadLibraryState (id: string): Promise<void> {
+  const version = ++libraryVersion
+  libraryState.value = 'loading'
+
   try {
     const library = await listLibrary()
 
-    if (version === requestVersion) {
+    if (version === libraryVersion && id === novelId()) {
       inLibrary.value = (library.items || []).some((item) => String(item.novel.id) === id)
+      libraryState.value = 'known'
     }
   } catch {
-    // The toggle still works without knowing the state: adding is idempotent.
+    if (version === libraryVersion && id === novelId()) {
+      libraryState.value = 'failed'
+    }
   }
 }
 
@@ -193,7 +212,7 @@ async function loadNovel (): Promise<void> {
   libraryError.value = ''
   inLibrary.value = false
   lastRead.value = getLastRead(auth.username, id)
-  loadLibraryState(id, version)
+  loadLibraryState(id)
 
   try {
     const [loadedNovel, chapterList] = await Promise.all([getNovel(id), listNovelChapters(id)])
@@ -222,12 +241,14 @@ async function loadNovel (): Promise<void> {
 }
 
 async function toggleLibrary (): Promise<void> {
-  if (!novel.value || libraryBusy.value) {
+  if (!novel.value || libraryBusy.value || libraryState.value !== 'known') {
     return
   }
 
   const current = novel.value
   const adding = !inLibrary.value
+  // Any list answer still on its way predates this change.
+  libraryVersion += 1
   libraryBusy.value = true
   libraryError.value = ''
 
@@ -239,12 +260,32 @@ async function toggleLibrary (): Promise<void> {
     }
 
     inLibrary.value = adding
-    current.favoriteCount = Math.max(0, (current.favoriteCount || 0) + (adding ? 1 : -1))
+    await refreshFavoriteCount(current, adding)
   } catch (error) {
     libraryError.value = adding ? getLibraryAddError(error) : getLibraryRemovalError(error)
   } finally {
     libraryBusy.value = false
   }
+}
+
+/**
+ * Takes the library count from the server after a change. If that fails, the
+ * count moves by one: the state before the change was known, so the change
+ * was real.
+ */
+async function refreshFavoriteCount (current: Novel, added: boolean): Promise<void> {
+  try {
+    const fresh = await getNovel(current.id)
+
+    if (typeof fresh.favoriteCount === 'number') {
+      current.favoriteCount = fresh.favoriteCount
+      return
+    }
+  } catch {
+    // Fall through to the local adjustment.
+  }
+
+  current.favoriteCount = Math.max(0, (current.favoriteCount || 0) + (added ? 1 : -1))
 }
 
 genres.load()

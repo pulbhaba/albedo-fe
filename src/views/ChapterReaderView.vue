@@ -3,7 +3,7 @@
     <!-- Fills the page behind the app header with the reading theme. -->
     <div class="fixed inset-0 z-0" :style="{ background: 'var(--reader-bg)' }" aria-hidden="true" />
 
-    <div class="relative z-10 -mx-4 -mt-6 sm:-mt-8" :style="{ color: 'var(--reader-text)' }">
+    <div class="relative z-10 -mx-4 -mt-6 sm:-mt-8" :style="{ color: 'var(--reader-text)' }" :inert="Boolean(drawer)">
       <div
         class="sticky top-16 z-20 border-b px-4"
         :style="{ background: 'var(--reader-bg)', borderColor: 'var(--reader-border)' }"
@@ -113,6 +113,7 @@
       :aria-label="drawer === 'toc' ? 'Table of contents' : 'Reader settings'"
       tabindex="-1"
       @keydown.esc.stop="closeDrawer"
+      @keydown.tab="keepFocusInDrawer"
     >
       <div class="flex items-center justify-between border-b px-4 py-3" :style="{ borderColor: 'var(--reader-border)' }">
         <h2 class="font-semibold">{{ drawer === 'toc' ? 'Table of contents' : 'Reader settings' }}</h2>
@@ -351,6 +352,41 @@ async function openDrawer (kind: Exclude<Drawer, null>): Promise<void> {
   const active = drawerElement.value?.querySelector<HTMLElement>('[aria-current="page"]')
   active?.scrollIntoView({ block: 'center' })
   ;(active || drawerElement.value)?.focus()
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/**
+ * The drawer is a modal dialog: Tab and Shift+Tab wrap between its first and
+ * last controls, so focus never reaches the app header or the page behind
+ * (which is also `inert` while the drawer is open).
+ */
+function keepFocusInDrawer (event: KeyboardEvent): void {
+  const root = drawerElement.value
+
+  if (!root) {
+    return
+  }
+
+  const focusable = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE))
+
+  if (!focusable.length) {
+    event.preventDefault()
+    root.focus()
+    return
+  }
+
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  const active = document.activeElement
+
+  if (event.shiftKey && (active === first || active === root)) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault()
+    first.focus()
+  }
 }
 
 function closeDrawer (): void {
