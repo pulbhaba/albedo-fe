@@ -74,20 +74,27 @@ mocked API data.
    Chapter N** for the chapter last opened, and the table of contents marks it
    "Last read". Sign in as another reader: that reader sees **Start reading**
    (progress is stored per user and novel).
-10. Progress saving, in the network panel: opening a chapter sends `PUT
-    /api/novels/{id}/progress` with `position` 0; scrolling sends at most one
+10. Progress saving, in the network panel: opening a chapter other than the
+    saved one sends `PUT /api/novels/{id}/progress` with `position` 0;
+    opening the saved chapter sends nothing until you scroll; scrolling sends at most one
     `PUT` every 15 seconds with the scroll fraction; moving to the next chapter
     first sends the old chapter's last position; switching tabs or closing the
     page sends a last `PUT`.
 11. Scroll halfway through a chapter, wait 15 seconds, open the same novel in
     another browser, and choose **Continue reading**: the chapter opens at the
-    same place and `?resume=1` disappears from the URL. Opening the chapter
-    from the table of contents starts at the top.
+    same place. Reload the page, or open the chapter again from the table of
+    contents or with Back: it still opens at that place and no `PUT` is sent
+    until you scroll. Other chapters open at the top. With the progress
+    request failing (block `/api/novels/*/progress` in the browser), the
+    chapter opens at the top and nothing is saved until you scroll.
 12. Migration: as a reader with progress saved by the earlier reader (a
     `albedo.reader.lastRead:<username>:<novelId>` entry in `localStorage`) and
     none on the server, open the novel page or `/library`: one `PUT` moves it
-    to the server and the entry is deleted. Reading never writes that key
-    again; `albedo.reader.settings` stays.
+    to the server and the entry is deleted. When the server already has
+    progress, the entry is only deleted. Reading never writes that key again;
+    `albedo.reader.settings` stays. Accepted edge case: if the server's
+    progress chapter was unpublished, the service reports no progress, so an
+    older browser entry replaces it.
 
 ## Library (`/library`)
 

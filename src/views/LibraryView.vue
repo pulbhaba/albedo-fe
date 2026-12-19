@@ -79,7 +79,7 @@
               <AppButton
                 v-if="item.progress"
                 size="sm"
-                :to="{ name: 'NovelChapter', params: { novelId: item.novel.id, chapterId: item.progress.chapterId }, query: { [RESUME_QUERY]: '1' } }"
+                :to="{ name: 'NovelChapter', params: { novelId: item.novel.id, chapterId: item.progress.chapterId } }"
               >
                 Continue reading
               </AppButton>
@@ -123,7 +123,7 @@ import NovelCover from '@/components/NovelCover.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { saveReadingProgress } from '@/api/novels'
 import { authorLabel, pluralize, relativeTime } from '@/domain/novelFormat'
-import { getLegacyLastRead, LibraryReading, libraryReading, migrateLegacyLastRead, RESUME_QUERY } from '@/domain/reader'
+import { legacyMigrations, LibraryReading, libraryReading, migrateLegacyLastRead } from '@/domain/reader'
 import { useAuthStore } from '@/store/auth'
 
 const auth = useAuthStore()
@@ -147,13 +147,15 @@ const reading = computed(() => {
 
 /**
  * Moves last-read chapters stored in this browser by the older reader to the
- * server for novels without server progress. Returns true when any moved, so
- * the library is loaded again with fresh unread counts.
+ * server for novels without server progress, and deletes them where the
+ * server already has progress. Returns true when any moved, so the library is
+ * loaded again with fresh unread counts.
  */
 async function migrateLegacyProgress (list: LibraryItem[]): Promise<boolean> {
-  const pending = list.filter((item) => !item.progress && getLegacyLastRead(auth.username, item.novel.id))
+  const pending = legacyMigrations(auth.username, list)
   const results = await Promise.all(
-    pending.map((item) => migrateLegacyLastRead(auth.username, item.novel.id, null, saveReadingProgress))
+    pending.map(({ novelId, progress }) => migrateLegacyLastRead(auth.username, novelId, progress, saveReadingProgress)
+      .then((result) => !progress && Boolean(result)))
   )
   return results.some(Boolean)
 }

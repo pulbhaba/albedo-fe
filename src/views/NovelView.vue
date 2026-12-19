@@ -65,11 +65,7 @@
             <AppButton
               v-if="target"
               size="lg"
-              :to="{
-                name: 'NovelChapter',
-                params: { novelId: novel.id, chapterId: target.chapter.chapterId },
-                query: target.resume ? { [RESUME_QUERY]: '1' } : {}
-              }"
+              :to="{ name: 'NovelChapter', params: { novelId: novel.id, chapterId: target.chapter.chapterId } }"
             >
               {{ target.resume ? `Continue reading · Chapter ${target.chapter.number}` : 'Start reading' }}
             </AppButton>
@@ -151,7 +147,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import NovelCover from '@/components/NovelCover.vue'
 import { authorLabel, pluralize, relativeTime } from '@/domain/novelFormat'
-import { migrateLegacyLastRead, readingTarget, RESUME_QUERY } from '@/domain/reader'
+import { migrateLegacyLastRead, readingTarget } from '@/domain/reader'
 import { useAuthStore } from '@/store/auth'
 import { useGenresStore } from '@/store/genres'
 

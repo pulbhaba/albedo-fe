@@ -224,9 +224,6 @@ export function readingTarget (
   return resumed ? { chapter: resumed, resume: true } : { chapter: chapters[0], resume: false }
 }
 
-/** Query flag on a chapter link that asks the reader to restore the saved scroll position. */
-export const RESUME_QUERY = 'resume'
-
 /** How far down the page the reader is, from 0 (top) to 1 (bottom). */
 export function scrollFraction (scrollTop: number, scrollHeight: number, viewportHeight: number): number {
   const range = scrollHeight - viewportHeight
@@ -246,6 +243,38 @@ export function scrollTopFor (fraction: number | null | undefined, scrollHeight:
 
   const range = Math.max(scrollHeight - viewportHeight, 0)
   return Math.round(Math.min(Math.max(fraction, 0), 1) * range)
+}
+
+/** What the reader knows about saved progress when a chapter opens. */
+export type SavedProgress =
+  | { known: true, progress: ReadingProgress | null }
+  /** Loading the progress failed (not a `404`): it may exist. */
+  | { known: false }
+
+export interface OpeningPlan {
+  /** Scroll fraction to restore, or null to start at the top. */
+  restore: number | null
+  /** Whether opening the chapter saves progress at once (position 0). */
+  save: boolean
+}
+
+/**
+ * How a chapter opens given the saved progress. Opening the saved chapter
+ * restores its position and sends nothing, so a reload, Back, or a plain link
+ * never resets the saved place; only the reader's own scrolling saves. Opening
+ * another chapter saves it at the top. When the progress could not be loaded,
+ * nothing is saved on open, so an error never replaces real progress.
+ */
+export function openingPlan (saved: SavedProgress, chapterId: string): OpeningPlan {
+  if (!saved.known) {
+    return { restore: null, save: false }
+  }
+
+  if (saved.progress && saved.progress.chapterId === chapterId) {
+    return { restore: saved.progress.position ?? 0, save: false }
+  }
+
+  return { restore: null, save: true }
 }
 
 /** Positions are sent with four decimals; finer changes are not worth a request. */
@@ -302,12 +331,22 @@ export class ProgressSaver {
     this.clearTimer = options.clearTimer ?? ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>))
   }
 
-  /** The reader opened a chapter: sends anything pending for the last one, then saves this one. */
-  open (novelId: string, chapterId: string, position: number | null = 0): Promise<void> {
+  /**
+   * The reader opened a chapter: sends anything pending for the last one, then
+   * follows this one. With `save` false nothing is sent until the reader
+   * scrolls to a different position (see `openingPlan`).
+   */
+  open (novelId: string, chapterId: string, position: number | null = 0, save = true): Promise<void> {
     this.flush()
     this.novelId = novelId
     this.chapterId = chapterId
     this.position = position === null ? null : roundPosition(position)
+
+    if (!save) {
+      this.savedPosition = this.position
+      return this.queue
+    }
+
     return this.send(false)
   }
 
@@ -410,7 +449,13 @@ export type MigrateSave = (novelId: string, input: SaveProgressInput) => Promise
 /**
  * Moves a last-read chapter stored in this browser by the older reader to the
  * server, once. The server's progress wins when it has some; a chapter that is
- * gone (`404`) is dropped. The browser entry is removed in both cases and kept
+ * gone (`404`) is dropped.
+ *
+ * Known edge case: the service reports progress on an unpublished chapter as
+ * none (it keeps the row so republishing restores it). The client cannot tell
+ * that apart from no progress, so an older browser entry is moved over it.
+ * Accepted: it needs an unpublished progress chapter and a browser entry from
+ * before server progress existed, and the entry is then deleted. The browser entry is removed in both cases and kept
  * only when the save fails for another reason, so a later visit tries again.
  *
  * Returns the progress to show: the server's, the migrated one, or null.
@@ -448,6 +493,27 @@ export async function migrateLegacyLastRead (
 }
 
 /* Library */
+
+export interface LegacyMigration {
+  novelId: string | number
+  /** The server's progress; when present it wins and the browser entry is only deleted. */
+  progress: ReadingProgress | null
+}
+
+/**
+ * The library novels that still have an older browser last-read entry, each
+ * with its server progress, so the entry is moved (no server progress) or
+ * deleted (server progress wins).
+ */
+export function legacyMigrations (
+  username: string | null | undefined,
+  items: readonly Pick<LibraryItem, 'novel' | 'progress'>[],
+  storage: KeyValueStorage | null = browserStorage()
+): LegacyMigration[] {
+  return items
+    .filter((item) => getLegacyLastRead(username, item.novel.id, storage))
+    .map((item) => ({ novelId: item.novel.id, progress: item.progress ?? null }))
+}
 
 export interface LibraryReading {
   /** `unstarted`: no progress; `caught-up`: nothing unread; `reading`: chapters left. */

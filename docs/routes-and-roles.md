@@ -114,8 +114,7 @@ relation a favorite (`/library/{novelId}/favorite`).
   chapter count, library count, and the table of contents (chapter `number`
   from the service). The primary action is "Start reading" (chapter 1) or
   "Continue reading · Chapter N" when the reader has server progress
-  (`progress` on `GET /api/novels/{novelId}`); it opens the chapter with
-  `?resume=1`, which restores the saved scroll position. The library toggle
+  (`progress` on `GET /api/novels/{novelId}`). The library toggle
   sends `PUT` or `DELETE /api/library/{novelId}/favorite`; its state comes from
   `inLibrary` on the same novel response. After a change the library count is
   reloaded from the novel.
@@ -126,7 +125,9 @@ relation a favorite (`/library/{novelId}/favorite`).
   (`previousChapterId`, `nextChapterId`), a table
   of contents drawer (a modal dialog: Tab stays inside it and the page behind
   is inert), and ←/→ shortcuts (ignored while typing or while a
-  drawer is open). Each chapter change scrolls to the top; an answer for a
+  drawer is open). Opening the chapter that holds the reader's saved progress
+  restores its scroll position (from `GET /api/novels/{novelId}/progress`);
+  any other chapter opens at the top. An answer for a
   chapter the reader has already left is discarded. The latest published
   chapter ends with "End of published chapters — check back soon". Reader
   settings (theme dark/light/sepia, text size, serif/sans, line spacing,
@@ -141,13 +142,20 @@ relation a favorite (`/library/{novelId}/favorite`).
 Reading progress is stored by the novels service, so it follows the reader
 across browsers and devices. The reader sends `PUT
 /api/novels/{novelId}/progress` with `{chapterId, position}` (`position` is the
-scroll fraction, 0 to 1) when a chapter opens, at most every 15 seconds while
-scrolling, when moving to another chapter or leaving the reader, and when the
-tab is hidden or closed (a `fetch` with `keepalive`, since `sendBeacon` cannot
-send the bearer token; best effort). Earlier versions kept the last-read
+scroll fraction, 0 to 1) when a chapter other than the saved one opens
+(position 0), at most every 15 seconds while the reader scrolls, when moving
+to another chapter or leaving the reader, and when the tab is hidden or closed
+(a `fetch` with `keepalive`, since `sendBeacon` cannot send the bearer token;
+best effort). Opening the saved chapter (reload, Back, "Continue reading", a
+link) sends nothing until the reader scrolls, and only the reader's own
+scrolling (after a wheel, touch, key, or pointer input) is saved, so the saved
+place is never reset by opening the page. If the progress cannot be loaded
+(an error other than `404`), the chapter opens at the top without saving. Earlier versions kept the last-read
 chapter in `localStorage` (`albedo.reader.lastRead:<username>:<novelId>`); the
 novel page and the library move such an entry to the server once when the
-server has no progress for that novel, then delete it. Nothing new is written
+server has no progress for that novel, or just delete it when the server has
+progress. Edge case accepted: the service reports progress on an unpublished
+chapter as none, so such an older entry replaces it. Nothing new is written
 there. Chapter numbers, neighbours, and progress handling live in
 `src/domain/reader.ts`. A manual check list is in
 [reader-smoke-check.md](reader-smoke-check.md).

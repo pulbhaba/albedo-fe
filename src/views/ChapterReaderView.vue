@@ -174,8 +174,9 @@ import {
   readerShortcut,
   readerThemeVars,
   ReaderSettings,
-  RESUME_QUERY,
+  openingPlan,
   saveReaderSettings,
+  SavedProgress,
   scrollFraction,
   scrollTopFor,
   splitParagraphs
@@ -204,8 +205,14 @@ let loadedNovelId: string | null = null
 let novelRequest = 0
 let chapterRequest = 0
 let drawerOpener: HTMLElement | null = null
-/** True while the shown chapter is the one being read, so scrolling updates progress. */
+/** True while the shown chapter is the one being read. */
 let tracking = false
+/**
+ * True once the reader has used the page (wheel, touch, key, pointer) since
+ * the chapter opened, so only their own scrolling is saved, never the
+ * programmatic scroll to the top or to the restored position.
+ */
+let userActive = false
 
 const novelId = computed(() => String(route.params.novelId || ''))
 const chapterId = computed(() => String(route.params.chapterId || ''))
@@ -253,11 +260,19 @@ function pageScrollFraction (): number {
   return scrollFraction(window.scrollY, document.documentElement.scrollHeight, window.innerHeight)
 }
 
+/** The saved progress; an error other than `404` leaves it unknown. */
+async function loadSavedProgress (id: string): Promise<SavedProgress> {
+  try {
+    return { known: true, progress: await getReadingProgress(id) }
+  } catch {
+    return { known: false }
+  }
+}
+
 async function loadChapter (): Promise<void> {
   const id = novelId.value
   const chapter = chapterId.value
   const request = ++chapterRequest
-  const resume = route.query[RESUME_QUERY] === '1'
 
   if (!id || !chapter) {
     return
@@ -265,6 +280,7 @@ async function loadChapter (): Promise<void> {
 
   // Keep the place in the chapter being left before the next one loads.
   tracking = false
+  userActive = false
   progress.flush()
 
   notFound.value = false
@@ -277,10 +293,7 @@ async function loadChapter (): Promise<void> {
   }
 
   try {
-    const [loadedContent, saved] = await Promise.all([
-      getNovelChapterContent(id, chapter),
-      resume ? getReadingProgress(id).catch(() => null) : Promise.resolve(null)
-    ])
+    const [loadedContent, saved] = await Promise.all([getNovelChapterContent(id, chapter), loadSavedProgress(id)])
 
     // A later navigation owns the page now; drop this answer.
     if (request !== chapterRequest) {
@@ -289,23 +302,18 @@ async function loadChapter (): Promise<void> {
 
     content.value = loadedContent
     document.title = `${loadedContent.title || 'Untitled chapter'} · ${loadedContent.novelTitle || 'Novel'} · Siththara`
-    const restored = saved && saved.chapterId === loadedContent.chapterId ? saved.position : null
+    const plan = openingPlan(saved, loadedContent.chapterId)
 
     await nextTick()
     if (request !== chapterRequest) {
       return
     }
 
-    window.scrollTo({ top: scrollTopFor(restored, document.documentElement.scrollHeight, window.innerHeight) })
+    window.scrollTo({ top: scrollTopFor(plan.restore, document.documentElement.scrollHeight, window.innerHeight) })
     heading.value?.focus({ preventScroll: true })
 
-    if (resume) {
-      const query = { ...route.query }
-      delete query[RESUME_QUERY]
-      router.replace({ query })
-    }
-
-    progress.open(id, loadedContent.chapterId, restored ?? 0)
+    progress.open(id, loadedContent.chapterId, plan.save ? 0 : plan.restore, plan.save)
+    userActive = false
     tracking = true
   } catch (error) {
     if (request !== chapterRequest) {
@@ -333,15 +341,18 @@ function goTo (target: ChapterLink | null | undefined): void {
 }
 
 function onScroll (): void {
-  if (tracking) {
+  if (tracking && userActive) {
     progress.scrolled(pageScrollFraction())
   }
+}
+
+function onUserInput (): void {
+  userActive = true
 }
 
 /** The tab is hidden or the page is going away: send the last position now. */
 function onPageHidden (): void {
   if (tracking) {
-    progress.scrolled(pageScrollFraction())
     progress.flush(true)
   }
 }
@@ -382,6 +393,8 @@ async function openDrawer (kind: Exclude<Drawer, null>): Promise<void> {
   active?.scrollIntoView({ block: 'center' })
   ;(active || drawerElement.value)?.focus()
 }
+
+const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -433,6 +446,7 @@ watch([novelId, chapterId], () => {
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('scroll', onScroll, { passive: true })
+  USER_INPUT_EVENTS.forEach((type) => window.addEventListener(type, onUserInput, { passive: true, capture: true }))
   window.addEventListener('pagehide', onPageHidden)
   document.addEventListener('visibilitychange', onVisibilityChange)
 })
@@ -440,12 +454,12 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('scroll', onScroll)
+  USER_INPUT_EVENTS.forEach((type) => window.removeEventListener(type, onUserInput, { capture: true }))
   window.removeEventListener('pagehide', onPageHidden)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   chapterRequest += 1
   if (tracking) {
     tracking = false
-    progress.scrolled(pageScrollFraction())
     progress.flush()
   }
   progress.close()

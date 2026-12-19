@@ -8,9 +8,11 @@ import {
   isTypingTarget,
   KeyValueStorage,
   legacyLastReadKey,
+  legacyMigrations,
   libraryReading,
   loadReaderSettings,
   migrateLegacyLastRead,
+  openingPlan,
   ProgressSaver,
   READER_SETTINGS_KEY,
   readerShortcut,
@@ -148,6 +150,22 @@ describe('reading target', () => {
   })
 })
 
+describe('opening a chapter', () => {
+  it('restores the saved chapter without saving, so reloads and links never reset it', () => {
+    expect(openingPlan({ known: true, progress: progress('c2', { position: 0.6 }) }, 'c2')).toEqual({ restore: 0.6, save: false })
+    expect(openingPlan({ known: true, progress: progress('c2', { position: null }) }, 'c2')).toEqual({ restore: 0, save: false })
+  })
+
+  it('saves another chapter at the top', () => {
+    expect(openingPlan({ known: true, progress: progress('c1', { position: 0.6 }) }, 'c2')).toEqual({ restore: null, save: true })
+    expect(openingPlan({ known: true, progress: null }, 'c2')).toEqual({ restore: null, save: true })
+  })
+
+  it('saves nothing when the progress could not be loaded', () => {
+    expect(openingPlan({ known: false }, 'c2')).toEqual({ restore: null, save: false })
+  })
+})
+
 describe('scroll position', () => {
   it('measures how far down the page the reader is', () => {
     expect(scrollFraction(0, 3000, 1000)).toBe(0)
@@ -222,6 +240,20 @@ describe('progress saver', () => {
     await settle()
     expect(save).toHaveBeenCalledTimes(2)
     expect(save).toHaveBeenLastCalledWith('n1', { chapterId: 'c1', position: 0.25 }, { keepalive: false })
+  })
+
+  it('follows a chapter without saving when asked, until the reader scrolls elsewhere', async () => {
+    const { saver, save, advance, settle } = setup()
+
+    await saver.open('n1', 'c1', 0.6, false)
+    saver.scrolled(0.6)
+    await saver.flush(true)
+    expect(save).not.toHaveBeenCalled()
+
+    saver.scrolled(0.7)
+    await advance(0)
+    await settle()
+    expect(save).toHaveBeenCalledWith('n1', { chapterId: 'c1', position: 0.7 }, { keepalive: false })
   })
 
   it('does not save a position that was already sent', async () => {
@@ -317,6 +349,27 @@ describe('older per-browser last-read chapter', () => {
 
     await expect(migrateLegacyLastRead('reader one', 'n/1', null, vi.fn().mockRejectedValue({ response: { status: 404 } }), storage)).resolves.toBeNull()
     expect(storage.data).toEqual({})
+  })
+})
+
+describe('library migration selection', () => {
+  it('selects every novel with a browser entry, with its server progress', () => {
+    const storage = memoryStorage({
+      [legacyLastReadKey('dora', 'n1')]: JSON.stringify({ chapterId: 'a' }),
+      [legacyLastReadKey('dora', 'n2')]: JSON.stringify({ chapterId: 'b' })
+    })
+    const server = progress('c')
+    const items = [
+      { novel: { id: 'n1', title: 'One', status: 'published' }, progress: null },
+      { novel: { id: 'n2', title: 'Two', status: 'published' }, progress: server },
+      { novel: { id: 'n3', title: 'Three', status: 'published' }, progress: null }
+    ]
+
+    expect(legacyMigrations('dora', items, storage)).toEqual([
+      { novelId: 'n1', progress: null },
+      { novelId: 'n2', progress: server }
+    ])
+    expect(legacyMigrations(null, items, storage)).toEqual([])
   })
 })
 
