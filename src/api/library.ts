@@ -3,8 +3,13 @@ import axios, { AxiosError } from 'axios'
 import { getNovelsApiUrl } from '../config/runtime'
 import type { Novel } from './novels'
 
+/**
+ * A novel in the reader's library. The UI calls these "Library" entries; the
+ * service names the relation a favorite (`/library/{novelId}/favorite`).
+ */
 export interface LibraryItem {
   novel: Novel
+  favoritedAt?: string
 }
 
 export interface LibraryPage {
@@ -15,13 +20,23 @@ function endpoint (path: string): string {
   return `${getNovelsApiUrl()}${path}`
 }
 
+function favoritePath (novelId: string | number): string {
+  return endpoint(`/library/${encodeURIComponent(novelId)}/favorite`)
+}
+
 export async function listLibrary (): Promise<LibraryPage> {
   const response = await axios.get<LibraryPage>(endpoint('/library'))
   return response.data
 }
 
-export async function removeFavorite (novelId: string | number): Promise<void> {
-  await axios.delete(endpoint(`/library/${encodeURIComponent(novelId)}/favorite`))
+/** Adds a novel to the library. Repeating the call is harmless. */
+export async function addToLibrary (novelId: string | number): Promise<void> {
+  await axios.put(favoritePath(novelId))
+}
+
+/** Removes a novel from the library. Repeating the call is harmless. */
+export async function removeFromLibrary (novelId: string | number): Promise<void> {
+  await axios.delete(favoritePath(novelId))
 }
 
 export function getLibraryApiError (error: unknown, fallbackMessage = 'Could not load your library.'): string {
@@ -33,6 +48,10 @@ export function getLibraryApiError (error: unknown, fallbackMessage = 'Could not
 }
 
 export function getLibraryRemovalError (error: unknown, fallbackMessage = 'Could not remove this novel from your library.'): string {
+  return getErrorMessage(error, fallbackMessage)
+}
+
+export function getLibraryAddError (error: unknown, fallbackMessage = 'Could not add this novel to your library.'): string {
   return getErrorMessage(error, fallbackMessage)
 }
 
