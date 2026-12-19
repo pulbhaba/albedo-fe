@@ -34,19 +34,19 @@ mocked API data.
    catalog search), status, chapter count, "In libraries" count, last update,
    and the synopsis with its line breaks. No HTML in the synopsis is rendered.
 2. Before reading, the primary action is **Start reading** and opens chapter 1.
-3. While the page checks your library the button reads "Checking library…"
-   and cannot be used. **Add to library** then changes to **✓ In library** and
-   the count updates from the server; choosing it again removes the novel.
-   Reload: the state matches `/library`. If the library cannot be loaded, an
-   error with **Try again** appears and the button stays disabled.
-4. The table of contents lists published chapters numbered from 1 in display
-   order, with the publication date when the service provides one.
+3. **Add to library** changes to **✓ In library** and the count updates from
+   the server; choosing it again removes the novel. Reload: the state matches
+   `/library`. In the browser's network panel the page loads `GET
+   /api/novels/{id}` and its chapters, never `GET /api/library`.
+4. The table of contents lists published chapters with the service's numbers
+   (drafts take no number) and their publication dates. As the writer, put a
+   draft between two published chapters: the reader's numbers do not change.
 5. Open `/novels/does-not-exist`, or a novel that is not published: "Novel not
    found" with links to the catalog and library.
 
 ## Chapter reader (`/novels/:novelId/chapters/:chapterId`)
 
-1. Open chapter 1. The header shows "Chapter 1" and the chapter title; the
+1. Open chapter 1. The header shows "Chapter 1 of N" and the chapter title; the
    text is split into paragraphs at blank lines, keeps single line breaks, and
    shows any `<tags>` as text.
 2. **Next** and **Previous** appear above and below the text; on chapter 1
@@ -72,18 +72,38 @@ mocked API data.
    table of contents.
 9. Return to the novel page: the primary action is now **Continue reading ·
    Chapter N** for the chapter last opened, and the table of contents marks it
-   "Last read". Sign in as another reader in the same browser: that reader sees
-   **Start reading** (progress is stored per user and novel).
+   "Last read". Sign in as another reader: that reader sees **Start reading**
+   (progress is stored per user and novel).
+10. Progress saving, in the network panel: opening a chapter sends `PUT
+    /api/novels/{id}/progress` with `position` 0; scrolling sends at most one
+    `PUT` every 15 seconds with the scroll fraction; moving to the next chapter
+    first sends the old chapter's last position; switching tabs or closing the
+    page sends a last `PUT`.
+11. Scroll halfway through a chapter, wait 15 seconds, open the same novel in
+    another browser, and choose **Continue reading**: the chapter opens at the
+    same place and `?resume=1` disappears from the URL. Opening the chapter
+    from the table of contents starts at the top.
+12. Migration: as a reader with progress saved by the earlier reader (a
+    `albedo.reader.lastRead:<username>:<novelId>` entry in `localStorage`) and
+    none on the server, open the novel page or `/library`: one `PUT` moves it
+    to the server and the entry is deleted. Reading never writes that key
+    again; `albedo.reader.settings` stays.
 
 ## Library (`/library`)
 
 1. The library lists the novels added from novel pages, with status, chapter
-   count, and "Last read: Chapter N · Title" when this browser has progress.
-2. **Continue reading** opens the last-read chapter; novels without progress
-   show **View novel**.
-3. **Remove from library** removes the card and shows "Removed … from your
+   count, "Read up to chapter N of M" and an "X unread chapters" badge (or
+   "Caught up"), and the latest chapter with its age. Novels without progress
+   say "Not started" and show **View novel**.
+2. **Continue reading** opens the progress chapter at the saved scroll
+   position.
+3. Read to the latest chapter of a novel, then publish a new chapter as the
+   writer: the library shows **New chapter** and "1 unread chapter" for it.
+   Novels whose unread chapters were already out when you last read show the
+   count without the badge.
+4. **Remove from library** removes the card and shows "Removed … from your
    library" with **Undo**; Undo puts it back. Reload to confirm both.
-4. With an empty library: "Your library is empty" with **Browse novels**.
+5. With an empty library: "Your library is empty" with **Browse novels**.
 
 ## Access
 
