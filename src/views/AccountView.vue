@@ -48,54 +48,57 @@
           </div>
         </dl>
 
-        <form ref="profileFormElement" class="mt-6 space-y-5 border-t border-black-4 pt-6" novalidate @submit.prevent="saveProfile">
-          <AppAlert v-if="profileNotice" tone="success">{{ profileNotice }}</AppAlert>
-          <AppAlert v-if="profileErrors.form" tone="error">{{ profileErrors.form }}</AppAlert>
+        <form ref="profileFormElement" class="mt-6 border-t border-black-4 pt-6" novalidate @submit.prevent="saveProfile">
+          <!-- Locked while saving: the saved account replaces the form values. -->
+          <fieldset class="min-w-0 space-y-5" :disabled="savingProfile" :aria-busy="savingProfile ? 'true' : undefined">
+            <AppAlert v-if="profileNotice" tone="success">{{ profileNotice }}</AppAlert>
+            <AppAlert v-if="profileErrors.form" tone="error">{{ profileErrors.form }}</AppAlert>
 
-          <FormField
-            id="account-display-name"
-            v-model="profile.displayName"
-            label="Pen name"
-            autocomplete="nickname"
-            :hint="`Shown as the author name on your novels. Up to ${DISPLAY_NAME_MAX_LENGTH} characters; leave empty to use your username.`"
-            :error="profileErrors.displayName"
-            optional
-          />
-          <div class="grid gap-5 sm:grid-cols-2">
             <FormField
-              id="account-first-name"
-              v-model="profile.firstName"
-              label="First name"
-              autocomplete="given-name"
-              :error="profileErrors.firstName"
+              id="account-display-name"
+              v-model="profile.displayName"
+              label="Pen name"
+              autocomplete="nickname"
+              :hint="`Shown as the author name on your novels. Up to ${DISPLAY_NAME_MAX_LENGTH} characters; leave empty to use your username.`"
+              :error="profileErrors.displayName"
               optional
             />
+            <div class="grid gap-5 sm:grid-cols-2">
+              <FormField
+                id="account-first-name"
+                v-model="profile.firstName"
+                label="First name"
+                autocomplete="given-name"
+                :error="profileErrors.firstName"
+                optional
+              />
+              <FormField
+                id="account-last-name"
+                v-model="profile.lastName"
+                label="Last name"
+                autocomplete="family-name"
+                :error="profileErrors.lastName"
+                optional
+              />
+            </div>
             <FormField
-              id="account-last-name"
-              v-model="profile.lastName"
-              label="Last name"
-              autocomplete="family-name"
-              :error="profileErrors.lastName"
-              optional
+              id="account-email"
+              v-model="profile.emailAddress"
+              type="email"
+              label="Email address"
+              autocomplete="email"
+              :maxlength="EMAIL_MAX_LENGTH"
+              :error="profileErrors.emailAddress"
+              required
             />
-          </div>
-          <FormField
-            id="account-email"
-            v-model="profile.emailAddress"
-            type="email"
-            label="Email address"
-            autocomplete="email"
-            :maxlength="EMAIL_MAX_LENGTH"
-            :error="profileErrors.emailAddress"
-            required
-          />
 
-          <div class="flex flex-wrap items-center gap-3">
-            <AppButton type="submit" :loading="savingProfile" :disabled="!hasProfileChanges">
-              {{ savingProfile ? 'Saving…' : 'Save profile' }}
-            </AppButton>
-            <AppButton v-if="hasProfileChanges && !savingProfile" variant="ghost" @click="resetProfile">Discard changes</AppButton>
-          </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <AppButton type="submit" :loading="savingProfile" :disabled="!hasProfileChanges">
+                {{ savingProfile ? 'Saving…' : 'Save profile' }}
+              </AppButton>
+              <AppButton v-if="hasProfileChanges && !savingProfile" variant="ghost" @click="resetProfile">Discard changes</AppButton>
+            </div>
+          </fieldset>
         </form>
       </AppCard>
 
@@ -106,41 +109,43 @@
           with the new password.
         </p>
 
-        <form ref="passwordFormElement" class="mt-5 space-y-5" novalidate @submit.prevent="savePassword">
-          <AppAlert v-if="passwordErrors.form" tone="error">{{ passwordErrors.form }}</AppAlert>
+        <form ref="passwordFormElement" class="mt-5" novalidate @submit.prevent="savePassword">
+          <fieldset class="min-w-0 space-y-5" :disabled="savingPassword" :aria-busy="savingPassword ? 'true' : undefined">
+            <AppAlert v-if="passwordErrors.form" tone="error">{{ passwordErrors.form }}</AppAlert>
 
-          <FormField
-            id="account-current-password"
-            v-model="password.currentPassword"
-            type="password"
-            label="Current password"
-            autocomplete="current-password"
-            :error="passwordErrors.currentPassword"
-            required
-          />
-          <FormField
-            id="account-new-password"
-            v-model="password.newPassword"
-            type="password"
-            label="New password"
-            autocomplete="new-password"
-            :hint="PASSWORD_RULE"
-            :error="passwordErrors.newPassword"
-            required
-          />
-          <FormField
-            id="account-confirm-password"
-            v-model="password.confirmPassword"
-            type="password"
-            label="Confirm new password"
-            autocomplete="new-password"
-            :error="passwordErrors.confirmPassword"
-            required
-          />
+            <FormField
+              id="account-current-password"
+              v-model="password.currentPassword"
+              type="password"
+              label="Current password"
+              autocomplete="current-password"
+              :error="passwordErrors.currentPassword"
+              required
+            />
+            <FormField
+              id="account-new-password"
+              v-model="password.newPassword"
+              type="password"
+              label="New password"
+              autocomplete="new-password"
+              :hint="PASSWORD_RULE"
+              :error="passwordErrors.newPassword"
+              required
+            />
+            <FormField
+              id="account-confirm-password"
+              v-model="password.confirmPassword"
+              type="password"
+              label="Confirm new password"
+              autocomplete="new-password"
+              :error="passwordErrors.confirmPassword"
+              required
+            />
 
-          <AppButton type="submit" :loading="savingPassword">
-            {{ savingPassword ? 'Changing password…' : 'Change password' }}
-          </AppButton>
+            <AppButton type="submit" :loading="savingPassword">
+              {{ savingPassword ? 'Changing password…' : 'Change password' }}
+            </AppButton>
+          </fieldset>
         </form>
       </AppCard>
     </div>
