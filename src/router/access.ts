@@ -4,7 +4,7 @@
  *
  * - `ROLE_USER`: reader (catalog, novels, chapters, library).
  * - `ROLE_EDITOR`: writer (their own novels and chapters).
- * - `ROLE_ADMIN`: administration only (users, role requests).
+ * - `ROLE_ADMIN`: administration only (users, writer requests).
  */
 
 export const ROLE_USER = 'ROLE_USER'
@@ -17,7 +17,8 @@ export const ADMIN_ROLES = [ROLE_ADMIN] as const
 
 export const READER_HOME = '/novels'
 export const WRITER_HOME = '/write'
-export const ADMIN_HOME = '/admin/requests'
+export const ADMIN_AREA = '/admin'
+export const ADMIN_HOME = '/admin/users'
 
 export interface AccessMeta {
   requiresAuth?: boolean
@@ -117,7 +118,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Library', to: '/library', requiresRoles: READER_ROLES },
   { label: 'My novels', to: WRITER_HOME, requiresRoles: WRITER_ROLES },
   { label: 'Become a writer', to: '/dashboard', requiresRoles: READER_ROLES, hiddenForRoles: WRITER_ROLES },
-  { label: 'Admin', to: ADMIN_HOME, requiresRoles: ADMIN_ROLES }
+  { label: 'Admin', to: ADMIN_AREA, requiresRoles: ADMIN_ROLES }
 ]
 
 /** Navigation entries the user's roles allow. */
