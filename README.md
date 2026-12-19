@@ -18,7 +18,7 @@ docker compose up --build
 ```
 
 The frontend is served at `http://localhost:8081`. The Compose frontend
-container runs `npm install` and proxies relative API requests to `auth-api`
+container runs `npm install` and proxies `/api` requests to `auth-api`
 and `novels-api` on the Compose network.
 
 ## Contributing
@@ -30,14 +30,18 @@ request requirements.
 
 ## Local backend configuration
 
-By default, local development uses the Vue dev-server proxy. Frontend code calls
-relative API paths, and the dev server routes auth endpoints (`/oauth2`,
-`/public`, `/user`, `/admin`, and `/actuator`) to the auth service and novel
-endpoints (`/novels`, `/manuscripts`, and `/library`) to the novels service.
+Frontend code calls same-origin API paths under `/api/...`. The Vue dev server
+strips the prefix and forwards auth paths (`/api/oauth2`, `/api/public`,
+`/api/user`, `/api/admin`) to the auth service and novel paths (`/api/novels`,
+`/api/library`, `/api/manuscripts`) to the novels service. Page routes never
+start with `/api`, so reloading a page such as `/library` always loads the app.
+See [the API proxy contract](docs/api-proxy.md), which also describes the rules
+the production Nginx configuration must follow.
 
 The host-port values below apply when running `npm run serve` directly on the
 host. In the shared Compose stack, the container proxies to
-`http://auth-api:8080` and `http://novels-api:8000`.
+`http://auth-api:8080` and `http://novels-api:8000`. Restart the dev server
+after changing proxy settings.
 
 ```
 VUE_AUTH_API_URL=
@@ -50,7 +54,7 @@ VUE_APP_CLIENT_SECRET=albedo-secret
 
 Copy `.env.sample` to `.env` if you need to override these values. Set
 `VUE_AUTH_API_URL` or `VUE_NOVELS_API_URL` only when the frontend should call a
-service directly instead of using the local dev proxy.
+service directly instead of using the `/api` prefix.
 
 ### Runtime configuration
 
@@ -73,15 +77,15 @@ settings. The browser OAuth client secret is delivered to the browser and is
 not a private server credential; keep this client limited to the home-server
 deployment until web authentication moves to authorization code with PKCE.
 
-Book listings use the authenticated novel service at `GET /novels`, manuscript
-operations use `/manuscripts`, and library operations use `/library`. Local
-development proxies those paths to `VUE_NOVELS_PROXY_TARGET`; set
-`VUE_NOVELS_API_URL` when the novels service is hosted separately.
+The catalog uses the novels service at `GET /novels`, writing operations use
+`/manuscripts`, and library operations use `/library` (all reached through
+`/api/...`). Set `VUE_NOVELS_API_URL` when the novels service is hosted
+separately.
 
-The reader loads book metadata from `GET /novels/{novelId}`, published chapter
+The reader loads novel metadata from `GET /novels/{novelId}`, published chapter
 metadata from `GET /novels/{novelId}/chapters`, and each selected chapter body
 from `GET /novels/{novelId}/chapters/{chapterId}`. Chapter bodies are not part
-of the book response.
+of the novel response.
 
 ## CI and releases
 
@@ -105,23 +109,38 @@ gh release download v0.1.0 \
 sha256sum -c albedo-fe-v0.1.0.tar.gz.sha256
 ```
 
-### Books and manuscripts
+### Routes, roles, and sessions
 
-`/books` is the common catalog available to every signed-in user. It renders
-the API's popularity order and contains no draft-management controls.
+Roles are independent: `ROLE_USER` reads (`/novels`, `/library`), `ROLE_EDITOR`
+writes (`/write`), and `ROLE_ADMIN` administers (`/admin/...`). No role implies
+another, and the navigation shows only the areas a user's roles allow. Routes
+declare `meta.requiresRoles`; the user needs every listed role. Unknown paths
+show a 404 page, and the earlier `/books`, `/writing/manuscripts`, and
+`/promotions` paths redirect to their replacements.
 
-Editors and administrators see a separate **Manuscripts** navigation item at
-`/writing/manuscripts`. That page lists books authored by the current user and
-opens the chapter workspace at `/writing/manuscripts/:novelId`. Each chapter is
-rendered as a card with its publication status. Draft chapters can be created,
-edited, saved, and published from their cards; published chapters are read-only.
+New readers register at `/signup`; there is no self-service password reset, so
+the sign-in page tells users to ask an administrator. Expired sessions without a
+refresh token are signed out at startup, concurrent 401 responses share one
+token refresh, and a failed refresh returns the user to
+`/login?redirect=<path>`.
 
-The page and API deliberately use different paths. `/writing/manuscripts` is the
-Vue route, while `/manuscripts` is proxied to the novels service, so a direct
-page load cannot be mistaken for an API request.
+See [routes and roles](docs/routes-and-roles.md) for the route table, navigation
+rules, and screenshots, and [the manual smoke check](docs/manuscript-editor-smoke-check.md)
+for catalog, writing, and publication checks.
 
-See [the manual smoke check](docs/manuscript-editor-smoke-check.md) for catalog,
-role, chapter creation, content-before-publish, and publication checks.
+### UI components and styles
+
+Shared components live in `src/components/`: `AppButton`, `AppCard` (a whole
+card becomes one keyboard-accessible link when given `to`), `AppAlert`,
+`AppSpinner`, `LoadingState`, `EmptyState`, `PageHeader`, `FormField`, and
+`AuthLayout`. Colour tokens (`black-1`…`black-5`, `gray-1`/`gray-2`,
+`blue-1`…`blue-3`, `red-1`, `green-1`, `amber-1`) are defined in
+`tailwind.config.js`; the dark theme is the default. Every focusable element
+shows a visible focus outline.
+
+The default locale is English. The Sinhala sign-in strings in
+`src/i18n/si.json` remain available, and missing Sinhala keys fall back to
+English.
 
 ### TypeScript migration
 
@@ -138,7 +157,7 @@ New components and focused migrations should use the Composition API with
 state with `computed`, and use lifecycle hooks such as `onMounted` for setup
 work. Access Pinia stores with `useStore()` and `storeToRefs()` for reactive
 state, and use Vue Router composables instead of `this.$router` or
-`this.$route`. Preserve the existing relative API paths and explicit loading,
+`this.$route`. Build API URLs from `src/config/runtime.ts` and keep explicit loading,
 empty, error, and forbidden states when migrating a component.
 
 ### Compiles and hot-reloads for development
@@ -154,6 +173,13 @@ npm run build
 ### Lints and fixes files
 ```
 npm run lint
+```
+
+Use `npm run lint -- --no-fix` to check without rewriting files.
+
+### Runs unit tests
+```
+npm test
 ```
 
 ### Customize configuration
