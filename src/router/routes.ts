@@ -3,6 +3,7 @@ import type { RouteRecordRaw } from 'vue-router'
 import pinia from '@/store'
 import { useAuthStore } from '@/store/auth'
 import {
+  ADMIN_AREA,
   ADMIN_HOME,
   ADMIN_ROLES,
   homeRouteFor,
@@ -36,6 +37,9 @@ const LibraryView = () => import('@/views/LibraryView.vue')
 const NovelReaderView = () => import('@/views/NovelReaderView.vue')
 const ManuscriptsView = () => import('@/views/ManuscriptsView.vue')
 const ManuscriptEditorView = () => import('@/views/ManuscriptEditorView.vue')
+const AdminLayout = () => import('@/views/admin/AdminLayout.vue')
+const AdminUsersView = () => import('@/views/admin/AdminUsersView.vue')
+const AdminUserDetailView = () => import('@/views/admin/AdminUserDetailView.vue')
 const PromotionApprovalsView = () => import('@/views/PromotionApprovalsView.vue')
 const ForbiddenView = () => import('@/views/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/NotFoundView.vue')
@@ -62,9 +66,18 @@ export const routes: RouteRecordRaw[] = [
   { path: '/write', name: 'Writing', component: ManuscriptsView, meta: { requiresRoles: WRITER_ROLES, title: 'My novels' } },
   { path: '/write/:novelId', name: 'WritingNovel', component: ManuscriptEditorView, meta: { requiresRoles: WRITER_ROLES, title: 'Edit novel' } },
 
-  // Administration (ROLE_ADMIN)
-  { path: '/admin', redirect: ADMIN_HOME },
-  { path: ADMIN_HOME, name: 'AdminRequests', component: PromotionApprovalsView, meta: { requiresRoles: ADMIN_ROLES, title: 'Writer requests' } },
+  // Administration (ROLE_ADMIN). Children share the admin sub-navigation.
+  {
+    path: ADMIN_AREA,
+    component: AdminLayout,
+    meta: { requiresRoles: ADMIN_ROLES },
+    children: [
+      { path: '', redirect: ADMIN_HOME },
+      { path: 'users', name: 'AdminUsers', component: AdminUsersView, meta: { requiresRoles: ADMIN_ROLES, title: 'Users' } },
+      { path: 'users/:username', name: 'AdminUser', component: AdminUserDetailView, meta: { requiresRoles: ADMIN_ROLES, title: 'User' } },
+      { path: 'requests', name: 'AdminRequests', component: PromotionApprovalsView, meta: { requiresRoles: ADMIN_ROLES, title: 'Writer requests' } }
+    ]
+  },
 
   { path: '/forbidden', name: 'Forbidden', component: ForbiddenView, meta: { requiresAuth: true, title: 'Access denied' } },
 
@@ -73,7 +86,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/books/:novelId', redirect: (to) => ({ name: 'Novel', params: { novelId: to.params.novelId } }) },
   { path: '/writing/manuscripts', redirect: '/write' },
   { path: '/writing/manuscripts/:novelId', redirect: (to) => ({ name: 'WritingNovel', params: { novelId: to.params.novelId } }) },
-  { path: '/promotions', redirect: ADMIN_HOME },
+  { path: '/promotions', redirect: { name: 'AdminRequests' } },
 
   { path: '/:pathMatch(.*)*', name: 'NotFound', component: NotFoundView, meta: { title: 'Page not found' } }
 ]

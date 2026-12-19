@@ -37,6 +37,8 @@ const GUARDED_PATHS = [
   '/dashboard',
   '/write',
   '/write/1',
+  '/admin/users',
+  '/admin/users/ana',
   '/admin/requests'
 ] as const
 
@@ -45,7 +47,7 @@ type GuardedPath = typeof GUARDED_PATHS[number]
 const ALLOWED: Record<Person, readonly GuardedPath[]> = {
   reader: ['/novels', '/novels/1', '/library', '/dashboard'],
   writer: ['/write', '/write/1'],
-  admin: ['/admin/requests'],
+  admin: ['/admin/users', '/admin/users/ana', '/admin/requests'],
   everything: GUARDED_PATHS,
   noRoles: []
 }
@@ -101,11 +103,11 @@ describe('route guard role matrix', () => {
     ['/writing/manuscripts', '/write'],
     ['/writing/manuscripts/1', '/write/1'],
     ['/promotions', '/admin/requests'],
-    ['/admin', '/admin/requests']
+    ['/admin', '/admin/users']
   ])('redirects %s to %s', (from, to) => {
     // Follow the redirect without navigating, which would load the view.
     const resolved = router.resolve(from)
-    const redirect = resolved.matched[0]?.redirect
+    const redirect = resolved.matched.find((record) => record.redirect)?.redirect
     const location = resolved as unknown as RouteLocationNormalizedLoaded
     const target = typeof redirect === 'function' ? redirect(location, location) : redirect
 
