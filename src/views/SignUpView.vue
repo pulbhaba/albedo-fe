@@ -8,7 +8,7 @@
         v-model="form.username"
         label="Username"
         autocomplete="username"
-        hint="Used to sign in. No spaces."
+        hint="Used to sign in. 3–32 letters (A–Z), digits, '_', '-' or '.', starting with a letter or digit."
         :maxlength="USERNAME_MAX_LENGTH"
         :error="errors.username"
         required
