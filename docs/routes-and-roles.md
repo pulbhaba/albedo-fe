@@ -39,8 +39,10 @@ a route needs; the guard in `src/router/access.ts` checks them, and
 | `/novels/:novelId/chapters/:chapterId` | `ChapterReaderView` (chapter reader) | `ROLE_USER` |
 | `/library` | `LibraryView` | `ROLE_USER` |
 | `/dashboard` | `DashboardView` ("Become a writer") | `ROLE_USER` |
-| `/write` | `ManuscriptsView` ("My novels") | `ROLE_EDITOR` |
-| `/write/:novelId` | `ManuscriptEditorView` | `ROLE_EDITOR` |
+| `/write` | `WriterHomeView` ("My novels") | `ROLE_EDITOR` |
+| `/write/new` | `NovelCreateView` (new novel) | `ROLE_EDITOR` |
+| `/write/:novelId` | `NovelDashboardView` (chapters; `?tab=settings` for novel details) | `ROLE_EDITOR` |
+| `/write/:novelId/chapters/:chapterId` | `ChapterEditorView` (full page, no app header) | `ROLE_EDITOR` |
 | `/admin` | Redirects to `/admin/users` | `ROLE_ADMIN` |
 | `/admin/users` | `admin/AdminUsersView` ("Users") | `ROLE_ADMIN` |
 | `/admin/users/:username` | `admin/AdminUserDetailView` (one account) | `ROLE_ADMIN` |
@@ -133,6 +135,56 @@ chapter is stored per user and novel in `localStorage`
 the reader to another browser. Both live in `src/domain/reader.ts`. A manual
 check list is in [reader-smoke-check.md](reader-smoke-check.md).
 
+## Writing
+
+Writing needs only `ROLE_EDITOR`; writers see and change only their own novels
+(the novels service answers `403`/`404` otherwise). All calls go to
+`/api/manuscripts/**`; the client is `src/api/novels.ts` and the helpers
+(status labels, autosave state, reorder, validation, local copies) are in
+`src/domain/manuscripts.ts`.
+
+- **My novels** (`/write`): one card per novel with cover, title, Draft or
+  Published, published and draft chapter counts, last update, and quick
+  actions (New chapter, Chapters, Settings). Without novels, an empty state
+  explains the flow.
+- **New novel** (`/write/new`) and **Settings** (`/write/:novelId?tab=settings`)
+  share one form: title (required), synopsis (counter, up to 5000), cover URL
+  (`http`/`https`, live preview with the generated fallback), up to 3 genres
+  from `GET /api/genres`, up to 10 tags (Enter or comma), completion status,
+  and ISBN under "More". The form checks the service limits first; a `400`
+  with `field` appears under that field. Edits send only changed fields, with
+  `null` to clear synopsis, cover, or ISBN. The **Danger zone** deletes the
+  novel after its title is typed.
+- **Dashboard** (`/write/:novelId`): chapters in order with number, title,
+  status (Draft, Published, or Changes not published), word count, and
+  dates. Actions: Edit, Publish or Publish changes, Unpublish, and Delete,
+  each confirmed in a dialog that says what readers will see. "New chapter"
+  creates a chapter and opens it in the editor. Reorder by drag and drop or
+  with the ↑/↓ buttons; the list changes at once, `PUT .../chapters/order`
+  saves the full order, and a refused order is rolled back with a message.
+  "View as reader" appears for published novels.
+- **Chapter editor** (`/write/:novelId/chapters/:chapterId`): title and an
+  auto-growing body. The body saves 2 seconds after typing stops, on leaving
+  the text, and on Ctrl/Cmd+S, with `baseUpdatedAt` from the last load or
+  save. The title saves when it loses focus (Enter moves to the body); readers
+  see title changes at once, and the editor says so. Status: "Saving…",
+  "Saved 10:42", "Offline – retrying" (network or `5xx`, retried after 2, 4,
+  8… up to 30 seconds and when the browser comes back online), "Conflict", or
+  "Not saved" (validation). A `409` opens a dialog: load the saved version
+  (your text stays restorable) or keep your text (saved again without
+  `baseUpdatedAt`). Publish / Publish changes save first and then confirm;
+  Unpublish confirms. Previous/next chapter links and "New chapter" save
+  before leaving. Leaving with unsaved text tries to save, then asks; closing
+  the tab asks too. The history panel lists versions from
+  `GET .../versions` (no route returns an older version's text, so they are
+  listed only).
+- **Local copies**: unsaved text is kept in `localStorage` under
+  `albedo.writer.draft.<username>.<novelId>.<chapterId>` and removed after a
+  successful save. When the editor opens a chapter whose copy differs from
+  the server draft, it offers "Restore it" or "Discard copy".
+
+A manual check list is in [writer-smoke-check.md](writer-smoke-check.md).
+
 ## Account
 
 `/account` is open to every signed-in user, including accounts with only
@@ -209,6 +261,16 @@ Rendered from the production build with mocked API responses.
 | Navigation, reader | ![Reader](screenshots/nav-reader-desktop.png) | |
 | Navigation, writer only | ![Writer only](screenshots/nav-writer-desktop.png) | |
 | Navigation, admin only | ![Admin only](screenshots/nav-admin-desktop.png) | |
+| My novels | ![My novels](screenshots/writer-home-desktop.png) | ![My novels, mobile](screenshots/writer-home-mobile.png) |
+| My novels: empty | ![No novels yet](screenshots/writer-empty-desktop.png) | |
+| New novel with a field error | ![New novel](screenshots/writer-create-desktop.png) | ![New novel, mobile](screenshots/writer-create-mobile.png) |
+| Novel dashboard | ![Dashboard](screenshots/writer-dashboard-desktop.png) | ![Dashboard, mobile](screenshots/writer-dashboard-mobile.png) |
+| Dashboard: publish, settings, delete | ![Publish dialog](screenshots/writer-dashboard-publish-dialog-desktop.png) | ![Settings](screenshots/writer-settings-desktop.png) |
+| Delete novel | ![Typed-title confirmation](screenshots/writer-delete-dialog-desktop.png) | |
+| Chapter editor, saved | ![Editor](screenshots/writer-editor-desktop.png) | ![Editor, mobile](screenshots/writer-editor-mobile.png) |
+| Editor: history, publish changes | ![History](screenshots/writer-editor-history-desktop.png) | ![Publish changes](screenshots/writer-editor-publish-dialog-desktop.png) |
+| Editor: save conflict | ![Conflict](screenshots/writer-conflict-desktop.png) | ![Conflict, mobile](screenshots/writer-conflict-mobile.png) |
+| Editor: offline, restore | ![Offline](screenshots/writer-offline-desktop.png) | ![Restore a local copy](screenshots/writer-restore-desktop.png) |
 | Account | ![Account](screenshots/account-desktop.png) | ![Account, mobile](screenshots/account-mobile.png) |
 | Account: errors | ![Account errors](screenshots/account-errors-desktop.png) | ![Account link in the mobile menu](screenshots/account-mobile-menu.png) |
 | Account: admin only, no pen name | ![Admin account](screenshots/account-admin-desktop.png) | |
