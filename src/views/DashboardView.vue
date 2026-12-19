@@ -12,16 +12,7 @@
       >
         <p class="text-sm font-medium text-gray-2">Library</p>
         <h2 class="mt-2 text-xl font-semibold text-gray-1">Read books</h2>
-        <p class="mt-3 text-sm leading-6 text-gray-2">3 active titles</p>
-      </router-link>
-
-      <router-link
-        to="/books"
-        class="rounded-lg border border-black-4 bg-black-2 p-5 shadow-sm transition hover:border-blue-2 hover:shadow"
-      >
-        <p class="text-sm font-medium text-gray-2">Writing</p>
-        <h2 class="mt-2 text-xl font-semibold text-gray-1">Draft novels</h2>
-        <p class="mt-3 text-sm leading-6 text-gray-2">Available to every account</p>
+        <p class="mt-3 text-sm leading-6 text-gray-2">Browse published books from across Siththara</p>
       </router-link>
 
       <router-link
