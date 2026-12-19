@@ -33,6 +33,7 @@ type Person = keyof typeof PEOPLE
 const GUARDED_PATHS = [
   '/novels',
   '/novels/1',
+  '/novels/1/chapters/c1',
   '/library',
   '/dashboard',
   '/write',
@@ -46,7 +47,7 @@ const GUARDED_PATHS = [
 type GuardedPath = typeof GUARDED_PATHS[number]
 
 const ALLOWED: Record<Person, readonly GuardedPath[]> = {
-  reader: ['/novels', '/novels/1', '/library', '/dashboard', '/account'],
+  reader: ['/novels', '/novels/1', '/novels/1/chapters/c1', '/library', '/dashboard', '/account'],
   writer: ['/write', '/write/1', '/account'],
   admin: ['/admin/users', '/admin/users/ana', '/admin/requests', '/account'],
   everything: GUARDED_PATHS,
@@ -167,5 +168,17 @@ describe('post-login redirect targets', () => {
     [undefined, null]
   ])('treats %j as %j', (value, expected) => {
     expect(safeRedirectTarget(value)).toBe(expected)
+  })
+})
+
+describe('reader routes', () => {
+  it('keeps novel deep links on the novel page and gives each chapter its own route', () => {
+    expect(router.resolve('/novels/n1').name).toBe('Novel')
+
+    const chapter = router.resolve('/novels/n1/chapters/c%2F1')
+    expect(chapter.name).toBe('NovelChapter')
+    expect(chapter.params).toEqual({ novelId: 'n1', chapterId: 'c/1' })
+    expect(router.resolve({ name: 'NovelChapter', params: { novelId: 'n1', chapterId: 'c/1' } }).fullPath)
+      .toBe('/novels/n1/chapters/c%2F1')
   })
 })

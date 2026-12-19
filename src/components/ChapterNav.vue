@@ -1,0 +1,47 @@
+<template>
+  <nav class="grid grid-cols-2 gap-3" :aria-label="label">
+    <router-link
+      v-if="position.previous"
+      :to="chapterLink(position.previous)"
+      rel="prev"
+      :class="[linkClass, 'justify-self-start']"
+    >
+      <span aria-hidden="true">←</span>
+      <span>Previous<span class="hidden sm:inline"> · Chapter {{ position.previous.number }}</span></span>
+    </router-link>
+    <span v-else :class="[linkClass, disabledClass, 'justify-self-start']" aria-disabled="true">
+      <span aria-hidden="true">←</span> Previous
+    </span>
+
+    <router-link
+      v-if="position.next"
+      :to="chapterLink(position.next)"
+      rel="next"
+      :class="[linkClass, 'justify-self-end']"
+    >
+      <span>Next<span class="hidden sm:inline"> · Chapter {{ position.next.number }}</span></span>
+      <span aria-hidden="true">→</span>
+    </router-link>
+    <span v-else :class="[linkClass, disabledClass, 'justify-self-end']" aria-disabled="true">
+      Next <span aria-hidden="true">→</span>
+    </span>
+  </nav>
+</template>
+
+<script setup lang="ts">
+import type { ChapterPosition, ReaderChapter } from '@/domain/reader'
+
+/** Previous and next chapter links; a missing neighbour shows as disabled. */
+const props = defineProps<{
+  novelId: string | number
+  position: ChapterPosition
+  label: string
+}>()
+
+const linkClass = 'inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition border-[color:var(--reader-border)] hover:bg-[color:var(--reader-surface)]'
+const disabledClass = 'cursor-not-allowed opacity-40 hover:bg-transparent'
+
+function chapterLink (chapter: ReaderChapter) {
+  return { name: 'NovelChapter', params: { novelId: props.novelId, chapterId: chapter.chapterId } }
+}
+</script>

@@ -1,8 +1,25 @@
 <template>
   <div class="space-y-6">
-    <PageHeader eyebrow="Library" title="Saved novels" description="Read and manage the novels you have saved." />
+    <PageHeader eyebrow="Library" title="Your library" description="Novels you added to your library, with the chapter you read last." />
 
-    <LoadingState v-if="loading" label="Loading your library…" />
+    <AppAlert v-if="removed" tone="info">
+      Removed “{{ removed.novel.title }}” from your library.
+      <template #actions>
+        <AppButton variant="secondary" size="sm" :loading="undoing" @click="undoRemove">Undo</AppButton>
+      </template>
+    </AppAlert>
+
+    <AppAlert v-if="actionError" tone="error">{{ actionError }}</AppAlert>
+
+    <ul v-if="loading" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Loading your library" aria-busy="true">
+      <li v-for="index in 3" :key="index" class="flex animate-pulse gap-4 rounded-lg border border-black-4 bg-black-2 p-4" aria-hidden="true">
+        <div class="aspect-[2/3] w-24 shrink-0 rounded-md bg-black-3" />
+        <div class="flex-1 space-y-2">
+          <div class="h-4 w-3/4 rounded bg-black-3" />
+          <div class="h-3 w-1/2 rounded bg-black-3" />
+        </div>
+      </li>
+    </ul>
 
     <AppAlert v-else-if="errorMessage" tone="error" title="Unable to load your library">
       {{ errorMessage }}
@@ -14,60 +31,109 @@
     <EmptyState
       v-else-if="!items.length"
       title="Your library is empty"
-      description="Save novels from the catalog to find them here."
+      description="Open a novel and choose “Add to library” to keep it here."
     >
       <AppButton :to="{ name: 'Novels' }">Browse novels</AppButton>
     </EmptyState>
 
-    <section v-else class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-      <AppCard v-for="item in items" :key="item.novel.id" as="article" class="flex flex-col">
-        <div class="flex-1">
-          <p class="text-sm font-medium uppercase tracking-wide text-blue-3">{{ item.novel.status }}</p>
-          <h2 class="mt-2 text-xl font-semibold text-gray-1">{{ item.novel.title }}</h2>
-          <p class="mt-2 text-sm text-gray-2">By {{ authorName(item.novel) }}</p>
-          <p v-if="item.novel.summary" class="mt-4 text-sm leading-6 text-gray-2">
-            {{ item.novel.summary }}
-          </p>
-        </div>
+    <ul v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Novels in your library">
+      <li v-for="item in items" :key="item.novel.id">
+        <article class="flex h-full gap-4 rounded-lg border border-black-4 bg-black-2 p-4">
+          <router-link :to="{ name: 'Novel', params: { novelId: item.novel.id } }" class="w-24 shrink-0 self-start" tabindex="-1" aria-hidden="true">
+            <NovelCover :novel="item.novel" />
+          </router-link>
+          <div class="flex min-w-0 flex-1 flex-col">
+            <h2 class="text-base font-semibold leading-snug text-gray-1">
+              <router-link :to="{ name: 'Novel', params: { novelId: item.novel.id } }" class="hover:text-blue-3">
+                {{ item.novel.title }}
+              </router-link>
+            </h2>
+            <p class="mt-0.5 truncate text-sm text-gray-2">{{ authorLabel(item.novel) }}</p>
+            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-2">
+              <CompletionBadge :status="item.novel.completionStatus" />
+              <span>{{ pluralize(item.novel.publishedChapterCount || 0, 'chapter') }}</span>
+            </div>
+            <p class="mt-2 text-xs text-gray-2">
+              <template v-if="lastReads[item.novel.id]">
+                Last read: Chapter {{ lastReads[item.novel.id]?.chapterNumber }}<template v-if="lastReads[item.novel.id]?.chapterTitle"> · {{ lastReads[item.novel.id]?.chapterTitle }}</template>
+              </template>
+              <template v-else>Not started</template>
+            </p>
 
-        <div class="mt-5 flex flex-wrap gap-2">
-          <AppButton size="sm" :to="{ name: 'Novel', params: { novelId: item.novel.id } }">Read novel</AppButton>
-          <AppButton
-            variant="secondary"
-            size="sm"
-            :loading="removingNovelId === item.novel.id"
-            @click="removeFromLibrary(item.novel.id)"
-          >
-            {{ removingNovelId === item.novel.id ? 'Removing…' : 'Remove' }}
-          </AppButton>
-        </div>
-      </AppCard>
-    </section>
+            <div class="mt-auto flex flex-wrap gap-2 pt-3">
+              <AppButton
+                v-if="lastReads[item.novel.id]"
+                size="sm"
+                :to="{ name: 'NovelChapter', params: { novelId: item.novel.id, chapterId: lastReads[item.novel.id]?.chapterId } }"
+              >
+                Continue reading
+              </AppButton>
+              <AppButton v-else size="sm" :to="{ name: 'Novel', params: { novelId: item.novel.id } }">
+                View novel
+              </AppButton>
+              <AppButton
+                variant="ghost"
+                size="sm"
+                :loading="removingNovelId === item.novel.id"
+                :disabled="Boolean(removingNovelId)"
+                @click="remove(item)"
+              >
+                Remove from library
+              </AppButton>
+            </div>
+          </div>
+        </article>
+      </li>
+    </ul>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+
 import {
+  addToLibrary,
+  getLibraryAddError,
   getLibraryApiError,
   getLibraryRemovalError,
+  LibraryItem,
   listLibrary,
-  removeFavorite,
-  LibraryItem
+  removeFromLibrary
 } from '@/api/library'
 import AppAlert from '@/components/AppAlert.vue'
 import AppButton from '@/components/AppButton.vue'
-import AppCard from '@/components/AppCard.vue'
+import CompletionBadge from '@/components/CompletionBadge.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import LoadingState from '@/components/LoadingState.vue'
+import NovelCover from '@/components/NovelCover.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { authorLabel, pluralize } from '@/domain/novelFormat'
+import { getLastRead, LastRead } from '@/domain/reader'
+import { useAuthStore } from '@/store/auth'
+
+const auth = useAuthStore()
 
 const items = ref<LibraryItem[]>([])
 const loading = ref(true)
 const errorMessage = ref('')
+const actionError = ref('')
 const removingNovelId = ref<string | number | null>(null)
+const removed = ref<{ item: LibraryItem, index: number, novel: LibraryItem['novel'] } | null>(null)
+const undoing = ref(false)
 
-async function loadLibrary () {
+/**
+ * "Continue reading" points at the chapter stored on this device. A chapter
+ * that was unpublished since then opens the reader's not-available page,
+ * which links back to the novel's table of contents.
+ */
+const lastReads = computed(() => {
+  const result: Record<string, LastRead | null> = {}
+  items.value.forEach((item) => {
+    result[String(item.novel.id)] = getLastRead(auth.username, item.novel.id)
+  })
+  return result
+})
+
+async function loadLibrary (): Promise<void> {
   loading.value = true
   errorMessage.value = ''
 
@@ -82,29 +148,48 @@ async function loadLibrary () {
   }
 }
 
-async function removeFromLibrary (novelId: string | number): Promise<void> {
+async function remove (item: LibraryItem): Promise<void> {
   if (removingNovelId.value) {
     return
   }
 
-  removingNovelId.value = novelId
-  errorMessage.value = ''
+  removingNovelId.value = item.novel.id
+  actionError.value = ''
 
   try {
-    await removeFavorite(novelId)
-    items.value = items.value.filter((item) => item.novel.id !== novelId)
+    await removeFromLibrary(item.novel.id)
+    const index = items.value.findIndex((entry) => entry.novel.id === item.novel.id)
+    items.value = items.value.filter((entry) => entry.novel.id !== item.novel.id)
+    removed.value = { item, index, novel: item.novel }
   } catch (error) {
-    errorMessage.value = getLibraryRemovalError(error)
+    actionError.value = getLibraryRemovalError(error)
   } finally {
     removingNovelId.value = null
   }
 }
 
-function authorName (novel: LibraryItem['novel']): string {
-  return novel.author?.displayName || 'Unknown author'
+async function undoRemove (): Promise<void> {
+  const last = removed.value
+
+  if (!last || undoing.value) {
+    return
+  }
+
+  undoing.value = true
+  actionError.value = ''
+
+  try {
+    await addToLibrary(last.novel.id)
+    const next = items.value.slice()
+    next.splice(Math.min(Math.max(last.index, 0), next.length), 0, last.item)
+    items.value = next
+    removed.value = null
+  } catch (error) {
+    actionError.value = getLibraryAddError(error)
+  } finally {
+    undoing.value = false
+  }
 }
 
-onMounted(() => {
-  loadLibrary()
-})
+onMounted(loadLibrary)
 </script>
