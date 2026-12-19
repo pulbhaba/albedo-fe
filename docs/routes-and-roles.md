@@ -76,6 +76,13 @@ The header shows only the areas the user's roles allow (`navItemsFor` in
 | My novels | `ROLE_EDITOR` |
 | Admin | `ROLE_ADMIN` |
 
+Sign-up (`/signup`) checks the username with the auth service rule before
+sending: 3 to 32 characters of ASCII letters, digits, `_`, `-`, or `.`,
+starting with a letter or digit, without `..`, and not ending with `.`;
+`me`, `api`, `user`, `users`, `public`, `oauth2`, `login`, `logout`, `null`,
+and `undefined` (any case) are "not available". The messages match the
+service's, and any error the service returns is still shown on its field.
+
 On narrow screens the items move into a menu opened from the header button;
 Escape or choosing a page closes it.
 
@@ -104,36 +111,54 @@ relation a favorite (`/library/{novelId}/favorite`).
   fails, a generated cover with the title's initials is shown.
 - **Novel page** (`/novels/:novelId`): cover, title, author, synopsis (plain
   text with its line breaks), genres, tags (each a catalog search), status,
-  chapter count, library count, and the table of contents. The primary action
-  is "Start reading" (chapter 1) or "Continue reading · Chapter N" when this
-  browser has a last-read chapter for the signed-in user that is still
-  published. The library toggle sends `PUT` or `DELETE
-  /api/library/{novelId}/favorite`; its state comes from `GET /api/library`,
-  and it stays disabled until that state is known (an error with "Try again"
-  when the library cannot be loaded). After a change the library count is
+  chapter count, library count, and the table of contents (chapter `number`
+  from the service). The primary action is "Start reading" (chapter 1) or
+  "Continue reading · Chapter N" when the reader has server progress
+  (`progress` on `GET /api/novels/{novelId}`). The library toggle
+  sends `PUT` or `DELETE /api/library/{novelId}/favorite`; its state comes from
+  `inLibrary` on the same novel response. After a change the library count is
   reloaded from the novel.
   A `404` shows "Novel not found".
-- **Chapter reader** (`/novels/:novelId/chapters/:chapterId`): the chapter
-  number and title, the body as plain-text paragraphs (split at blank lines,
-  never parsed as HTML), previous/next links above and below the text, a table
+- **Chapter reader** (`/novels/:novelId/chapters/:chapterId`): "Chapter N of
+  M" and the title (`number`, `totalPublishedChapters`), the body as plain-text paragraphs (split at blank lines,
+  never parsed as HTML), previous/next links above and below the text
+  (`previousChapterId`, `nextChapterId`), a table
   of contents drawer (a modal dialog: Tab stays inside it and the page behind
   is inert), and ←/→ shortcuts (ignored while typing or while a
-  drawer is open). Each chapter change scrolls to the top; an answer for a
+  drawer is open). Opening the chapter that holds the reader's saved progress
+  restores its scroll position (from `GET /api/novels/{novelId}/progress`);
+  any other chapter opens at the top. An answer for a
   chapter the reader has already left is discarded. The latest published
   chapter ends with "End of published chapters — check back soon". Reader
   settings (theme dark/light/sepia, text size, serif/sans, line spacing,
   width) are stored in `localStorage` under `albedo.reader.settings`.
-- **Library** (`/library`): the novels from `GET /api/library` with "Continue
-  reading" when there is progress, and "Remove from library" with an Undo
-  that adds the novel back.
+- **Library** (`/library`): the novels from `GET /api/library` with "Read up
+  to chapter N of M", the unread chapter count (`unreadChapterCount`), the
+  latest chapter, a "New chapter" badge when an unread chapter was published
+  after the reader last saved progress, "Continue reading" (restores the
+  scroll position) when there is progress, and "Remove from library" with an
+  Undo that adds the novel back.
 
-Until the novels service returns chapter numbers, previous/next chapter IDs,
-and reading progress, the app derives them: chapter numbers are positions
-(from 1) in the published list ordered by `displayOrder`, and the last-read
-chapter is stored per user and novel in `localStorage`
-(`albedo.reader.lastRead:<username>:<novelId>`), so progress does not follow
-the reader to another browser. Both live in `src/domain/reader.ts`. A manual
-check list is in [reader-smoke-check.md](reader-smoke-check.md).
+Reading progress is stored by the novels service, so it follows the reader
+across browsers and devices. The reader sends `PUT
+/api/novels/{novelId}/progress` with `{chapterId, position}` (`position` is the
+scroll fraction, 0 to 1) when a chapter other than the saved one opens
+(position 0), at most every 15 seconds while the reader scrolls, when moving
+to another chapter or leaving the reader, and when the tab is hidden or closed
+(a `fetch` with `keepalive`, since `sendBeacon` cannot send the bearer token;
+best effort). Opening the saved chapter (reload, Back, "Continue reading", a
+link) sends nothing until the reader scrolls, and only the reader's own
+scrolling (after a wheel, touch, key, or pointer input) is saved, so the saved
+place is never reset by opening the page. If the progress cannot be loaded
+(an error other than `404`), the chapter opens at the top without saving. Earlier versions kept the last-read
+chapter in `localStorage` (`albedo.reader.lastRead:<username>:<novelId>`); the
+novel page and the library move such an entry to the server once when the
+server has no progress for that novel, or just delete it when the server has
+progress. Edge case accepted: the service reports progress on an unpublished
+chapter as none, so such an older entry replaces it. Nothing new is written
+there. Chapter numbers, neighbours, and progress handling live in
+`src/domain/reader.ts`. A manual check list is in
+[reader-smoke-check.md](reader-smoke-check.md).
 
 ## Writing
 
@@ -292,7 +317,7 @@ Rendered from the production build with mocked API responses.
 | Reader, sepia | ![Reader, sepia](screenshots/reader-sepia-desktop.png) | ![Reader, sepia, mobile](screenshots/reader-sepia-mobile.png) |
 | Reader: contents, settings | ![Contents drawer](screenshots/reader-contents-desktop.png) | ![Reader settings, mobile](screenshots/reader-settings-mobile.png) |
 | Reader: latest chapter | ![End of published chapters](screenshots/reader-end-desktop.png) | |
-| Library | ![Library](screenshots/library-desktop.png) | ![Library, mobile](screenshots/library-mobile.png) |
+| Library: progress, unread counts, new chapters | ![Library with unread counts and a New chapter badge](screenshots/library-desktop.png) | ![Library, mobile](screenshots/library-mobile.png) |
 | Library: empty | ![Empty library](screenshots/library-empty-desktop.png) | |
 | Page not found | ![404](screenshots/not-found-desktop.png) | ![404, mobile](screenshots/not-found-mobile.png) |
 | Admin: users | ![Users](screenshots/admin-users-desktop.png) | ![Users, mobile](screenshots/admin-users-mobile.png) |

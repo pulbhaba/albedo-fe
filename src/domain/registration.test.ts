@@ -5,8 +5,11 @@ import {
   PASSWORD_RULE,
   RegistrationForm,
   registrationErrorFromApi,
+  USERNAME_NOT_AVAILABLE,
+  USERNAME_RULE,
   validatePassword,
-  validateRegistration
+  validateRegistration,
+  validateUsername
 } from './registration'
 
 const valid: RegistrationForm = {
@@ -51,8 +54,27 @@ describe('sign-up validation', () => {
     expect(validateRegistration({ ...valid, displayName: '\u{1F4DA}'.repeat(51) }).displayName).toBeTruthy()
   })
 
-  it('rejects the reserved username', () => {
-    expect(validateRegistration({ ...valid, username: 'Me' }).username).toBe('This username is not available.')
+  it('rejects reserved usernames ignoring case', () => {
+    expect(validateRegistration({ ...valid, username: 'Me' }).username).toBe(USERNAME_NOT_AVAILABLE)
+    for (const name of ['api', 'USER', 'users', 'Public', 'oauth2', 'login', 'logout', 'null', 'Undefined']) {
+      expect(validateUsername(name)).toBe(USERNAME_NOT_AVAILABLE)
+    }
+  })
+
+  it('mirrors the auth service username rule', () => {
+    for (const name of ['abc', 'a'.repeat(32), 'dora.writer', 'Dora_99', '9lives', 'a-b.c_d', 'me2', 'users1']) {
+      expect(validateUsername(name)).toBeUndefined()
+    }
+
+    for (const name of ['ab', 'a'.repeat(33), '_dora', '-dora', '.dora', 'dora.', 'do..ra', 'two words', 'dóra', 'dora!', 'do/ra', 'dora\n']) {
+      expect(validateUsername(name)).toBe(USERNAME_RULE)
+    }
+
+    expect(validateUsername('')).toBe('Choose a username.')
+  })
+
+  it('trims the username before checking it, as the form sends it trimmed', () => {
+    expect(validateRegistration({ ...valid, username: '  dora  ' }).username).toBeUndefined()
   })
 })
 
@@ -68,6 +90,15 @@ describe('sign-up service errors', () => {
       displayName: 'Display name must be at most 50 characters.'
     })
     expect(registrationErrorFromApi(apiError(400, 'emailAddress must be a valid email address.')).emailAddress).toBeTruthy()
+  })
+
+  it('shows the service username rule with a capital letter', () => {
+    expect(registrationErrorFromApi(apiError(400,
+      "username must be 3 to 32 characters of ASCII letters, digits, '_', '-' or '.', start with a letter or digit, and not contain '..' or end with '.'."
+    ))).toEqual({ username: USERNAME_RULE })
+    expect(USERNAME_RULE).toBe(
+      "Username must be 3 to 32 characters of ASCII letters, digits, '_', '-' or '.', start with a letter or digit, and not contain '..' or end with '.'."
+    )
   })
 
   it('shows a taken email address as taken, not as invalid', () => {

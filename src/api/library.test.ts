@@ -19,6 +19,21 @@ describe('library API', () => {
     expect(page.items[0].favoritedAt).toBe('2026-12-01T00:00:00Z')
   })
 
+  it('returns progress, the latest chapter, and the unread count of each entry', async () => {
+    const item = {
+      novel: { id: 'n1', title: 'Tide', status: 'published' },
+      favoritedAt: '2026-12-01T00:00:00Z',
+      progress: { novelId: 'n1', chapterId: 'c2', chapterNumber: 2, position: 0.4, updatedAt: '2026-12-10T00:00:00Z' },
+      latestChapter: { chapterId: 'c5', number: 5, title: 'Five', publishedAt: '2026-12-12T00:00:00Z' },
+      unreadChapterCount: 3
+    }
+    vi.spyOn(axios, 'get').mockResolvedValue({ data: { items: [item] } } as never)
+
+    const page = await listLibrary()
+
+    expect(page.items[0]).toEqual(item)
+  })
+
   it('adds a novel with PUT on its favorite resource', async () => {
     const put = vi.spyOn(axios, 'put').mockResolvedValue({ data: {} } as never)
 

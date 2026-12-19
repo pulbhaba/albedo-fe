@@ -72,21 +72,13 @@
             <AppButton
               size="lg"
               :variant="inLibrary ? 'secondary' : (target ? 'secondary' : 'primary')"
-              :loading="libraryBusy || libraryState === 'loading'"
-              :disabled="libraryState !== 'known'"
+              :loading="libraryBusy"
               @click="toggleLibrary"
             >
-              <template v-if="libraryState === 'loading'">Checking library…</template>
-              <template v-else>{{ inLibrary ? '✓ In library' : 'Add to library' }}</template>
+              {{ inLibrary ? '✓ In library' : 'Add to library' }}
             </AppButton>
           </div>
-          <p v-if="libraryState === 'known' && inLibrary && !libraryBusy" class="text-xs text-gray-2">Select “In library” again to remove it from your library.</p>
-          <AppAlert v-if="libraryState === 'failed'" tone="error">
-            Could not check whether this novel is in your library.
-            <template #actions>
-              <AppButton variant="danger" size="sm" @click="loadLibraryState(novelId())">Try again</AppButton>
-            </template>
-          </AppAlert>
+          <p v-if="inLibrary && !libraryBusy" class="text-xs text-gray-2">Select “In library” again to remove it from your library.</p>
           <AppAlert v-if="libraryError" tone="error">{{ libraryError }}</AppAlert>
 
           <section aria-labelledby="synopsis-heading">
@@ -119,7 +111,7 @@
           class="p-2"
           :chapters="chapters"
           :novel-id="novel.id"
-          :last-read-chapter-id="lastRead?.chapterId"
+          :last-read-chapter-id="progress?.chapterId"
         />
       </AppCard>
     </template>
@@ -134,7 +126,6 @@ import {
   addToLibrary,
   getLibraryAddError,
   getLibraryRemovalError,
-  listLibrary,
   removeFromLibrary
 } from '@/api/library'
 import {
@@ -142,7 +133,10 @@ import {
   getNovelApiError,
   isNovelNotFoundError,
   listNovelChapters,
-  Novel
+  Novel,
+  PublishedChapter,
+  ReadingProgress,
+  saveReadingProgress
 } from '@/api/novels'
 import AppAlert from '@/components/AppAlert.vue'
 import AppButton from '@/components/AppButton.vue'
@@ -153,7 +147,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import NovelCover from '@/components/NovelCover.vue'
 import { authorLabel, pluralize, relativeTime } from '@/domain/novelFormat'
-import { getLastRead, LastRead, numberChapters, ReaderChapter, readingTarget } from '@/domain/reader'
+import { migrateLegacyLastRead, readingTarget } from '@/domain/reader'
 import { useAuthStore } from '@/store/auth'
 import { useGenresStore } from '@/store/genres'
 
@@ -162,44 +156,21 @@ const auth = useAuthStore()
 const genres = useGenresStore()
 
 const novel = ref<Novel | null>(null)
-const chapters = ref<ReaderChapter[]>([])
-const lastRead = ref<LastRead | null>(null)
+const chapters = ref<PublishedChapter[]>([])
+const progress = ref<ReadingProgress | null>(null)
 const loading = ref(true)
 const notFound = ref(false)
 const errorMessage = ref('')
 const inLibrary = ref(false)
 const libraryBusy = ref(false)
 const libraryError = ref('')
-/** Whether `inLibrary` reflects the server; the toggle works only when it does. */
-const libraryState = ref<'loading' | 'known' | 'failed'>('loading')
 let requestVersion = 0
-// Bumped by every library list request and toggle, so a list answer that was
-// requested before a later change is ignored.
-let libraryVersion = 0
 
-const target = computed(() => readingTarget(chapters.value, lastRead.value))
+const target = computed(() => readingTarget(chapters.value, progress.value))
 const lastUpdated = computed(() => relativeTime(novel.value?.latestChapterPublishedAt || novel.value?.updatedAt))
 
 function novelId (): string {
   return String(route.params.novelId)
-}
-
-async function loadLibraryState (id: string): Promise<void> {
-  const version = ++libraryVersion
-  libraryState.value = 'loading'
-
-  try {
-    const library = await listLibrary()
-
-    if (version === libraryVersion && id === novelId()) {
-      inLibrary.value = (library.items || []).some((item) => String(item.novel.id) === id)
-      libraryState.value = 'known'
-    }
-  } catch {
-    if (version === libraryVersion && id === novelId()) {
-      libraryState.value = 'failed'
-    }
-  }
 }
 
 async function loadNovel (): Promise<void> {
@@ -211,8 +182,7 @@ async function loadNovel (): Promise<void> {
   errorMessage.value = ''
   libraryError.value = ''
   inLibrary.value = false
-  lastRead.value = getLastRead(auth.username, id)
-  loadLibraryState(id)
+  progress.value = null
 
   try {
     const [loadedNovel, chapterList] = await Promise.all([getNovel(id), listNovelChapters(id)])
@@ -222,7 +192,9 @@ async function loadNovel (): Promise<void> {
     }
 
     novel.value = loadedNovel
-    chapters.value = numberChapters(chapterList.items || [])
+    chapters.value = chapterList.items || []
+    inLibrary.value = loadedNovel.inLibrary === true
+    progress.value = loadedNovel.progress ?? null
     document.title = `${loadedNovel.title} · Siththara`
   } catch (error) {
     if (version !== requestVersion) {
@@ -233,22 +205,27 @@ async function loadNovel (): Promise<void> {
     chapters.value = []
     notFound.value = isNovelNotFoundError(error)
     errorMessage.value = notFound.value ? '' : getNovelApiError(error)
+    return
   } finally {
     if (version === requestVersion) {
       loading.value = false
     }
   }
+
+  const migrated = await migrateLegacyLastRead(auth.username, id, progress.value, saveReadingProgress)
+
+  if (version === requestVersion) {
+    progress.value = migrated
+  }
 }
 
 async function toggleLibrary (): Promise<void> {
-  if (!novel.value || libraryBusy.value || libraryState.value !== 'known') {
+  if (!novel.value || libraryBusy.value) {
     return
   }
 
   const current = novel.value
   const adding = !inLibrary.value
-  // Any list answer still on its way predates this change.
-  libraryVersion += 1
   libraryBusy.value = true
   libraryError.value = ''
 

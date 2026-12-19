@@ -29,19 +29,19 @@
 </template>
 
 <script setup lang="ts">
-import type { ChapterPosition, ReaderChapter } from '@/domain/reader'
+import type { ChapterLink, ChapterNavigation } from '@/domain/reader'
 
 /** Previous and next chapter links; a missing neighbour shows as disabled. */
 const props = defineProps<{
   novelId: string | number
-  position: ChapterPosition
+  position: ChapterNavigation
   label: string
 }>()
 
 const linkClass = 'inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition border-[color:var(--reader-border)] hover:bg-[color:var(--reader-surface)]'
 const disabledClass = 'cursor-not-allowed opacity-40 hover:bg-transparent'
 
-function chapterLink (chapter: ReaderChapter) {
+function chapterLink (chapter: ChapterLink) {
   return { name: 'NovelChapter', params: { novelId: props.novelId, chapterId: chapter.chapterId } }
 }
 </script>

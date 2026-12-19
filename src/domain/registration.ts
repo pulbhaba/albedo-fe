@@ -1,6 +1,6 @@
 /**
  * Client-side checks for the sign-up form. They mirror the auth service rules
- * (`PasswordPolicy`, `AccountFieldPolicy`) so most mistakes are reported before
+ * (`UsernamePolicy`, `PasswordPolicy`, `AccountFieldPolicy`) so most mistakes are reported before
  * a request is sent; the service remains the authority.
  */
 
@@ -16,13 +16,46 @@ export type RegistrationField = keyof RegistrationForm
 
 export type RegistrationErrors = Partial<Record<RegistrationField | 'form', string>>
 
-export const USERNAME_MAX_LENGTH = 50
+export const USERNAME_MIN_LENGTH = 3
+export const USERNAME_MAX_LENGTH = 32
 export const DISPLAY_NAME_MAX_LENGTH = 50
 export const EMAIL_MAX_LENGTH = 254
 export const PASSWORD_MIN_LENGTH = 12
 
 export const PASSWORD_RULE =
   'Use at least 12 characters with an uppercase letter, a lowercase letter, a digit, and a symbol.'
+
+/** The auth service's `UsernamePolicy.INVALID_MESSAGE`, capitalised. */
+export const USERNAME_RULE =
+  `Username must be ${USERNAME_MIN_LENGTH} to ${USERNAME_MAX_LENGTH} characters of ASCII letters, digits, '_', '-' or '.', ` +
+  "start with a letter or digit, and not contain '..' or end with '.'."
+
+/** The auth service's `UsernamePolicy.NOT_AVAILABLE_MESSAGE`. */
+export const USERNAME_NOT_AVAILABLE = 'This username is not available.'
+
+/** Names that would be ambiguous in URLs (`UsernamePolicy.RESERVED`), compared ignoring case. */
+export const RESERVED_USERNAMES: readonly string[] = [
+  'me', 'api', 'user', 'users', 'public', 'oauth2', 'login', 'logout', 'null', 'undefined'
+]
+
+/** `UsernamePolicy.PATTERN`: length, allowed characters, first character, and dots. */
+const USERNAME_PATTERN = /^(?=.{3,32}$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9_-]$/
+
+/**
+ * Checks a username against the auth service rule, in the service's order:
+ * reserved names first, then the format.
+ */
+export function validateUsername (username: string): string | undefined {
+  if (!username) {
+    return 'Choose a username.'
+  }
+
+  if (RESERVED_USERNAMES.includes(username.toLowerCase())) {
+    return USERNAME_NOT_AVAILABLE
+  }
+
+  return USERNAME_PATTERN.test(username) ? undefined : USERNAME_RULE
+}
 
 // Unicode property escapes are built with RegExp so the TypeScript target
 // (ES5 syntax) does not reject the `u` flag; browsers in the support matrix
@@ -60,14 +93,9 @@ export function validateRegistration (form: RegistrationForm): RegistrationError
   const displayName = form.displayName.trim()
   const emailAddress = form.emailAddress.trim()
 
-  if (!username) {
-    errors.username = 'Choose a username.'
-  } else if (/\s/.test(username)) {
-    errors.username = 'Usernames cannot contain spaces.'
-  } else if (characterCount(username) > USERNAME_MAX_LENGTH) {
-    errors.username = `Use at most ${USERNAME_MAX_LENGTH} characters.`
-  } else if (username.toLowerCase() === 'me') {
-    errors.username = 'This username is not available.'
+  const usernameError = validateUsername(username)
+  if (usernameError) {
+    errors.username = usernameError
   }
 
   if (displayName && characterCount(displayName) > DISPLAY_NAME_MAX_LENGTH) {
@@ -139,6 +167,10 @@ export function registrationErrorFromApi (error: unknown): RegistrationErrors {
 
   if (/email/i.test(message)) {
     return { emailAddress: message.replace(/^emailAddress/, 'Email address') }
+  }
+
+  if (/^username must be /i.test(message)) {
+    return { username: USERNAME_RULE }
   }
 
   if (/username/i.test(message)) {

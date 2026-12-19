@@ -5,6 +5,27 @@ import { getNovelsApiUrl } from '../config/runtime'
 export type CompletionStatus = 'ongoing' | 'completed' | 'hiatus'
 
 /**
+ * A reader's place in one novel, stored by the novels service. Progress on a
+ * chapter that is no longer published reads as no progress.
+ */
+export interface ReadingProgress {
+  novelId: string | number
+  chapterId: string
+  /** The chapter's current number among the published chapters. */
+  chapterNumber: number
+  /** Scroll fraction within the chapter, 0 to 1; `null` when not saved. */
+  position: number | null
+  updatedAt: string
+}
+
+/** Body of `PUT /novels/{id}/progress`. */
+export interface SaveProgressInput {
+  chapterId: string
+  /** Scroll fraction 0 to 1; `null` or absent when unknown. */
+  position?: number | null
+}
+
+/**
  * A novel as the novels service returns it. Reader views (`/novels`,
  * `/novels/{id}`, `/library`) carry every field below except the
  * manuscript-only counts.
@@ -32,6 +53,10 @@ export interface Novel {
   /** Manuscript views only. */
   chapterCount?: number
   draftChapterCount?: number
+  /** `GET /novels/{id}` only: whether the caller has the novel in their library. */
+  inLibrary?: boolean
+  /** `GET /novels/{id}` only: the caller's reading progress, `null` when there is none. */
+  progress?: ReadingProgress | null
 }
 
 export interface NovelsPage {
@@ -147,27 +172,39 @@ export interface ManuscriptChapterList {
   items: ManuscriptChapter[]
 }
 
-export interface ChapterList {
-  items: Chapter[]
+/**
+ * A published chapter in the reader's table of contents. `number` counts
+ * published chapters only (1, 2, 3, …) in reading order.
+ */
+export interface PublishedChapter extends Chapter {
+  number: number
+  publishedAt: string
+  lastPublishedAt: string
+  /** Words in the published body. */
+  wordCount: number
 }
 
-/**
- * Published chapter content for readers. Newer services also return the
- * chapter `title`, `displayOrder`, and publication times; older ones only the
- * body and version, so those fields are optional.
- */
+export interface ChapterList {
+  items: PublishedChapter[]
+}
+
+/** Published chapter content with its place among the published chapters. */
 export interface ChapterContent {
   novelId: string | number
+  novelTitle: string
   chapterId: string
+  title: string
+  displayOrder: number
+  number: number
+  totalPublishedChapters: number
+  /** Adjacent published chapters in reading order; `null` at either end. */
+  previousChapterId: string | null
+  nextChapterId: string | null
+  version: number
+  publishedAt: string
+  lastPublishedAt: string
+  wordCount: number
   body: string
-  title?: string
-  displayOrder?: number
-  version?: number
-  publishedAt?: string | null
-  lastPublishedAt?: string | null
-  wordCount?: number
-  createdAt?: string
-  createdBy?: string
 }
 
 function endpoint (path: string): string {
@@ -197,6 +234,41 @@ export async function getNovelChapterContent (
   const response = await axios.get<ChapterContent>(
     endpoint(`/novels/${encoded(novelId)}/chapters/${encoded(chapterId)}`)
   )
+  return response.data
+}
+
+/** The caller's reading progress in a novel, or `null` when there is none (`404`). */
+export async function getReadingProgress (novelId: string | number): Promise<ReadingProgress | null> {
+  try {
+    const response = await axios.get<ReadingProgress>(endpoint(`/novels/${encoded(novelId)}/progress`))
+    return response.data
+  } catch (error) {
+    if (responseStatus(error) === 404) {
+      return null
+    }
+    throw error
+  }
+}
+
+export interface SaveProgressOptions {
+  /**
+   * Lets the request outlive the page (`fetch` with `keepalive`), for the
+   * last save when the reader leaves or hides the tab. `sendBeacon` cannot
+   * carry the bearer token, so this is the best-effort alternative.
+   */
+  keepalive?: boolean
+}
+
+/** Replaces the caller's reading progress in a novel (last write wins). */
+export async function saveReadingProgress (
+  novelId: string | number,
+  input: SaveProgressInput,
+  options: SaveProgressOptions = {}
+): Promise<ReadingProgress> {
+  const url = endpoint(`/novels/${encoded(novelId)}/progress`)
+  const response = options.keepalive
+    ? await axios.put<ReadingProgress>(url, input, { adapter: 'fetch', fetchOptions: { keepalive: true } })
+    : await axios.put<ReadingProgress>(url, input)
   return response.data
 }
 

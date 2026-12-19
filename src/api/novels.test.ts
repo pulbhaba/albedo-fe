@@ -20,6 +20,8 @@ import {
   updateManuscript,
   getNovelChapterApiError,
   getNovelChapterContent,
+  getReadingProgress,
+  saveReadingProgress,
   getChapterApiError,
   getNovelApiError,
   getNovelsApiError,
@@ -138,6 +140,54 @@ describe('novel and manuscript API routes', () => {
     await getNovelChapterContent('book-1', 'chapter/1')
 
     expect(get).toHaveBeenCalledWith('/api/novels/book-1/chapters/chapter%2F1')
+  })
+
+  it('returns chapter numbers and neighbours from the chapter content', async () => {
+    const data = {
+      novelId: 'n1',
+      novelTitle: 'Tide',
+      chapterId: 'c2',
+      title: 'Two',
+      number: 2,
+      totalPublishedChapters: 3,
+      previousChapterId: 'c1',
+      nextChapterId: 'c3',
+      body: 'Text'
+    }
+    vi.spyOn(axios, 'get').mockResolvedValue({ data } as never)
+
+    const content = await getNovelChapterContent('n1', 'c2')
+
+    expect(content).toMatchObject({ number: 2, totalPublishedChapters: 3, previousChapterId: 'c1', nextChapterId: 'c3' })
+  })
+
+  it('loads reading progress and treats 404 as no progress', async () => {
+    const progress = { novelId: 'n1', chapterId: 'c2', chapterNumber: 2, position: 0.5, updatedAt: '2026-12-20T00:00:00Z' }
+    const get = vi.spyOn(axios, 'get').mockResolvedValueOnce({ data: progress } as never)
+
+    await expect(getReadingProgress('book/1')).resolves.toEqual(progress)
+    expect(get).toHaveBeenCalledWith('/api/novels/book%2F1/progress')
+
+    get.mockRejectedValueOnce({ response: { status: 404 } })
+    await expect(getReadingProgress('n1')).resolves.toBeNull()
+
+    const failure = { response: { status: 500 } }
+    get.mockRejectedValueOnce(failure)
+    await expect(getReadingProgress('n1')).rejects.toBe(failure)
+  })
+
+  it('saves reading progress with PUT, using keepalive for a final save', async () => {
+    const put = vi.spyOn(axios, 'put').mockResolvedValue({ data: { chapterId: 'c1' } } as never)
+
+    await saveReadingProgress('book/1', { chapterId: 'c1', position: 0.25 })
+    expect(put).toHaveBeenLastCalledWith('/api/novels/book%2F1/progress', { chapterId: 'c1', position: 0.25 })
+
+    await saveReadingProgress('n1', { chapterId: 'c1', position: 1 }, { keepalive: true })
+    expect(put).toHaveBeenLastCalledWith(
+      '/api/novels/n1/progress',
+      { chapterId: 'c1', position: 1 },
+      { adapter: 'fetch', fetchOptions: { keepalive: true } }
+    )
   })
 
   it('publishes a specific chapter through its manuscript route', async () => {
