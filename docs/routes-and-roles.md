@@ -44,6 +44,7 @@ a route needs; the guard in `src/router/access.ts` checks them, and
 | `/admin/users` | `admin/AdminUsersView` ("Users") | `ROLE_ADMIN` |
 | `/admin/users/:username` | `admin/AdminUserDetailView` (one account) | `ROLE_ADMIN` |
 | `/admin/requests` | `PromotionApprovalsView` ("Writer requests") | `ROLE_ADMIN` |
+| `/account` | `AccountView` ("Your account") | signed in, any roles |
 | `/forbidden` | `ForbiddenView` | signed in |
 | any other path | `NotFoundView` | none |
 
@@ -74,6 +75,45 @@ The header shows only the areas the user's roles allow (`navItemsFor` in
 
 On narrow screens the items move into a menu opened from the header button;
 Escape or choosing a page closes it.
+
+The right side of the header shows the user's pen name and links to
+`/account`. The name comes from the access token's `name` claim (the pen name,
+or the username when there is none) and falls back to the username for tokens
+without the claim. On narrow screens the menu shows "Signed in as <name>" with
+a "Your account" link.
+
+## Account
+
+`/account` is open to every signed-in user, including accounts with only
+`ROLE_ADMIN` or only `ROLE_EDITOR`. It loads `GET /api/user/me` and shows the
+username (read-only), role badges, and the member-since date.
+
+- **Profile**: pen name ("Shown as the author name on your novels"), first
+  name, last name, and email address. The form checks the auth service rules
+  before sending: values are trimmed; the pen name is up to 50 characters and
+  first/last names up to 100, counted in Unicode code points; line breaks,
+  control characters, and invisible formatting characters (bidi controls,
+  zero-width spaces) are refused, except a zero-width joiner between two
+  visible characters; the email address is required and cannot be removed.
+  `PATCH /api/user/me` receives only the changed fields; a cleared pen name or
+  name is sent as `null`. Service errors appear under their field (409: the
+  email address is used by another account). After the pen name changes, the
+  app refreshes the access token so the header shows the new `name` claim.
+- **Password**: current, new, and confirmation, checked with the sign-up
+  password rule (`src/domain/registration.ts`). `PUT /api/user/me/password`
+  answers 403 for a wrong current password (shown as "Current password is
+  incorrect", with a warning that repeated failures can lock the account) or a
+  locked/disabled account, and 400 for a password the policy refuses.
+- **After a password change** the service revokes every refresh token and
+  other login session of the account. The current access token would keep
+  working until it expires, but the next refresh would fail and end the
+  session at an unpredictable moment. The app therefore signs out at once and
+  opens `/login?reason=password-changed`, which says "Password changed — sign
+  in with your new password" and that other devices were signed out.
+
+The client is `src/api/account.ts`; validation and error mapping are in
+`src/domain/account.ts`. A manual check list is in
+[account-smoke-check.md](account-smoke-check.md).
 
 ## User management
 
@@ -118,6 +158,10 @@ Rendered from the production build with mocked API responses.
 | Navigation, reader | ![Reader](screenshots/nav-reader-desktop.png) | |
 | Navigation, writer only | ![Writer only](screenshots/nav-writer-desktop.png) | |
 | Navigation, admin only | ![Admin only](screenshots/nav-admin-desktop.png) | |
+| Account | ![Account](screenshots/account-desktop.png) | ![Account, mobile](screenshots/account-mobile.png) |
+| Account: errors | ![Account errors](screenshots/account-errors-desktop.png) | ![Account link in the mobile menu](screenshots/account-mobile-menu.png) |
+| Account: admin only, no pen name | ![Admin account](screenshots/account-admin-desktop.png) | |
+| After a password change | ![Password changed](screenshots/login-password-changed-desktop.png) | |
 | Page not found | ![404](screenshots/not-found-desktop.png) | ![404, mobile](screenshots/not-found-mobile.png) |
 | Admin: users | ![Users](screenshots/admin-users-desktop.png) | ![Users, mobile](screenshots/admin-users-mobile.png) |
 | Admin: one user | ![User detail](screenshots/admin-user-detail-desktop.png) | ![User detail, mobile](screenshots/admin-user-detail-mobile.png) |

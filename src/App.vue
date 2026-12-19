@@ -34,7 +34,15 @@
           </nav>
 
           <div class="hidden items-center gap-3 md:flex">
-            <span class="max-w-[12rem] truncate text-sm text-gray-2" :title="username || undefined">{{ username }}</span>
+            <router-link
+              :to="{ name: 'Account' }"
+              class="max-w-[12rem] truncate rounded-md px-2 py-1 text-sm transition"
+              :class="isActive('/account') ? 'bg-blue-2/10 text-blue-3' : 'text-gray-2 hover:bg-black-3 hover:text-gray-1'"
+              :title="accountTitle"
+              :aria-current="isActive('/account') ? 'page' : undefined"
+            >
+              <span class="sr-only">Your account: </span>{{ displayName }}
+            </router-link>
             <AppButton variant="secondary" size="sm" @click="handleLogout">Sign out</AppButton>
           </div>
 
@@ -69,7 +77,14 @@
             </router-link>
           </nav>
           <div class="flex items-center justify-between gap-3 border-t border-black-4 px-4 py-3">
-            <span class="truncate text-sm text-gray-2">Signed in as {{ username }}</span>
+            <router-link
+              :to="{ name: 'Account' }"
+              class="min-w-0 rounded-md text-sm"
+              :aria-current="isActive('/account') ? 'page' : undefined"
+            >
+              <span class="block truncate text-gray-2">Signed in as {{ displayName }}</span>
+              <span class="block font-medium text-blue-3">Your account</span>
+            </router-link>
             <AppButton variant="secondary" size="sm" @click="handleLogout">Sign out</AppButton>
           </div>
         </div>
@@ -94,13 +109,18 @@ import { useAuthStore } from '@/store/auth'
 const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const { isAuthenticated, username, roles } = storeToRefs(authStore)
+const { isAuthenticated, username, displayName, roles } = storeToRefs(authStore)
 
 const menuOpen = ref(false)
 
 const bare = computed(() => !isAuthenticated.value || Boolean(route.meta.bare))
 const navItems = computed(() => navItemsFor(roles.value))
 const homePath = computed(() => homeRouteFor(roles.value))
+const accountTitle = computed(() => {
+  return displayName.value && displayName.value !== username.value
+    ? `${displayName.value} (${username.value}) · Your account`
+    : 'Your account'
+})
 
 function isActive (path: string): boolean {
   return route.path === path || route.path.startsWith(`${path}/`)

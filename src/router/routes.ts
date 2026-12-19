@@ -40,6 +40,7 @@ const ManuscriptEditorView = () => import('@/views/ManuscriptEditorView.vue')
 const AdminLayout = () => import('@/views/admin/AdminLayout.vue')
 const AdminUsersView = () => import('@/views/admin/AdminUsersView.vue')
 const AdminUserDetailView = () => import('@/views/admin/AdminUserDetailView.vue')
+const AccountView = () => import('@/views/AccountView.vue')
 const PromotionApprovalsView = () => import('@/views/PromotionApprovalsView.vue')
 const ForbiddenView = () => import('@/views/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/NotFoundView.vue')
@@ -78,6 +79,9 @@ export const routes: RouteRecordRaw[] = [
       { path: 'requests', name: 'AdminRequests', component: PromotionApprovalsView, meta: { requiresRoles: ADMIN_ROLES, title: 'Writer requests' } }
     ]
   },
+
+  // Every signed-in user, whatever their roles.
+  { path: '/account', name: 'Account', component: AccountView, meta: { requiresAuth: true, title: 'Your account' } },
 
   { path: '/forbidden', name: 'Forbidden', component: ForbiddenView, meta: { requiresAuth: true, title: 'Access denied' } },
 

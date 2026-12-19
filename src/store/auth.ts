@@ -16,13 +16,21 @@ interface TokenResponse {
 
 interface TokenPayload {
   sub?: string
+  /** Pen name, or the username when the account has none. */
+  name?: unknown
   exp?: number
   roles?: unknown
   authorities?: unknown
 }
 
+interface SessionUser {
+  username: string
+  /** The `name` claim: the pen name, or the username when there is none. */
+  name: string
+}
+
 interface Session {
-  user: { username: string } | null
+  user: SessionUser | null
   roles: string[]
 }
 
@@ -92,9 +100,10 @@ function normalizeRoles (rawRoles: unknown): string[] {
 function buildSession (accessToken?: string | null): Session {
   const payload = decodeAccessToken(accessToken)
   const username = payload.sub || null
+  const name = typeof payload.name === 'string' ? payload.name.trim() : ''
 
   return {
-    user: username ? { username } : null,
+    user: username ? { username, name: name || username } : null,
     roles: normalizeRoles(payload.roles || payload.authorities)
   }
 }
@@ -216,6 +225,8 @@ export const useAuthStore = defineStore('auth', {
   },
   getters: {
     username: (state) => state.user?.username || null,
+    /** The name to show for the signed-in user: pen name, else username. */
+    displayName: (state) => state.user?.name || state.user?.username || null,
     hasRole: (state) => (role: string) => state.roles.includes(role),
     isReader: (state) => state.roles.includes(ROLE_USER),
     canApprovePromotions: (state) => state.roles.includes(ROLE_ADMIN),

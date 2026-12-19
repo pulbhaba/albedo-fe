@@ -2,6 +2,7 @@
   <AuthLayout :title="$t('login.title')">
     <div class="space-y-4">
       <AppAlert v-if="notice === 'expired'" tone="info">{{ $t('login.sessionExpired') }}</AppAlert>
+      <AppAlert v-else-if="notice === 'password-changed'" tone="success">{{ $t('login.passwordChanged') }}</AppAlert>
       <AppAlert v-else-if="notice === 'registered'" tone="success">{{ $t('login.registered') }}</AppAlert>
       <AppAlert v-if="errorMessage" tone="error">{{ errorMessage }}</AppAlert>
     </div>
@@ -82,6 +83,10 @@ const redirectQuery = computed(() => redirectTarget.value ? { redirect: redirect
 const notice = computed(() => {
   if (route.query.reason === 'expired') {
     return 'expired'
+  }
+
+  if (route.query.reason === 'password-changed') {
+    return 'password-changed'
   }
 
   return route.query.registered ? 'registered' : ''

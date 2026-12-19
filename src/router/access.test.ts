@@ -39,17 +39,18 @@ const GUARDED_PATHS = [
   '/write/1',
   '/admin/users',
   '/admin/users/ana',
-  '/admin/requests'
+  '/admin/requests',
+  '/account'
 ] as const
 
 type GuardedPath = typeof GUARDED_PATHS[number]
 
 const ALLOWED: Record<Person, readonly GuardedPath[]> = {
-  reader: ['/novels', '/novels/1', '/library', '/dashboard'],
-  writer: ['/write', '/write/1'],
-  admin: ['/admin/users', '/admin/users/ana', '/admin/requests'],
+  reader: ['/novels', '/novels/1', '/library', '/dashboard', '/account'],
+  writer: ['/write', '/write/1', '/account'],
+  admin: ['/admin/users', '/admin/users/ana', '/admin/requests', '/account'],
   everything: GUARDED_PATHS,
-  noRoles: []
+  noRoles: ['/account']
 }
 
 const router = createRouter({ history: createMemoryHistory(), routes })

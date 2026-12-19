@@ -11,6 +11,7 @@
         "noAccount": "New to Siththara?",
         "signUpLink": "Create an account",
         "sessionExpired": "Your session has ended. Sign in again to continue.",
-        "registered": "Your account is ready. Sign in to start reading."
+        "registered": "Your account is ready. Sign in to start reading.",
+        "passwordChanged": "Password changed — sign in with your new password. Your other devices were signed out too."
     }
 }
