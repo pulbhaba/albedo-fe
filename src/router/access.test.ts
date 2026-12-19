@@ -43,6 +43,10 @@ const GUARDED_PATHS = [
   '/admin/users',
   '/admin/users/ana',
   '/admin/requests',
+  '/admin/novels',
+  '/admin/novels/1',
+  '/admin/novels/1/chapters/c1',
+  '/admin/genres',
   '/account'
 ] as const
 
@@ -51,7 +55,16 @@ type GuardedPath = typeof GUARDED_PATHS[number]
 const ALLOWED: Record<Person, readonly GuardedPath[]> = {
   reader: ['/novels', '/novels/1', '/novels/1/chapters/c1', '/library', '/dashboard', '/account'],
   writer: ['/write', '/write/new', '/write/1', '/write/1/chapters/c1', '/account'],
-  admin: ['/admin/users', '/admin/users/ana', '/admin/requests', '/account'],
+  admin: [
+    '/admin/users',
+    '/admin/users/ana',
+    '/admin/requests',
+    '/admin/novels',
+    '/admin/novels/1',
+    '/admin/novels/1/chapters/c1',
+    '/admin/genres',
+    '/account'
+  ],
   everything: GUARDED_PATHS,
   noRoles: ['/account']
 }
@@ -192,5 +205,25 @@ describe('reader routes', () => {
     expect(chapter.params).toEqual({ novelId: 'n1', chapterId: 'c/1' })
     expect(router.resolve({ name: 'NovelChapter', params: { novelId: 'n1', chapterId: 'c/1' } }).fullPath)
       .toBe('/novels/n1/chapters/c%2F1')
+  })
+})
+
+describe('admin moderation routes', () => {
+  it('resolves the novel, chapter, and genre pages inside the admin area', () => {
+    expect(router.resolve('/admin/novels').name).toBe('AdminNovels')
+    expect(router.resolve('/admin/novels/n1').name).toBe('AdminNovel')
+    expect(router.resolve('/admin/genres').name).toBe('AdminGenres')
+
+    const chapter = router.resolve('/admin/novels/n1/chapters/c%2F1')
+    expect(chapter.name).toBe('AdminNovelChapter')
+    expect(chapter.params).toEqual({ novelId: 'n1', chapterId: 'c/1' })
+    expect(chapter.matched[0].path).toBe('/admin')
+  })
+
+  it('keeps the moderation pages from readers and writers who also hold other roles', () => {
+    const readerWriter = { isAuthenticated: true, roles: ['ROLE_USER', 'ROLE_EDITOR'] }
+
+    expect(access('/admin/novels/1', readerWriter)).toEqual({ name: 'Forbidden' })
+    expect(access('/admin/genres', readerWriter)).toEqual({ name: 'Forbidden' })
   })
 })

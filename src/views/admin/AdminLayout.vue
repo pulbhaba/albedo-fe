@@ -24,7 +24,9 @@ import { useRoute } from 'vue-router'
 
 const ADMIN_SECTIONS = [
   { label: 'Users', to: '/admin/users' },
-  { label: 'Writer requests', to: '/admin/requests' }
+  { label: 'Writer requests', to: '/admin/requests' },
+  { label: 'Novels', to: '/admin/novels' },
+  { label: 'Genres', to: '/admin/genres' }
 ] as const
 
 const route = useRoute()

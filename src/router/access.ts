@@ -4,7 +4,8 @@
  *
  * - `ROLE_USER`: reader (catalog, novels, chapters, library).
  * - `ROLE_EDITOR`: writer (their own novels and chapters).
- * - `ROLE_ADMIN`: administration only (users, writer requests).
+ * - `ROLE_ADMIN`: administration only (users, writer requests, novel
+ *   moderation, genres).
  */
 
 export const ROLE_USER = 'ROLE_USER'
