@@ -47,7 +47,7 @@
         class="flex gap-4 rounded-lg border border-black-4 bg-black-2 p-4 shadow-sm"
       >
         <router-link :to="dashboardLink(novel)" class="w-20 shrink-0 sm:w-24" tabindex="-1" aria-hidden="true">
-          <NovelCover :novel="novel" />
+          <NovelCover :novel="novel" owner />
         </router-link>
         <div class="flex min-w-0 flex-1 flex-col">
           <div class="flex items-start justify-between gap-2">

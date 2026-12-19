@@ -17,7 +17,7 @@
     <template v-else-if="novel">
       <header class="flex flex-col gap-5 sm:flex-row sm:items-end">
         <div class="w-24 shrink-0 sm:w-28">
-          <NovelCover :novel="novel" />
+          <NovelCover :novel="novel" owner />
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
@@ -187,6 +187,9 @@
         <AppCard>
           <h2 class="mb-4 text-lg font-semibold text-gray-1">Novel details</h2>
           <AppAlert v-if="settingsSaved" tone="success" class="mb-4">Novel details saved. Readers see the changes at once.</AppAlert>
+          <AppAlert v-if="createCoverError" tone="warning" class="mb-4" title="The novel was created, but its cover was not uploaded">
+            {{ createCoverError }} Choose the image again below.
+          </AppAlert>
           <NovelMetadataForm
             :initial="settingsInitial"
             submit-label="Save changes"
@@ -194,9 +197,13 @@
             :server-errors="settingsErrors"
             :general-error="settingsError"
             :preview-id="novel.id"
+            :cover-novel-id="novel.id"
+            :cover-image-url="novel.coverImageUrl ?? null"
             require-changes
             @submit="saveSettings"
             @dirty="onSettingsDirty"
+            @cover-uploaded="onCoverChanged"
+            @cover-removed="onCoverChanged(null)"
           >
             <template #secondary="{ changed, reset }">
               <AppButton v-if="changed" variant="secondary" :disabled="settingsSaving" @click="reset">Discard changes</AppButton>
@@ -580,10 +587,44 @@ const settingsError = ref('')
 const settingsDirty = ref(false)
 
 watch(novel, (value) => {
-  if (value) {
-    settingsInitial.value = novelFormFrom(value)
+  if (!value) {
+    return
+  }
+
+  // Keep unsaved form edits when only the cover changed.
+  const next = novelFormFrom(value)
+  if (JSON.stringify(next) !== JSON.stringify(settingsInitial.value)) {
+    settingsInitial.value = next
   }
 })
+
+/** Set by the create page when the novel was created but its cover upload failed. */
+const createCoverError = ref(takeCreateCoverError())
+
+function takeCreateCoverError (): string {
+  const state = typeof window === 'undefined' ? null : window.history.state as Record<string, unknown> | null
+
+  if (!state || typeof state.coverError !== 'string') {
+    return ''
+  }
+
+  // Show it once: not again after a reload.
+  window.history.replaceState({ ...state, coverError: undefined }, '')
+  return state.coverError
+}
+
+/** An upload returns the manuscript; a removal returns nothing. */
+function onCoverChanged (updated: Novel | null): void {
+  createCoverError.value = ''
+
+  if (!novel.value) {
+    return
+  }
+
+  novel.value = updated
+    ? { ...novel.value, coverImageUrl: updated.coverImageUrl ?? null, updatedAt: updated.updatedAt ?? novel.value.updatedAt }
+    : { ...novel.value, coverImageUrl: null }
+}
 
 function onSettingsDirty (dirty: boolean): void {
   settingsDirty.value = dirty

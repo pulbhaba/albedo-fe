@@ -14,12 +14,13 @@
       <NovelMetadataForm
         :initial="initial"
         submit-label="Create novel"
-        busy-label="Creating…"
+        :busy-label="busyLabel"
         :busy="submitting"
         :server-errors="serverErrors"
         :general-error="generalError"
         @submit="create"
         @dirty="dirty = $event"
+        @cover-file="coverFile = $event"
       >
         <template #secondary>
           <AppButton variant="secondary" :to="{ name: 'Writing' }" :disabled="submitting">Cancel</AppButton>
@@ -30,10 +31,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
-import { createManuscript, getFieldError, getManuscriptApiError } from '@/api/novels'
+import {
+  createManuscript,
+  getCoverApiError,
+  getFieldError,
+  getManuscriptApiError,
+  uploadManuscriptCover
+} from '@/api/novels'
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import NovelMetadataForm from '@/components/NovelMetadataForm.vue'
@@ -52,7 +59,30 @@ const submitting = ref(false)
 const dirty = ref(false)
 const serverErrors = ref<NovelFormErrors>({})
 const generalError = ref('')
+const coverFile = ref<File | null>(null)
+const coverProgress = ref<number | null>(null)
 let created = false
+
+const busyLabel = computed(() => (coverProgress.value === null
+  ? 'Creating…'
+  : `Uploading cover… ${Math.round(coverProgress.value * 100)}%`))
+
+/**
+ * Uploads the chosen cover once the novel exists. A failure does not undo the
+ * novel: the settings tab opens with the reason so the writer can retry.
+ */
+async function uploadCover (novelId: string | number, file: File): Promise<string> {
+  coverProgress.value = 0
+
+  try {
+    await uploadManuscriptCover(novelId, file, { onProgress: (value) => { coverProgress.value = value } })
+    return ''
+  } catch (error) {
+    return getCoverApiError(error)
+  } finally {
+    coverProgress.value = null
+  }
+}
 
 async function create (form: NovelForm): Promise<void> {
   submitting.value = true
@@ -62,7 +92,11 @@ async function create (form: NovelForm): Promise<void> {
   try {
     const novel = await createManuscript(createNovelPayload(form))
     created = true
-    await router.push({ name: 'WritingNovel', params: { novelId: String(novel.id) } })
+    const coverError = coverFile.value ? await uploadCover(novel.id, coverFile.value) : ''
+
+    await router.push(coverError
+      ? { name: 'WritingNovel', params: { novelId: String(novel.id) }, query: { tab: 'settings' }, state: { coverError } }
+      : { name: 'WritingNovel', params: { novelId: String(novel.id) } })
   } catch (error) {
     const fieldError = getFieldError(error)
     const field = fieldError && novelFormField(fieldError.field)

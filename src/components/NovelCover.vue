@@ -7,11 +7,13 @@
       v-if="imageUrl && !failed"
       :src="imageUrl"
       :alt="decorative ? '' : `Cover of ${novel.title}`"
+      width="400"
+      height="600"
       class="h-full w-full object-cover"
       loading="lazy"
       decoding="async"
       referrerpolicy="no-referrer"
-      @error="failed = true"
+      @error="onError"
     >
     <div
       v-else
@@ -32,32 +34,89 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import type { Novel } from '@/api/novels'
-import { coverFallback, safeCoverUrl } from '@/domain/novelFormat'
+import { getManuscriptCover, Novel } from '@/api/novels'
+import { resolveCoverSource } from '@/domain/covers'
+import { coverFallback } from '@/domain/novelFormat'
 
 /**
- * A novel cover. Without a usable `coverUrl`, or when the image fails to load,
- * it shows a generated cover with the title's initials.
+ * A novel cover: the uploaded image (`coverImageUrl`), else the external
+ * `coverUrl`, else a generated cover with the title's initials (also shown
+ * when the image fails to load).
  */
 const props = withDefaults(defineProps<{
-  novel: Pick<Novel, 'id' | 'title' | 'coverUrl'>
+  novel: Pick<Novel, 'id' | 'title' | 'coverUrl' | 'coverImageUrl'>
   /** Hide from assistive technology when the title is shown next to it. */
   decorative?: boolean
   large?: boolean
   rounded?: string
+  /** An image URL to show instead of the novel's own cover (form previews). */
+  src?: string | null
+  /**
+   * The viewer is the author. Public cover URLs return `404` until the novel
+   * is publicly visible, so an uploaded cover that fails to load is fetched
+   * through the authenticated manuscript route instead.
+   */
+  owner?: boolean
 }>(), {
   decorative: true,
   large: false,
-  rounded: ''
+  rounded: '',
+  src: undefined,
+  owner: false
 })
 
 const failed = ref(false)
-const imageUrl = computed(() => safeCoverUrl(props.novel.coverUrl))
+const ownerUrl = ref<string | null>(null)
+let ownerRequest: AbortController | null = null
+
+const sourceUrl = computed(() => (props.src !== undefined ? props.src : resolveCoverSource(props.novel)))
+const imageUrl = computed(() => ownerUrl.value ?? sourceUrl.value)
 const fallback = computed(() => coverFallback(props.novel))
 
-watch(imageUrl, () => {
+function releaseOwnerUrl (): void {
+  ownerRequest?.abort()
+  ownerRequest = null
+
+  if (ownerUrl.value) {
+    URL.revokeObjectURL(ownerUrl.value)
+    ownerUrl.value = null
+  }
+}
+
+async function onError (): Promise<void> {
+  if (!props.owner || props.src !== undefined || ownerUrl.value || !props.novel.coverImageUrl) {
+    failed.value = true
+    return
+  }
+
+  const request = new AbortController()
+  ownerRequest = request
+
+  try {
+    const blob = await getManuscriptCover(props.novel.id, request.signal)
+
+    if (request.signal.aborted) {
+      return
+    }
+
+    if (blob) {
+      ownerUrl.value = URL.createObjectURL(blob)
+    } else {
+      failed.value = true
+    }
+  } catch {
+    if (!request.signal.aborted) {
+      failed.value = true
+    }
+  }
+}
+
+watch(sourceUrl, () => {
+  releaseOwnerUrl()
   failed.value = false
 })
+
+onBeforeUnmount(releaseOwnerUrl)
 </script>
