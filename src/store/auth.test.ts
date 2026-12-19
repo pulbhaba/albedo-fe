@@ -119,6 +119,35 @@ describe('session state at startup', () => {
     expect(store.canManageManuscripts).toBe(true)
     expect(store.isReader).toBe(false)
   })
+
+  it('shows the pen name from the name claim, else the username', () => {
+    storeTokens(token({ sub: 'dora', name: '  Dora Writes ', exp: nowSeconds() + 3600 }), 'refresh-1')
+    expect(useAuthStore().displayName).toBe('Dora Writes')
+
+    setActivePinia(createPinia())
+    storeTokens(token({ sub: 'dora', name: '   ', exp: nowSeconds() + 3600 }), 'refresh-1')
+    expect(useAuthStore().displayName).toBe('dora')
+
+    setActivePinia(createPinia())
+    storeTokens(validToken('ana'), 'refresh-1')
+    expect(useAuthStore().displayName).toBe('ana')
+  })
+})
+
+describe('pen name refresh', () => {
+  it('updates the shown name when the refreshed token carries a new name claim', async () => {
+    storeTokens(token({ sub: 'dora', name: 'dora', exp: nowSeconds() + 3600 }), 'refresh-1')
+    const store = useAuthStore()
+    useAdapter(() => ({
+      status: 200,
+      data: { access_token: token({ sub: 'dora', name: 'Dora Writes', exp: nowSeconds() + 3600 }), refresh_token: 'refresh-2' }
+    }))
+
+    await store.refreshToken()
+
+    expect(store.displayName).toBe('Dora Writes')
+    expect(store.username).toBe('dora')
+  })
 })
 
 describe('token refresh', () => {
