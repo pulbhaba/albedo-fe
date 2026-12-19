@@ -254,15 +254,13 @@ import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import ChapterStatusBadge from '@/components/ChapterStatusBadge.vue'
 import LoadingState from '@/components/LoadingState.vue'
+import { ChapterSaver, SaveFailure, UnsavedChangesError } from '@/domain/chapterSaver'
 import {
-  AutosaveEvent,
   AutosaveState,
   autosaveLabel,
-  autosaveReducer,
   browserDraftStorage,
   chapterNeighbours,
   chapterState,
-  clearLocalDraft,
   countWords,
   hasUnsavedWork,
   initialAutosave,
@@ -272,16 +270,11 @@ import {
   localDraftKey,
   MAX_TITLE_LENGTH,
   publishActionLabel,
-  readLocalDraft,
-  retryDelay,
-  saveLocalDraft,
-  shouldOfferLocalDraft,
   sortByDisplayOrder
 } from '@/domain/manuscripts'
 import { pluralize } from '@/domain/novelFormat'
 import { useAuthStore } from '@/store/auth'
 
-const AUTOSAVE_DELAY = 2000
 const LOCAL_COPY_DELAY = 400
 
 const STATUS_TONES: Record<AutosaveState['status'], string> = {
@@ -307,13 +300,13 @@ const chapters = ref<ManuscriptChapter[]>([])
 const server = ref<ChapterDraft | null>(null)
 const title = ref('')
 const body = ref('')
-/** Text the server has, to tell what still needs saving. */
-let savedTitle = ''
-let savedBody = ''
+/** Body the server has (reactive copy of the saver's baseline). */
+const savedBody = ref('')
 
 const loading = ref(true)
 const loadError = ref('')
 const autosave = ref<AutosaveState>(initialAutosave())
+/** An older unsaved copy offered for restoring. */
 const localCopy = ref<LocalDraft | null>(null)
 const actionMessage = ref<{ tone: 'success' | 'error' | 'info', text: string } | null>(null)
 const busy = ref(false)
@@ -325,17 +318,12 @@ const conflictServer = ref<ChapterDraft | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
 const bodyInput = ref<HTMLTextAreaElement | null>(null)
 
-let saveTimer: ReturnType<typeof setTimeout> | undefined
+/** Saves this chapter; replaced whenever another chapter loads. */
+let saver: ChapterSaver | null = null
 let localTimer: ReturnType<typeof setTimeout> | undefined
-let inFlight: Promise<boolean> | null = null
 /** Changes with every load, so answers for a previous chapter are ignored. */
 let loadToken = 0
 
-function dispatch (event: AutosaveEvent): void {
-  autosave.value = autosaveReducer(autosave.value, event)
-}
-
-const storageKey = computed(() => localDraftKey(username.value || 'anonymous', novelId.value, chapterId.value))
 const wordCount = computed(() => countWords(body.value))
 const titleBlank = computed(() => !title.value.trim())
 const position = computed(() => chapterNeighbours(chapters.value, chapterId.value))
@@ -345,7 +333,7 @@ const publishLabel = computed(() => {
   }
 
   // Unsaved edits on a published chapter become "changes" once saved.
-  const pendingEdits = server.value.status === 'published' && bodyChanged()
+  const pendingEdits = server.value.status === 'published' && body.value !== savedBody.value
   return publishActionLabel({ ...server.value, hasUnpublishedChanges: server.value.hasUnpublishedChanges || pendingEdits })
 })
 const statusLabel = computed(() => autosaveLabel(autosave.value))
@@ -387,58 +375,53 @@ function chapterLink (id: string) {
   return { name: 'WritingChapter', params: { novelId: novelId.value, chapterId: id } }
 }
 
-/* What needs saving */
-
-function bodyChanged (): boolean {
-  return body.value !== savedBody
-}
-
-function titlePending (): boolean {
-  const value = title.value.trim()
-  return value !== '' && value !== savedTitle
-}
-
 function hasChanges (): boolean {
-  return bodyChanged() || titlePending()
+  return saver?.hasChanges() ?? false
 }
 
-function titleFocused (): boolean {
-  return typeof document !== 'undefined' && document.activeElement === titleInput.value
+function classify (error: unknown): SaveFailure {
+  if (isConflictError(error)) {
+    return 'conflict'
+  }
+
+  return isRetryableError(error) ? 'offline' : 'error'
+}
+
+function createSaver (draft: ChapterDraft): ChapterSaver {
+  return new ChapterSaver({
+    send: (input) => saveManuscriptChapter(novelId.value, chapterId.value, input),
+    text: () => ({ title: title.value, body: body.value }),
+    titleReady: () => typeof document === 'undefined' || document.activeElement !== titleInput.value,
+    storage,
+    storageKey: localDraftKey(username.value || 'anonymous', novelId.value, chapterId.value),
+    classify,
+    errorMessage: (error) => getFieldError(error)?.message || getChapterApiError(error, 'The chapter could not be saved.'),
+    onState: (state) => { autosave.value = state },
+    onSaved: (result) => {
+      server.value = result
+      savedBody.value = result.body ?? body.value
+      updateListEntry(result)
+    },
+    onConflict: openConflict
+  }, { title: draft.title, body: draft.body || '', updatedAt: draft.updatedAt })
 }
 
 /* Local copy */
 
-/**
- * Keeps unsaved text in this browser. While an older copy is offered for
- * restoring, that copy is left untouched so choosing it still works.
- */
 function persistLocal (): void {
   clearTimeout(localTimer)
-
-  if (!server.value || localCopy.value) {
-    return
-  }
-
-  if (hasChanges()) {
-    saveLocalDraft(storage, storageKey.value, {
-      title: title.value,
-      body: body.value,
-      baseUpdatedAt: server.value.updatedAt,
-      storedAt: new Date().toISOString()
-    })
-  } else {
-    clearLocalDraft(storage, storageKey.value)
-  }
+  saver?.persistLocal()
 }
 
 function restoreLocalCopy (): void {
   const copy = localCopy.value
 
-  if (!copy) {
+  if (!copy || !saver) {
     return
   }
 
   localCopy.value = null
+  saver.settleOfferedCopy()
   title.value = copy.title.trim() ? copy.title : title.value
   body.value = copy.body
   resizeBody()
@@ -447,34 +430,20 @@ function restoreLocalCopy (): void {
 
 function discardLocalCopy (): void {
   localCopy.value = null
-  clearLocalDraft(storage, storageKey.value)
-  persistLocal()
+  saver?.settleOfferedCopy()
 }
 
 /* Saving */
 
-function scheduleSave (delay = AUTOSAVE_DELAY): void {
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => { save() }, delay)
-}
-
 function onEdit (): void {
-  if (!server.value) {
+  if (!saver) {
     return
   }
 
   actionMessage.value = null
-
-  if (hasChanges()) {
-    dispatch({ type: 'edit' })
-  }
-
+  saver.edit()
   clearTimeout(localTimer)
   localTimer = setTimeout(persistLocal, LOCAL_COPY_DELAY)
-
-  if (autosave.value.status !== 'conflict') {
-    scheduleSave()
-  }
 }
 
 function onBodyInput (): void {
@@ -483,97 +452,13 @@ function onBodyInput (): void {
 }
 
 function onTitleBlur (): void {
-  if (titlePending()) {
-    save()
+  if (saver?.titlePending()) {
+    saver.request({ includeTitle: true })
   }
 }
 
 function saveNow (): Promise<boolean> {
-  return save({ includeTitle: true })
-}
-
-/**
- * Saves the working draft with the last known `updatedAt` as the conflict
- * check. Resolves `true` when nothing is left unsaved.
- */
-async function save (options: { includeTitle?: boolean, overwrite?: boolean } = {}): Promise<boolean> {
-  clearTimeout(saveTimer)
-
-  if (inFlight) {
-    await inFlight
-  }
-
-  const current = server.value
-
-  if (!current || (autosave.value.status === 'conflict' && !options.overwrite)) {
-    return !hasChanges()
-  }
-
-  const sendTitle = titlePending() && (options.includeTitle || options.overwrite || !titleFocused())
-
-  if (!bodyChanged() && !sendTitle) {
-    return !hasChanges()
-  }
-
-  const token = loadToken
-  const sentBody = body.value
-  const sentTitle = sendTitle ? title.value.trim() : undefined
-  dispatch({ type: 'start' })
-
-  inFlight = (async () => {
-    try {
-      const result = await saveManuscriptChapter(novelId.value, chapterId.value, {
-        body: sentBody,
-        ...(sentTitle !== undefined ? { title: sentTitle } : {}),
-        ...(options.overwrite ? {} : { baseUpdatedAt: current.updatedAt })
-      })
-
-      if (token !== loadToken) {
-        return false
-      }
-
-      server.value = result
-      savedBody = result.body ?? sentBody
-      savedTitle = result.title
-      updateListEntry(result)
-      dispatch({ type: 'saved', at: new Date().toISOString() })
-
-      if (hasChanges()) {
-        dispatch({ type: 'edit' })
-        if (bodyChanged()) scheduleSave()
-        persistLocal()
-        return false
-      }
-
-      if (!localCopy.value) {
-        clearLocalDraft(storage, storageKey.value)
-      }
-      return true
-    } catch (error) {
-      if (token !== loadToken) {
-        return false
-      }
-
-      persistLocal()
-
-      if (isConflictError(error)) {
-        dispatch({ type: 'conflict' })
-        openConflict()
-      } else if (isRetryableError(error)) {
-        dispatch({ type: 'offline' })
-        scheduleSave(retryDelay(autosave.value.attempts))
-      } else {
-        const fieldError = getFieldError(error)
-        dispatch({ type: 'error', message: fieldError?.message || getChapterApiError(error, 'The chapter could not be saved.') })
-      }
-
-      return false
-    } finally {
-      inFlight = null
-    }
-  })()
-
-  return inFlight
+  return saver ? saver.flush() : Promise.resolve(true)
 }
 
 function updateListEntry (chapter: ManuscriptChapter): void {
@@ -595,13 +480,18 @@ async function openConflict (): Promise<void> {
 
 async function loadServerVersion (): Promise<void> {
   conflictOpen.value = false
-  persistLocal()
-  const kept = readLocalDraft(storage, storageKey.value)
+
+  if (!saver) {
+    return
+  }
+
+  // The writer's text waits under the offered key until they decide.
+  const kept = saver.offerCurrentText()
 
   try {
     const draft = conflictServer.value || await getManuscriptChapter(novelId.value, chapterId.value)
     applyDraft(draft)
-    localCopy.value = kept && shouldOfferLocalDraft(kept, draft) ? kept : null
+    localCopy.value = kept
   } catch (error) {
     actionMessage.value = { tone: 'error', text: getChapterApiError(error, 'Could not load the saved version.') }
   }
@@ -609,7 +499,7 @@ async function loadServerVersion (): Promise<void> {
 
 function overwrite (): void {
   conflictOpen.value = false
-  save({ overwrite: true })
+  saver?.overwrite()
 }
 
 /* Loading */
@@ -618,9 +508,16 @@ function applyDraft (draft: ChapterDraft): void {
   server.value = draft
   title.value = draft.title
   body.value = draft.body || ''
-  savedTitle = draft.title
-  savedBody = draft.body || ''
-  autosave.value = initialAutosave()
+  savedBody.value = body.value
+
+  if (saver) {
+    saver.reset({ title: draft.title, body: body.value, updatedAt: draft.updatedAt })
+  } else {
+    saver = createSaver(draft)
+  }
+
+  autosave.value = saver.state
+  persistLocal()
   updateListEntry(draft)
   resizeBody()
 }
@@ -638,7 +535,8 @@ function resizeBody (): void {
 
 async function load (): Promise<void> {
   const token = ++loadToken
-  clearTimeout(saveTimer)
+  saver?.dispose()
+  saver = null
   clearTimeout(localTimer)
   loading.value = true
   loadError.value = ''
@@ -663,14 +561,9 @@ async function load (): Promise<void> {
 
     novel.value = loadedNovel
     chapters.value = sortByDisplayOrder(list.items || [])
+    saver = createSaver(draft)
+    localCopy.value = saver.takeOfferedCopy({ title: draft.title, body: draft.body || '' })
     applyDraft(draft)
-
-    const copy = readLocalDraft(storage, storageKey.value)
-    if (shouldOfferLocalDraft(copy, draft)) {
-      localCopy.value = copy
-    } else if (copy) {
-      clearLocalDraft(storage, storageKey.value)
-    }
 
     loading.value = false
     await nextTick()
@@ -721,17 +614,27 @@ async function requestAction (kind: 'publish' | 'unpublish'): Promise<void> {
 async function runAction (): Promise<void> {
   const kind = confirmKind.value
   confirmKind.value = null
+  const current = saver
 
-  if (!kind || !server.value) {
+  if (!kind || !server.value || !current) {
     return
   }
 
   busy.value = true
 
   try {
-    const result = kind === 'publish'
-      ? await publishManuscriptChapter(novelId.value, chapterId.value)
-      : await unpublishManuscriptChapter(novelId.value, chapterId.value)
+    // Pending text is saved first, and saves wait until the action answers.
+    const result = await current.runAction(
+      () => kind === 'publish'
+        ? publishManuscriptChapter(novelId.value, chapterId.value)
+        : unpublishManuscriptChapter(novelId.value, chapterId.value),
+      { requireSaved: kind === 'publish' }
+    )
+
+    if (current !== saver || !server.value) {
+      return
+    }
+
     server.value = { ...server.value, ...result }
     updateListEntry(result)
     actionMessage.value = kind === 'publish'
@@ -746,6 +649,11 @@ async function runAction (): Promise<void> {
       loadVersions()
     }
   } catch (error) {
+    if (error instanceof UnsavedChangesError) {
+      actionMessage.value = { tone: 'error', text: 'Save the chapter before publishing it. Check the save status above and try again.' }
+      return
+    }
+
     const field = getFieldError(error)?.field
     actionMessage.value = {
       tone: 'error',
@@ -808,14 +716,15 @@ function toggleHistory (): void {
 /* Leaving */
 
 async function confirmLeave (): Promise<boolean> {
-  if (!server.value || (!hasChanges() && !inFlight)) {
+  if (!saver || saver.isClean()) {
     return true
   }
 
-  if (await saveNow()) {
+  if (await saver.flush()) {
     return true
   }
 
+  // Unsaved text is always copied locally, so this message is true.
   persistLocal()
   return window.confirm('Some changes are not saved to the server yet. A copy is kept in this browser and offered when you come back. Leave anyway?')
 }
@@ -831,7 +740,7 @@ onBeforeRouteUpdate(async (to, from) => {
 })
 
 function onBeforeUnload (event: BeforeUnloadEvent): void {
-  if (server.value && hasUnsavedWork({ ...autosave.value, dirty: hasChanges() })) {
+  if (saver && hasUnsavedWork({ ...autosave.value, dirty: hasChanges() })) {
     persistLocal()
     event.preventDefault()
     event.returnValue = ''
@@ -842,7 +751,7 @@ function onKeydown (event: KeyboardEvent): void {
   if (isSaveShortcut(event)) {
     event.preventDefault()
 
-    if (autosave.value.status === 'conflict') {
+    if (autosave.value.status === 'conflict' && !saver?.isOverwriting) {
       conflictOpen.value = true
     } else {
       saveNow()
@@ -852,7 +761,7 @@ function onKeydown (event: KeyboardEvent): void {
 
 function onOnline (): void {
   if (autosave.value.status === 'offline') {
-    save()
+    saver?.request()
   }
 }
 
@@ -869,9 +778,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('online', onOnline)
-  clearTimeout(saveTimer)
   clearTimeout(localTimer)
   persistLocal()
+  saver?.dispose()
   loadToken += 1
 })
 </script>

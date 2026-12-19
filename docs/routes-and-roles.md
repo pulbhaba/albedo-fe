@@ -181,7 +181,16 @@ Writing needs only `ROLE_EDITOR`; writers see and change only their own novels
 - **Local copies**: unsaved text is kept in `localStorage` under
   `albedo.writer.draft.<username>.<novelId>.<chapterId>` and removed after a
   successful save. When the editor opens a chapter whose copy differs from
-  the server draft, it offers "Restore it" or "Discard copy".
+  the server draft, it offers "Restore it" or "Discard copy"; the offered copy
+  waits under the same key with `.offered` appended, so text typed meanwhile
+  is still copied.
+- **Save queue** (`src/domain/chapterSaver.ts`): at most one save request is
+  in flight; later triggers wait and are merged, each request sends the
+  `updatedAt` of the previous answer, and unchanged text is not sent. "Keep my
+  text" stays in effect until a save succeeds, so offline retries do not
+  bring the conflict back. Publish and unpublish wait for pending saves
+  (publish refuses when the text could not be saved), and saves requested
+  meanwhile wait for the action's answer.
 
 A manual check list is in [writer-smoke-check.md](writer-smoke-check.md).
 
