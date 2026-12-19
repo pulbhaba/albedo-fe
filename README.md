@@ -78,6 +78,11 @@ operations use `/manuscripts`, and library operations use `/library`. Local
 development proxies those paths to `VUE_NOVELS_PROXY_TARGET`; set
 `VUE_NOVELS_API_URL` when the novels service is hosted separately.
 
+The reader loads book metadata from `GET /novels/{novelId}`, published chapter
+metadata from `GET /novels/{novelId}/chapters`, and each selected chapter body
+from `GET /novels/{novelId}/chapters/{chapterId}`. Chapter bodies are not part
+of the book response.
+
 ## CI and releases
 
 CI runs on pull requests targeting `dev`, pushes to `dev`, and semver tags.
