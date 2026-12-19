@@ -1,0 +1,87 @@
+# Reader smoke check
+
+Use this checklist with the local auth and novels services running, a reader
+account (`ROLE_USER`), and a writer account (`ROLE_EDITOR`) that has published
+at least one novel with three or more chapters. Behaviour is described in
+[routes and roles](routes-and-roles.md#reading); the screenshots there use
+mocked API data.
+
+## Catalog (`/novels`)
+
+1. Sign in as the reader. The catalog shows a card per published novel: cover
+   (or a generated cover with the title's initials when there is no cover URL
+   or the image fails to load), title, author, genres, status, chapter count,
+   and "Updated … ago". While loading, grey card placeholders appear.
+2. Type in **Search**; after a short pause the URL gains `?q=` and the list
+   narrows (title, author name, or tag). Press Enter to search at once.
+3. Choose a **Genre**, a **Status**, and **Sort by**. Each change adds to the
+   URL. Reload: the same filters and results come back. Use Back: the previous
+   filters return (typing in the search box replaces the current history entry
+   rather than adding one per keystroke).
+4. With more than 24 matching novels, **Next** and **Previous** change
+   `?page=`; a page past the end shows "No novels on this page" with a way back.
+5. Search for text that matches nothing: "No novels match these filters" with
+   **Clear filters**.
+6. Tab to a card and press Enter: the novel page opens.
+7. Open `/novels?genre=not-a-genre`: the genre is dropped and the full list
+   shows. Stop the novels service and reload: an error with **Try again**.
+8. If `GET /api/genres` is not routed (older web server configuration), the
+   genre filter is hidden and the catalog still works.
+
+## Novel page (`/novels/:novelId`)
+
+1. The page shows the cover, title, author, genres, tags (each links to a
+   catalog search), status, chapter count, "In libraries" count, last update,
+   and the synopsis with its line breaks. No HTML in the synopsis is rendered.
+2. Before reading, the primary action is **Start reading** and opens chapter 1.
+3. **Add to library** changes to **✓ In library** and the count goes up by one;
+   choosing it again removes the novel. Reload: the state matches `/library`.
+4. The table of contents lists published chapters numbered from 1 in display
+   order, with the publication date when the service provides one.
+5. Open `/novels/does-not-exist`, or a novel that is not published: "Novel not
+   found" with links to the catalog and library.
+
+## Chapter reader (`/novels/:novelId/chapters/:chapterId`)
+
+1. Open chapter 1. The header shows "Chapter 1" and the chapter title; the
+   text is split into paragraphs at blank lines, keeps single line breaks, and
+   shows any `<tags>` as text.
+2. **Next** and **Previous** appear above and below the text; on chapter 1
+   Previous is disabled. Each move scrolls to the top and focuses the title.
+3. Press → and ←: the reader moves between chapters. With the **Contents**
+   drawer or **Reader settings** open, or while typing in a field, the arrows
+   do nothing. Escape closes the drawer and returns focus.
+4. **Contents** lists every published chapter with the current one marked;
+   choosing one opens it and closes the drawer.
+5. **Reader settings**: change theme (Dark, Light, Sepia), text size, font
+   (Serif, Sans), line spacing, and width. The page updates at once; reload and
+   open another chapter: the settings stay (stored in this browser).
+6. On the latest chapter, "End of published chapters — check back soon"
+   appears and Next is disabled.
+7. Click through several chapters quickly (or throttle the network): the page
+   always ends on the last chapter chosen.
+8. Open a chapter ID that does not exist, or unpublish a chapter as the writer
+   and reload it as the reader: "Chapter not available" with a link to the
+   table of contents.
+9. Return to the novel page: the primary action is now **Continue reading ·
+   Chapter N** for the chapter last opened, and the table of contents marks it
+   "Last read". Sign in as another reader in the same browser: that reader sees
+   **Start reading** (progress is stored per user and novel).
+
+## Library (`/library`)
+
+1. The library lists the novels added from novel pages, with status, chapter
+   count, and "Last read: Chapter N · Title" when this browser has progress.
+2. **Continue reading** opens the last-read chapter; novels without progress
+   show **View novel**.
+3. **Remove from library** removes the card and shows "Removed … from your
+   library" with **Undo**; Undo puts it back. Reload to confirm both.
+4. With an empty library: "Your library is empty" with **Browse novels**.
+
+## Access
+
+1. As the writer without `ROLE_USER`, open `/novels`, a novel page, a chapter
+   URL, and `/library`: each shows the forbidden page.
+2. Signed out, open a chapter URL: the sign-in page opens and returns to the
+   chapter after signing in.
+3. Open an old `/books/<novelId>` link: it redirects to the novel page.

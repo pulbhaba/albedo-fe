@@ -2,30 +2,12 @@
 
 Use this checklist with the local auth and novels services running, a reader
 account (`ROLE_USER`), and a writer account (`ROLE_EDITOR`). Roles are
-independent; see [routes and roles](routes-and-roles.md). The screenshots use
-mocked API data and predate the `/novels` and `/write` route names.
+independent; see [routes and roles](routes-and-roles.md).
 
-## Novel catalog
+## Reading
 
-1. Open `/novels` as a reader. Confirm the catalog loads and that no novel
-   creation or publish controls appear. Open `/novels` as a writer or
-   administrator without `ROLE_USER` and confirm the forbidden page.
-2. Confirm novels are shown in the API's popularity order and draft novels or
-   novels without published chapters are absent.
-3. Open a novel and confirm its reader route loads.
-
-![Novel catalog](screenshots/books.png)
-
-## Novel reader
-
-1. Open a novel with at least two published chapters. Confirm the reader lists
-   only published chapters in display order and loads the first chapter body.
-2. Choose another chapter and confirm its title, display order, and body update
-   without reloading the page.
-3. Confirm a chapter content failure appears in the reading pane and can be
-   retried while the published chapter list remains available.
-
-![Novel reader](screenshots/novel-reader.png)
+The catalog, novel page, chapter reader, and library have their own
+checklist: [reader smoke check](reader-smoke-check.md).
 
 ## Writing list and role boundary
 

@@ -35,7 +35,8 @@ a route needs; the guard in `src/router/access.ts` checks them, and
 | `/login` | `LoginView` | signed out (signed-in users go home) |
 | `/signup` | `SignUpView` | signed out (signed-in users go home) |
 | `/novels` | `BooksView` (catalog) | `ROLE_USER` |
-| `/novels/:novelId` | `NovelReaderView` | `ROLE_USER` |
+| `/novels/:novelId` | `NovelView` (novel page and table of contents) | `ROLE_USER` |
+| `/novels/:novelId/chapters/:chapterId` | `ChapterReaderView` (chapter reader) | `ROLE_USER` |
 | `/library` | `LibraryView` | `ROLE_USER` |
 | `/dashboard` | `DashboardView` ("Become a writer") | `ROLE_USER` |
 | `/write` | `ManuscriptsView` ("My novels") | `ROLE_EDITOR` |
@@ -81,6 +82,52 @@ The right side of the header shows the user's pen name and links to
 or the username when there is none) and falls back to the username for tokens
 without the claim. On narrow screens the menu shows "Signed in as <name>" with
 a "Your account" link.
+
+## Reading
+
+Reading needs `ROLE_USER`. The UI calls saved novels the **Library** ("Add to
+library", "In library", "Remove from library"); the novels service names the
+relation a favorite (`/library/{novelId}/favorite`).
+
+- **Catalog** (`/novels`): a card grid from `GET /api/novels`, 24 per page.
+  Search text (`q`), genre (`genre`, a slug from `GET /api/genres`), completion
+  status (`status=ongoing|completed|hiatus`), sort
+  (`sort=updated|popular|new|title`, default `updated`), and one-based page
+  (`page`) live in the URL, so reload, back, and shared links keep the view.
+  Typing in the search box updates the URL after a short pause and replaces the
+  history entry; other changes add one. A genre or page the service rejects
+  (`400` with `field` `genre` or `offset`) is dropped from the URL. If the
+  genre list cannot be loaded, the genre filter is hidden. Covers use
+  `coverUrl` (absolute `http`/`https` only); without one, or when the image
+  fails, a generated cover with the title's initials is shown.
+- **Novel page** (`/novels/:novelId`): cover, title, author, synopsis (plain
+  text with its line breaks), genres, tags (each a catalog search), status,
+  chapter count, library count, and the table of contents. The primary action
+  is "Start reading" (chapter 1) or "Continue reading · Chapter N" when this
+  browser has a last-read chapter for the signed-in user that is still
+  published. The library toggle sends `PUT` or `DELETE
+  /api/library/{novelId}/favorite`; its state comes from `GET /api/library`.
+  A `404` shows "Novel not found".
+- **Chapter reader** (`/novels/:novelId/chapters/:chapterId`): the chapter
+  number and title, the body as plain-text paragraphs (split at blank lines,
+  never parsed as HTML), previous/next links above and below the text, a table
+  of contents drawer, and ←/→ shortcuts (ignored while typing or while a
+  drawer is open). Each chapter change scrolls to the top; an answer for a
+  chapter the reader has already left is discarded. The latest published
+  chapter ends with "End of published chapters — check back soon". Reader
+  settings (theme dark/light/sepia, text size, serif/sans, line spacing,
+  width) are stored in `localStorage` under `albedo.reader.settings`.
+- **Library** (`/library`): the novels from `GET /api/library` with "Continue
+  reading" when there is progress, and "Remove from library" with an Undo
+  that adds the novel back.
+
+Until the novels service returns chapter numbers, previous/next chapter IDs,
+and reading progress, the app derives them: chapter numbers are positions
+(from 1) in the published list ordered by `displayOrder`, and the last-read
+chapter is stored per user and novel in `localStorage`
+(`albedo.reader.lastRead:<username>:<novelId>`), so progress does not follow
+the reader to another browser. Both live in `src/domain/reader.ts`. A manual
+check list is in [reader-smoke-check.md](reader-smoke-check.md).
 
 ## Account
 
@@ -162,6 +209,16 @@ Rendered from the production build with mocked API responses.
 | Account: errors | ![Account errors](screenshots/account-errors-desktop.png) | ![Account link in the mobile menu](screenshots/account-mobile-menu.png) |
 | Account: admin only, no pen name | ![Admin account](screenshots/account-admin-desktop.png) | |
 | After a password change | ![Password changed](screenshots/login-password-changed-desktop.png) | |
+| Catalog | ![Catalog](screenshots/catalog-desktop.png) | ![Catalog, mobile](screenshots/catalog-mobile.png) |
+| Catalog: filtered, loading | ![Filtered catalog](screenshots/catalog-filtered-desktop.png) | ![Loading catalog](screenshots/catalog-loading-desktop.png) |
+| Novel page | ![Novel page](screenshots/novel-desktop.png) | ![Novel page, mobile](screenshots/novel-mobile.png) |
+| Novel not found | ![Novel not found](screenshots/novel-not-found-desktop.png) | |
+| Reader, dark | ![Reader, dark](screenshots/reader-dark-desktop.png) | ![Reader, dark, mobile](screenshots/reader-dark-mobile.png) |
+| Reader, sepia | ![Reader, sepia](screenshots/reader-sepia-desktop.png) | ![Reader, sepia, mobile](screenshots/reader-sepia-mobile.png) |
+| Reader: contents, settings | ![Contents drawer](screenshots/reader-contents-desktop.png) | ![Reader settings, mobile](screenshots/reader-settings-mobile.png) |
+| Reader: latest chapter | ![End of published chapters](screenshots/reader-end-desktop.png) | |
+| Library | ![Library](screenshots/library-desktop.png) | ![Library, mobile](screenshots/library-mobile.png) |
+| Library: empty | ![Empty library](screenshots/library-empty-desktop.png) | |
 | Page not found | ![404](screenshots/not-found-desktop.png) | ![404, mobile](screenshots/not-found-mobile.png) |
 | Admin: users | ![Users](screenshots/admin-users-desktop.png) | ![Users, mobile](screenshots/admin-users-mobile.png) |
 | Admin: one user | ![User detail](screenshots/admin-user-detail-desktop.png) | ![User detail, mobile](screenshots/admin-user-detail-mobile.png) |
