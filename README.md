@@ -33,7 +33,7 @@ request requirements.
 By default, local development uses the Vue dev-server proxy. Frontend code calls
 relative API paths, and the dev server routes auth endpoints (`/oauth2`,
 `/public`, `/user`, `/admin`, and `/actuator`) to the auth service and novel
-endpoints (`/novels` and `/library`) to the novels service.
+endpoints (`/novels`, `/manuscripts`, and `/library`) to the novels service.
 
 The host-port values below apply when running `npm run serve` directly on the
 host. In the shared Compose stack, the container proxies to
@@ -73,10 +73,10 @@ settings. The browser OAuth client secret is delivered to the browser and is
 not a private server credential; keep this client limited to the home-server
 deployment until web authentication moves to authorization code with PKCE.
 
-Novel listings use the authenticated novel service at `GET /novels`, while
-library operations use `/library`. Local development proxies both paths to
-`VUE_NOVELS_PROXY_TARGET`; set `VUE_NOVELS_API_URL` when the novels service is
-hosted separately.
+Book listings use the authenticated novel service at `GET /novels`, manuscript
+operations use `/manuscripts`, and library operations use `/library`. Local
+development proxies those paths to `VUE_NOVELS_PROXY_TARGET`; set
+`VUE_NOVELS_API_URL` when the novels service is hosted separately.
 
 ## CI and releases
 
@@ -100,13 +100,23 @@ gh release download v0.1.0 \
 sha256sum -c albedo-fe-v0.1.0.tar.gz.sha256
 ```
 
-### Manuscript editor
+### Books and manuscripts
 
-Books supports creating a draft and opening its editor at
-`/manuscripts/:novelId`. The editor saves draft metadata and the first chapter
-through the novels API. See [the manual smoke check](docs/manuscript-editor-smoke-check.md)
-for the owner, non-owner, and save-error checks. The current API has no chapter
-catalog, so the editor uses the stable ID `chapter-1`.
+`/books` is the common catalog available to every signed-in user. It renders
+the API's popularity order and contains no draft-management controls.
+
+Editors and administrators see a separate **Manuscripts** navigation item at
+`/writing/manuscripts`. That page lists books authored by the current user and
+opens the chapter workspace at `/writing/manuscripts/:novelId`. Each chapter is
+rendered as a card with its publication status. Draft chapters can be created,
+edited, saved, and published from their cards; published chapters are read-only.
+
+The page and API deliberately use different paths. `/writing/manuscripts` is the
+Vue route, while `/manuscripts` is proxied to the novels service, so a direct
+page load cannot be mistaken for an API request.
+
+See [the manual smoke check](docs/manuscript-editor-smoke-check.md) for catalog,
+role, chapter creation, content-before-publish, and publication checks.
 
 ### TypeScript migration
 

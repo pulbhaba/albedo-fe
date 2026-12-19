@@ -19,6 +19,14 @@
             Books
           </router-link>
           <router-link
+            v-if="canManageManuscripts"
+            to="/writing/manuscripts"
+            class="rounded-md px-3 py-2 text-sm font-medium text-gray-2 hover:bg-black-3 hover:text-gray-1"
+            active-class="bg-blue-2/10 text-blue-2"
+          >
+            Manuscripts
+          </router-link>
+          <router-link
             to="/library"
             class="rounded-md px-3 py-2 text-sm font-medium text-gray-2 hover:bg-black-3 hover:text-gray-1"
             active-class="bg-blue-2/10 text-blue-2"
@@ -64,7 +72,7 @@ import { useRouter } from 'vue-router'
 
 const authStore = useAuthStore()
 const router = useRouter()
-const { isAuthenticated, username, canApprovePromotions } = storeToRefs(authStore)
+const { isAuthenticated, username, canApprovePromotions, canManageManuscripts } = storeToRefs(authStore)
 
 async function handleLogout () {
   await authStore.logout()

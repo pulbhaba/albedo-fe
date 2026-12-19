@@ -1,11 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import axios from 'axios'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  getChapterApiError,
   getNovelApiError,
   getNovelsApiError,
   isNovelForbiddenError,
-  isNovelNotFoundError
+  isNovelNotFoundError,
+  listManuscripts,
+  listNovels,
+  publishManuscriptChapter
 } from './novels'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('novel API error handling', () => {
   it('provides a permission message for a forbidden novel request', () => {
@@ -25,5 +34,45 @@ describe('novel API error handling', () => {
 
   it('uses the supplied fallback when a books request has no useful error message', () => {
     expect(getNovelsApiError({}, 'Could not load books.')).toBe('Could not load books.')
+  })
+
+  it('explains that a chapter needs saved content when publishing conflicts', () => {
+    const error = { response: { status: 409, data: { message: 'Save the chapter before publishing it.' } } }
+
+    expect(getChapterApiError(error)).toBe('Save the chapter before publishing it.')
+  })
+})
+
+describe('book and manuscript API routes', () => {
+  it('loads common books from the catalog without applying a client-side scope', async () => {
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: { items: [] } } as never)
+
+    await listNovels({ limit: 100 })
+
+    expect(get).toHaveBeenCalledWith('/novels', { params: { limit: 100 } })
+  })
+
+  it('loads manuscripts from the protected manuscript collection', async () => {
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: { items: [] } } as never)
+
+    await listManuscripts({ limit: 100 })
+
+    expect(get).toHaveBeenCalledWith('/manuscripts', { params: { limit: 100 } })
+  })
+
+  it('publishes a specific chapter through its manuscript route', async () => {
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({
+      data: {
+        novelId: 'book-1',
+        chapterId: 'chapter/1',
+        title: 'Opening',
+        displayOrder: 1,
+        status: 'published'
+      }
+    } as never)
+
+    await publishManuscriptChapter('book-1', 'chapter/1')
+
+    expect(post).toHaveBeenCalledWith('/manuscripts/book-1/chapters/chapter%2F1/publish')
   })
 })
