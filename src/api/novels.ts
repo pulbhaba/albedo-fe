@@ -1,5 +1,7 @@
 import axios, { AxiosError } from 'axios'
 
+import { getNovelsApiUrl } from '../config/runtime'
+
 export interface NovelAuthor {
   displayName?: string
 }
@@ -43,10 +45,8 @@ export interface ChapterContent {
   version?: number
 }
 
-const NOVELS_API_URL = (process.env.VUE_NOVELS_API_URL || '').replace(/\/$/, '')
-
 function endpoint (path: string): string {
-  return `${NOVELS_API_URL}${path}`
+  return `${getNovelsApiUrl()}${path}`
 }
 
 export async function getNovel (novelId: string | number): Promise<Novel> {
