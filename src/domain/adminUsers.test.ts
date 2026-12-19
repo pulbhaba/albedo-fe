@@ -6,6 +6,7 @@ import {
   filtersFromQuery,
   filtersToParams,
   filtersToQuery,
+  MAX_PAGE,
   pageCount,
   pageRange,
   roleLabel,
@@ -25,6 +26,8 @@ describe('users list filters in the URL', () => {
   it('ignores unknown and malformed values', () => {
     expect(filtersFromQuery({ role: 'ROLE_ROOT', enabled: 'yes', page: '-2' })).toEqual(DEFAULT_FILTERS)
     expect(filtersFromQuery({ page: 'abc' }).page).toBe(1)
+    expect(filtersFromQuery({ page: '0' }).page).toBe(1)
+    expect(filtersFromQuery({ page: '200000000' }).page).toBe(MAX_PAGE)
     expect(filtersFromQuery({ q: ['first', 'second'], page: ['2'] })).toMatchObject({ query: 'first', page: 2 })
   })
 

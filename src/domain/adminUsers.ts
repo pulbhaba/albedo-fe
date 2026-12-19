@@ -4,6 +4,12 @@ import type { AdminRole, AdminUser, AdminUserListParams } from '@/api/adminUsers
 
 export const ADMIN_USERS_PAGE_SIZE = 20
 
+/**
+ * Highest page read from the URL. The service rejects pages whose offset
+ * passes its integer range; this cap stays well inside it.
+ */
+export const MAX_PAGE = 100000
+
 export interface RoleOption {
   role: AdminRole
   label: string
@@ -61,7 +67,7 @@ export function filtersFromQuery (query: LocationQuery): AdminUserFilters {
     query: first(query.q).trim(),
     role: isRole(role) ? role : '',
     enabled: enabled === 'enabled' || enabled === 'disabled' ? enabled : 'all',
-    page: Number.isInteger(page) && page > 0 ? page : 1
+    page: Number.isInteger(page) && page > 0 ? Math.min(page, MAX_PAGE) : 1
   }
 }
 

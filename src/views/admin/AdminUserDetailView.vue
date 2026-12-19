@@ -65,8 +65,8 @@
               <AppAlert v-if="confirming === option.role" tone="warning" class="mt-3" title="Remove administrator access?">
                 {{ user.username }} will no longer be able to manage accounts or writer requests after their session refreshes.
                 <template #actions>
-                  <AppButton variant="danger" size="sm" @click="confirmPending">Remove administrator</AppButton>
-                  <AppButton variant="ghost" size="sm" @click="confirming = null">Cancel</AppButton>
+                  <AppButton id="confirm-change" variant="danger" size="sm" @click="confirmPending">Remove administrator</AppButton>
+                  <AppButton variant="ghost" size="sm" @click="cancelConfirmation">Cancel</AppButton>
                 </template>
               </AppAlert>
 
@@ -98,8 +98,8 @@
             <AppAlert v-if="confirming === 'enabled'" tone="warning" class="mt-4" title="Disable this account?">
               {{ user.username }} will not be able to sign in. Their current session ends when it next refreshes.
               <template #actions>
-                <AppButton variant="danger" size="sm" @click="confirmPending">Disable account</AppButton>
-                <AppButton variant="ghost" size="sm" @click="confirming = null">Cancel</AppButton>
+                <AppButton id="confirm-change" variant="danger" size="sm" @click="confirmPending">Disable account</AppButton>
+                <AppButton variant="ghost" size="sm" @click="cancelConfirmation">Cancel</AppButton>
               </template>
             </AppAlert>
 
@@ -138,7 +138,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppAlert from '@/components/AppAlert.vue'
@@ -215,11 +215,38 @@ function changeErrorMessage (error: unknown): string {
     : getApiErrorMessage(error, 'The change could not be saved.')
 }
 
+function switchId (control: Control): string {
+  return control === 'enabled' ? 'account-enabled' : `role-${control}`
+}
+
+/** Moves keyboard focus once the DOM reflects the latest state. */
+async function focusElement (id: string): Promise<void> {
+  await nextTick()
+  document.getElementById(id)?.focus()
+}
+
+function openConfirmation (control: Control): void {
+  delete errors[control]
+  confirming.value = control
+  focusElement('confirm-change')
+}
+
+function cancelConfirmation (): void {
+  const control = confirming.value
+  confirming.value = null
+
+  if (control) {
+    focusElement(switchId(control))
+  }
+}
+
 /** Sends one change and shows the server's version of the account. */
 async function apply (control: Control, change: () => Promise<AdminUser>): Promise<void> {
   busy.value = control
   confirming.value = null
   delete errors[control]
+  // After a confirmation closes, focus returns to the switch it came from.
+  focusElement(switchId(control))
 
   try {
     user.value = await change()
@@ -240,8 +267,7 @@ function changeEnabled (enabled: boolean): Promise<void> {
 
 function requestRoleChange (role: AdminRole, grant: boolean): void {
   if (role === 'ROLE_ADMIN' && !grant) {
-    delete errors[role]
-    confirming.value = role
+    openConfirmation(role)
     return
   }
 
@@ -250,8 +276,7 @@ function requestRoleChange (role: AdminRole, grant: boolean): void {
 
 function requestEnabledChange (enabled: boolean): void {
   if (!enabled) {
-    delete errors.enabled
-    confirming.value = 'enabled'
+    openConfirmation('enabled')
     return
   }
 

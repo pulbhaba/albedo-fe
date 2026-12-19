@@ -7,10 +7,10 @@
     :aria-labelledby="labelledby"
     :aria-describedby="describedby"
     :aria-busy="loading ? 'true' : undefined"
-    :disabled="disabled || loading"
-    class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition disabled:cursor-not-allowed disabled:opacity-60"
-    :class="modelValue ? 'bg-blue-2' : 'bg-black-4'"
-    @click="$emit('toggle', !modelValue)"
+    :aria-disabled="inactive ? 'true' : undefined"
+    class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition"
+    :class="[modelValue ? 'bg-blue-2' : 'bg-black-4', inactive ? 'cursor-not-allowed opacity-60' : '']"
+    @click="onClick"
   >
     <span
       aria-hidden="true"
@@ -21,11 +21,15 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+
 /**
  * An on/off switch. It reports the requested state with `toggle` and does not
  * change `modelValue` itself, so the parent can apply the server's answer.
+ * While disabled or loading it uses `aria-disabled` and ignores activation
+ * instead of the `disabled` attribute, so it keeps keyboard focus.
  */
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   id: string
   modelValue: boolean
   labelledby?: string
@@ -39,5 +43,13 @@ withDefaults(defineProps<{
   loading: false
 })
 
-defineEmits<{(event: 'toggle', value: boolean): void}>()
+const emit = defineEmits<{(event: 'toggle', value: boolean): void}>()
+
+const inactive = computed(() => props.disabled || props.loading)
+
+function onClick (): void {
+  if (!inactive.value) {
+    emit('toggle', !props.modelValue)
+  }
+}
 </script>

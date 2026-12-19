@@ -60,7 +60,11 @@
         :title="emptyTitle"
         :description="emptyDescription"
       >
-        <AppButton v-if="hasFilters" variant="secondary" @click="clearFilters">Clear filters</AppButton>
+        <template v-if="pastEnd">
+          <AppButton variant="secondary" @click="goToPage(1)">Go to first page</AppButton>
+          <AppButton variant="secondary" @click="goToPage(totalPages)">Go to last page</AppButton>
+        </template>
+        <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">Clear filters</AppButton>
       </EmptyState>
 
       <template v-else>
@@ -141,7 +145,7 @@ import AppSpinner from '@/components/AppSpinner.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import { AdminUser, AdminUserPage, listAdminUsers } from '@/api/adminUsers'
+import { AdminUser, AdminUserPage, errorStatus, listAdminUsers } from '@/api/adminUsers'
 import { getApiErrorMessage } from '@/api/roleRequests'
 import {
   ADMIN_USERS_PAGE_SIZE,
@@ -176,6 +180,7 @@ let latestRequest = 0
 let writtenSearch: string | null = null
 
 const hasFilters = computed(() => Boolean(filters.value.query || filters.value.role || filters.value.enabled !== 'all'))
+const pastEnd = computed(() => Boolean(result.value && result.value.items.length === 0 && result.value.total > 0))
 const totalPages = computed(() => pageCount(result.value?.total || 0, ADMIN_USERS_PAGE_SIZE))
 const range = computed(() => pageRange(filters.value.page, ADMIN_USERS_PAGE_SIZE, result.value?.total || 0))
 
@@ -242,6 +247,13 @@ async function loadUsers (): Promise<void> {
       result.value = page
     }
   } catch (error) {
+    if (request === latestRequest && errorStatus(error) === 400 && filters.value.page > 1) {
+      // A page the service rejects (for example "page is out of range")
+      // starts again from the first page instead of retrying the same request.
+      router.replace({ query: filtersToQuery({ ...filters.value, page: 1 }) })
+      return
+    }
+
     if (request === latestRequest) {
       result.value = null
       errorMessage.value = getApiErrorMessage(error, 'The user list is unavailable right now.')

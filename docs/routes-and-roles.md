@@ -44,11 +44,11 @@ a route needs; the guard in `src/router/access.ts` checks them, and
 | `/admin/users` | `admin/AdminUsersView` ("Users") | `ROLE_ADMIN` |
 | `/admin/users/:username` | `admin/AdminUserDetailView` (one account) | `ROLE_ADMIN` |
 | `/admin/requests` | `PromotionApprovalsView` ("Writer requests") | `ROLE_ADMIN` |
+| `/forbidden` | `ForbiddenView` | signed in |
+| any other path | `NotFoundView` | none |
 
 The `/admin/...` pages render inside `admin/AdminLayout`, which adds the
 "Users" and "Writer requests" sub-navigation.
-| `/forbidden` | `ForbiddenView` | signed in |
-| any other path | `NotFoundView` | none |
 
 Earlier paths redirect to their replacements:
 
