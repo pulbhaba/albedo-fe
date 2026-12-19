@@ -16,7 +16,6 @@
           v-model="createName"
           label="Name"
           placeholder="Slice of Life"
-          :maxlength="GENRE_NAME_MAX + 20"
           :error="createErrors.name"
           @update:model-value="onNameInput"
         />
@@ -150,7 +149,6 @@ import { AdminGenre, createGenre, listAdminGenres, updateGenre, UpdateGenreInput
 import { getFieldError } from '@/api/novels'
 import { getApiErrorMessage } from '@/api/roleRequests'
 import {
-  GENRE_NAME_MAX,
   GENRE_SLUG_MAX,
   genreNameError,
   genreSlugError,

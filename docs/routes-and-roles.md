@@ -322,6 +322,10 @@ published at least once, and only their published chapters.
   explaining that existing novels keep it and readers can still filter by it,
   but writers can no longer choose it; an unused genre is retired at once.
 
+Lengths (reason, genre name, search text) are counted in Unicode code points
+after trimming, as the service counts them, so an emoji counts as one
+character.
+
 A manual check list is in
 [admin-moderation-smoke-check.md](admin-moderation-smoke-check.md).
 

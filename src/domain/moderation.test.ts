@@ -13,7 +13,8 @@ import {
   novelFiltersToParams,
   novelFiltersToQuery,
   suggestGenreSlug,
-  takedownReasonError
+  takedownReasonError,
+  takedownReasonLength
 } from './moderation'
 
 describe('admin novel filters', () => {
@@ -32,8 +33,9 @@ describe('admin novel filters', () => {
     expect(novelFiltersToParams({ query: '', state: '', page: 5001 }).offset).toBe(100000)
   })
 
-  it('caps search text at 100 characters', () => {
+  it('caps search text at 100 code points', () => {
     expect(novelFiltersFromQuery({ q: 'x'.repeat(150) }).query).toHaveLength(100)
+    expect(novelFiltersFromQuery({ q: '😀'.repeat(150) }).query).toBe('😀'.repeat(100))
   })
 
   it('writes only non-default filters to the URL', () => {
@@ -82,6 +84,15 @@ describe('moderation state', () => {
     expect(takedownReasonError('x'.repeat(501))).toMatch(/500/)
     expect(takedownReasonError('Line one\nline two')).toBe('')
   })
+
+  it('counts takedown reasons in code points after trimming, as the service does', () => {
+    expect('😀'.repeat(300).length).toBe(600)
+    expect(takedownReasonLength(` ${'😀'.repeat(300)} `)).toBe(300)
+    expect(takedownReasonError('😀'.repeat(300))).toBe('')
+    expect(takedownReasonError('😀'.repeat(500))).toBe('')
+    expect(takedownReasonError('😀'.repeat(501))).toMatch(/500/)
+    expect(takedownReasonLength('   ')).toBe(0)
+  })
 })
 
 describe('genre slugs and names', () => {
@@ -118,5 +129,8 @@ describe('genre slugs and names', () => {
     expect(genreNameError('   ')).toMatch(/Enter/)
     expect(genreNameError(` ${'n'.repeat(60)} `)).toBe('')
     expect(genreNameError('n'.repeat(61))).toMatch(/60/)
+    expect(genreNameError('😀'.repeat(60))).toBe('')
+    expect(genreNameError(`  ${'😀'.repeat(30)}   ${'😀'.repeat(29)} `)).toBe('')
+    expect(genreNameError('😀'.repeat(61))).toMatch(/60/)
   })
 })

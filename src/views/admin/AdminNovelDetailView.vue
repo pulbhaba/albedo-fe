@@ -241,7 +241,13 @@ import {
   takeDownNovel
 } from '@/api/moderation'
 import { getApiErrorMessage } from '@/api/roleRequests'
-import { formatDateTime, moderationSummary, TAKEDOWN_REASON_MAX, takedownReasonError } from '@/domain/moderation'
+import {
+  formatDateTime,
+  moderationSummary,
+  TAKEDOWN_REASON_MAX,
+  takedownReasonError,
+  takedownReasonLength
+} from '@/domain/moderation'
 import { authorLabel, formatDate, genreName, pluralize } from '@/domain/novelFormat'
 import ModerationBadge from './ModerationBadge.vue'
 
@@ -265,7 +271,7 @@ const reason = ref('')
 const reasonTouched = ref(false)
 const reasonInput = ref<HTMLTextAreaElement | null>(null)
 
-const reasonLength = computed(() => reason.value.trim().length)
+const reasonLength = computed(() => takedownReasonLength(reason.value))
 const reasonError = computed(() => reasonTouched.value ? takedownReasonError(reason.value) : '')
 const genreNames = computed(() => (novel.value?.genres || []).map((slug) => genreName(slug, genres.value)).join(', '))
 

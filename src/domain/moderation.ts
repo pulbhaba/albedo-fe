@@ -2,13 +2,17 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
 import type { ModerationState, ModeratedNovelListParams, NovelModeration } from '@/api/moderation'
 import type { Novel } from '@/api/novels'
+import { codePointLength } from './account'
 
 export const ADMIN_NOVELS_PAGE_SIZE = 20
 
 /** Highest `offset` the service accepts. */
 export const MAX_OFFSET = 100000
 
-/** Takedown reasons are trimmed and 1–500 characters long. */
+/**
+ * Takedown reasons are trimmed and 1–500 characters long. Like every limit
+ * here, characters are Unicode code points, as the service counts them.
+ */
 export const TAKEDOWN_REASON_MAX = 500
 
 /** Genre slugs: lower-case words of letters and digits joined by single hyphens. */
@@ -30,6 +34,9 @@ export interface AdminNovelFilters {
   state: StateFilter
   page: number
 }
+
+/** Longest search text the service accepts. */
+export const MAX_QUERY_LENGTH = 100
 
 export const DEFAULT_NOVEL_FILTERS: AdminNovelFilters = { query: '', state: '', page: 1 }
 
@@ -53,8 +60,7 @@ export function novelFiltersFromQuery (query: LocationQuery): AdminNovelFilters 
   const page = Number.parseInt(first(query.page), 10)
 
   return {
-    // The service accepts at most 100 characters.
-    query: first(query.q).trim().slice(0, 100),
+    query: Array.from(first(query.q).trim()).slice(0, MAX_QUERY_LENGTH).join('').trim(),
     state: isState(state) ? state : '',
     page: Number.isInteger(page) && page > 0 ? Math.min(page, maxNovelPage()) : 1
   }
@@ -137,9 +143,14 @@ export function isTakenDown (novel: Pick<Novel, 'moderation'> | null | undefined
   return novel?.moderation?.state === 'taken_down'
 }
 
+/** Length of a takedown reason as the service counts it: trimmed, in code points. */
+export function takedownReasonLength (reason: string): number {
+  return codePointLength(reason.trim())
+}
+
 /** Validation message for a takedown reason, or `''` when it can be sent. */
 export function takedownReasonError (reason: string): string {
-  const length = reason.trim().length
+  const length = takedownReasonLength(reason)
 
   if (!length) {
     return 'Give a reason. The author sees it on their novel.'
@@ -195,7 +206,7 @@ export function genreNameError (name: string): string {
     return 'Enter a name.'
   }
 
-  if (normalized.length > GENRE_NAME_MAX) {
+  if (codePointLength(normalized) > GENRE_NAME_MAX) {
     return `Keep the name to ${GENRE_NAME_MAX} characters or fewer.`
   }
 

@@ -14,7 +14,6 @@
           v-model="searchText"
           type="search"
           autocomplete="off"
-          maxlength="100"
           placeholder="Search by title or author, or enter a novel or author ID"
           class="w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1 placeholder:text-gray-2/70"
         >
