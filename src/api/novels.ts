@@ -12,19 +12,20 @@ export interface Novel {
   status: string
   isbn?: string | null
   author?: string | NovelAuthor
+  authorId?: string
   summary?: string
   body?: string
   coverImageUrl?: string
+  favoriteCount?: number
   createdAt?: string
   updatedAt?: string
 }
 
 export interface NovelsPage {
   items: Novel[]
-  page?: number
-  size?: number
-  totalElements?: number
-  totalPages?: number
+  total?: number
+  limit?: number
+  offset?: number
 }
 
 export type ListNovelsParams = Record<string, string | number | boolean | undefined>
@@ -39,47 +40,37 @@ export interface UpdateNovelInput {
   isbn?: string | null
 }
 
-export interface ChapterContent {
+export type ChapterStatus = 'draft' | 'published'
+
+export interface Chapter {
+  novelId: string | number
+  chapterId: string
+  title: string
+  displayOrder: number
+  status: ChapterStatus
+}
+
+export interface ChapterList {
+  items: Chapter[]
+}
+
+export interface ChapterContent extends Chapter {
   body: string
-  chapterId?: string
   version?: number
+  createdAt?: string
+  createdBy?: string
 }
 
 function endpoint (path: string): string {
   return `${getNovelsApiUrl()}${path}`
 }
 
+function encoded (value: string | number): string {
+  return encodeURIComponent(String(value))
+}
+
 export async function getNovel (novelId: string | number): Promise<Novel> {
-  const response = await axios.get<Novel>(endpoint(`/novels/${encodeURIComponent(novelId)}`))
-  return response.data
-}
-
-export async function createNovel (input: CreateNovelInput): Promise<Novel> {
-  const response = await axios.post<Novel>(endpoint('/novels'), input)
-  return response.data
-}
-
-export async function updateNovel (novelId: string | number, input: UpdateNovelInput): Promise<Novel> {
-  const response = await axios.patch<Novel>(endpoint(`/novels/${encodeURIComponent(novelId)}`), input)
-  return response.data
-}
-
-export async function getChapterContent (novelId: string | number, chapterId: string): Promise<ChapterContent> {
-  const response = await axios.get<ChapterContent>(
-    endpoint(`/novels/${encodeURIComponent(novelId)}/chapters/${encodeURIComponent(chapterId)}`)
-  )
-  return response.data
-}
-
-export async function saveChapterContent (
-  novelId: string | number,
-  chapterId: string,
-  body: string
-): Promise<ChapterContent> {
-  const response = await axios.put<ChapterContent>(
-    endpoint(`/novels/${encodeURIComponent(novelId)}/chapters/${encodeURIComponent(chapterId)}`),
-    { body }
-  )
+  const response = await axios.get<Novel>(endpoint(`/novels/${encoded(novelId)}`))
   return response.data
 }
 
@@ -88,19 +79,98 @@ export async function listNovels (params: ListNovelsParams = {}): Promise<Novels
   return response.data
 }
 
+export async function listManuscripts (params: ListNovelsParams = {}): Promise<NovelsPage> {
+  const response = await axios.get<NovelsPage>(endpoint('/manuscripts'), { params })
+  return response.data
+}
+
+export async function createManuscript (input: CreateNovelInput): Promise<Novel> {
+  const response = await axios.post<Novel>(endpoint('/manuscripts'), input)
+  return response.data
+}
+
+export async function getManuscript (novelId: string | number): Promise<Novel> {
+  const response = await axios.get<Novel>(endpoint(`/manuscripts/${encoded(novelId)}`))
+  return response.data
+}
+
+export async function updateManuscript (
+  novelId: string | number,
+  input: UpdateNovelInput
+): Promise<Novel> {
+  const response = await axios.patch<Novel>(endpoint(`/manuscripts/${encoded(novelId)}`), input)
+  return response.data
+}
+
+export async function listManuscriptChapters (novelId: string | number): Promise<ChapterList> {
+  const response = await axios.get<ChapterList>(
+    endpoint(`/manuscripts/${encoded(novelId)}/chapters`)
+  )
+  return response.data
+}
+
+export async function createManuscriptChapter (
+  novelId: string | number,
+  title: string
+): Promise<Chapter> {
+  const response = await axios.post<Chapter>(
+    endpoint(`/manuscripts/${encoded(novelId)}/chapters`),
+    { title }
+  )
+  return response.data
+}
+
+export async function getManuscriptChapterContent (
+  novelId: string | number,
+  chapterId: string
+): Promise<ChapterContent> {
+  const response = await axios.get<ChapterContent>(
+    endpoint(`/manuscripts/${encoded(novelId)}/chapters/${encoded(chapterId)}`)
+  )
+  return response.data
+}
+
+export async function saveManuscriptChapterContent (
+  novelId: string | number,
+  chapterId: string,
+  body: string
+): Promise<ChapterContent> {
+  const response = await axios.put<ChapterContent>(
+    endpoint(`/manuscripts/${encoded(novelId)}/chapters/${encoded(chapterId)}`),
+    { body }
+  )
+  return response.data
+}
+
+export async function publishManuscriptChapter (
+  novelId: string | number,
+  chapterId: string
+): Promise<Chapter> {
+  const response = await axios.post<Chapter>(
+    endpoint(`/manuscripts/${encoded(novelId)}/chapters/${encoded(chapterId)}/publish`)
+  )
+  return response.data
+}
+
 function getApiErrorMessage (error: unknown): string | undefined {
-  if (!axios.isAxiosError(error)) {
-    return error instanceof Error ? error.message : undefined
+  const responseMessage = (error as { response?: { data?: unknown } } | undefined)?.response?.data
+  if (typeof responseMessage === 'object' && responseMessage !== null && 'message' in responseMessage) {
+    return String(responseMessage.message)
   }
 
-  const responseMessage = error.response?.data
-  return typeof responseMessage === 'object' && responseMessage !== null && 'message' in responseMessage
-    ? String(responseMessage.message)
-    : error.message
+  if (axios.isAxiosError(error)) {
+    return error.message
+  }
+
+  return error instanceof Error ? error.message : undefined
+}
+
+function responseStatus (error: unknown): number | undefined {
+  return (error as AxiosError | undefined)?.response?.status
 }
 
 export function getNovelApiError (error: unknown, fallbackMessage = 'Could not load this novel.'): string {
-  const status = (error as AxiosError | undefined)?.response?.status
+  const status = responseStatus(error)
 
   if (status === 403) {
     return 'You do not have permission to access this novel.'
@@ -113,20 +183,42 @@ export function getNovelApiError (error: unknown, fallbackMessage = 'Could not l
   return getApiErrorMessage(error) || fallbackMessage
 }
 
-export function isNovelForbiddenError (error: unknown): boolean {
-  return (error as AxiosError | undefined)?.response?.status === 403
-}
-
-export function isNovelNotFoundError (error: unknown): boolean {
-  return (error as AxiosError | undefined)?.response?.status === 404
-}
-
 export function getNovelsApiError (error: unknown, fallbackMessage = 'Could not load the books.'): string {
-  const status = (error as AxiosError | undefined)?.response?.status
-
-  if (status === 403) {
+  if (responseStatus(error) === 403) {
     return 'You do not have permission to view these books.'
   }
 
   return getApiErrorMessage(error) || fallbackMessage
+}
+
+export function getManuscriptApiError (error: unknown, fallbackMessage = 'Could not load this manuscript.'): string {
+  if (responseStatus(error) === 403) {
+    return 'You do not have permission to manage manuscripts.'
+  }
+
+  if (responseStatus(error) === 404) {
+    return 'This manuscript could not be found.'
+  }
+
+  return getApiErrorMessage(error) || fallbackMessage
+}
+
+export function getChapterApiError (error: unknown, fallbackMessage = 'Could not complete this chapter action.'): string {
+  if (responseStatus(error) === 403) {
+    return 'Only editors and administrators can publish chapters.'
+  }
+
+  if (responseStatus(error) === 409) {
+    return getApiErrorMessage(error) || 'Save the chapter content before publishing it.'
+  }
+
+  return getApiErrorMessage(error) || fallbackMessage
+}
+
+export function isNovelForbiddenError (error: unknown): boolean {
+  return responseStatus(error) === 403
+}
+
+export function isNovelNotFoundError (error: unknown): boolean {
+  return responseStatus(error) === 404
 }

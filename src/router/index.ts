@@ -4,11 +4,13 @@ import DashboardView from '@/views/DashboardView.vue'
 import BooksView from '@/views/BooksView.vue'
 import LibraryView from '@/views/LibraryView.vue'
 import NovelReaderView from '@/views/NovelReaderView.vue'
+import ManuscriptsView from '@/views/ManuscriptsView.vue'
 import ManuscriptEditorView from '@/views/ManuscriptEditorView.vue'
 import PromotionApprovalsView from '@/views/PromotionApprovalsView.vue'
 import ForbiddenView from '@/views/ForbiddenView.vue'
 import pinia from '@/store'
 import { useAuthStore } from '@/store/auth'
+import { hasRequiredRole, MANUSCRIPT_ROLES } from '@/domain/manuscripts'
 
 /* eslint-disable no-unused-vars */
 declare module 'vue-router' {
@@ -25,7 +27,18 @@ const routes = [
   { path: '/books', name: 'Books', component: BooksView, meta: { requiresAuth: true } },
   { path: '/library', name: 'Library', component: LibraryView, meta: { requiresAuth: true } },
   { path: '/books/:novelId', name: 'NovelReader', component: NovelReaderView, meta: { requiresAuth: true } },
-  { path: '/manuscripts/:novelId', name: 'ManuscriptEditor', component: ManuscriptEditorView, meta: { requiresAuth: true } },
+  {
+    path: '/writing/manuscripts',
+    name: 'Manuscripts',
+    component: ManuscriptsView,
+    meta: { requiresAuth: true, roles: [...MANUSCRIPT_ROLES] }
+  },
+  {
+    path: '/writing/manuscripts/:novelId',
+    name: 'ManuscriptEditor',
+    component: ManuscriptEditorView,
+    meta: { requiresAuth: true, roles: [...MANUSCRIPT_ROLES] }
+  },
   { path: '/dashboard', name: 'Dashboard', component: DashboardView, meta: { requiresAuth: true } },
   {
     path: '/promotions',
@@ -53,7 +66,7 @@ router.beforeEach((to) => {
     }
   }
 
-  if (to.meta.roles?.length && !to.meta.roles.some((role) => authStore.hasRole(role))) {
+  if (!hasRequiredRole(authStore.roles, to.meta.roles)) {
     return { name: 'Forbidden' }
   }
 

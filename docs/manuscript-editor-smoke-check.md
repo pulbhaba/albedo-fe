@@ -1,25 +1,48 @@
-# Manuscript editor manual smoke check
+# Books and manuscripts smoke check
 
-The frontend currently has no automated test runner. Use this checklist with
-the local auth and novels services running and a signed-in owner account.
+Use this checklist with the local auth and novels services running and an
+editor or administrator account. The screenshots use mocked API data.
 
-The screenshot below shows the loaded editor with mocked API data.
+## Books catalog
 
-![Manuscript editor](manuscript-editor.png)
+1. Open `/books` as a reader, editor, and administrator. Confirm all three roles
+   can see the common catalog and that no manuscript creation or publish
+   controls appear.
+2. Confirm books are shown in the API's popularity order and draft books or
+   books without published chapters are absent.
+3. Open a book and confirm its reader route loads.
 
-1. Open `/books`, choose **New manuscript**, enter a title, optionally enter an
-   ISBN, and create it. Confirm the editor opens at `/manuscripts/<novelId>`.
-2. Change the title and ISBN, choose **Save details**, reload, and confirm the
-   saved values remain.
-3. Enter chapter text, choose **Save chapter**, reload, and confirm the text
-   remains. Before the first chapter save, the editor should treat the chapter
-   API's `404` as an empty chapter.
-4. Sign in as a different user and open the same manuscript URL. Confirm the
-   page shows **Access denied** and does not render editable fields.
-5. With an owner session, make the novels API unavailable after the editor has
-   loaded and attempt a save. Confirm the relevant save error is visible; restore
-   the service and confirm the save can be retried.
+![Books catalog](screenshots/books.png)
 
-The novels service currently keeps chapter bodies in memory, so a service
-restart or a different service instance may lose them. Chapter discovery and
-durable storage are tracked separately in novels issues #55 and #56.
+## Manuscript list and role boundary
+
+1. Sign in as a reader and confirm **Manuscripts** is absent from the navigation
+   and `/writing/manuscripts` redirects to the forbidden page.
+2. Sign in as an editor or administrator and open **Manuscripts**. Confirm only
+   books authored by that account are listed and chapter work is reachable from
+   each card.
+3. Choose **New manuscript**, create a book, and confirm its chapter workspace
+   opens at `/writing/manuscripts/<novelId>`.
+4. Reload the page directly and confirm the Vue page, rather than the
+   `/manuscripts` API response, loads.
+
+![Manuscripts list](screenshots/manuscripts.png)
+
+## Chapter creation and publication
+
+1. Change the manuscript title and ISBN and save. Reload and confirm the new
+   values remain.
+2. Add a chapter. Confirm it appears as a draft card and opens in the chapter
+   editor.
+3. Choose **Publish chapter** before saving content. Confirm the API rejection
+   explains that chapter content must be saved.
+4. Enter and save chapter content. Publish it from the chapter card and confirm
+   the card changes to **Published**, the editor becomes read-only, and the
+   success message names the chapter.
+5. Confirm the first published chapter makes the book eligible for the common
+   catalog. Check another draft chapter remains private.
+6. Make the novels API unavailable and attempt a publish. Confirm the error is
+   shown against that chapter card and the action can be retried after the
+   service recovers.
+
+![Chapter cards and publication action](screenshots/chapter-publishing.png)

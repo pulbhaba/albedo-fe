@@ -193,7 +193,7 @@ export const useAuthStore = defineStore('auth', {
     username: (state) => state.user?.username || null,
     hasRole: (state) => (role: string) => state.roles.includes(role),
     canApprovePromotions: (state) => state.roles.includes('ROLE_ADMIN'),
-    canPublishBooks: (state) => state.roles.some((role) => PUBLISHING_ROLES.includes(role))
+    canManageManuscripts: (state) => state.roles.some((role) => PUBLISHING_ROLES.includes(role))
   },
   actions: {
     setTokens (tokens: TokenResponse): void {

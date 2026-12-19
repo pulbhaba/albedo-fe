@@ -12,7 +12,7 @@ module.exports = defineConfig({
         target: authTarget,
         changeOrigin: true
       },
-      '^/(novels|library)': {
+      '^/(novels|manuscripts|library)': {
         target: novelsTarget,
         changeOrigin: true
       }
