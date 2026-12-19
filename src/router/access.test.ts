@@ -37,7 +37,9 @@ const GUARDED_PATHS = [
   '/library',
   '/dashboard',
   '/write',
+  '/write/new',
   '/write/1',
+  '/write/1/chapters/c1',
   '/admin/users',
   '/admin/users/ana',
   '/admin/requests',
@@ -48,7 +50,7 @@ type GuardedPath = typeof GUARDED_PATHS[number]
 
 const ALLOWED: Record<Person, readonly GuardedPath[]> = {
   reader: ['/novels', '/novels/1', '/novels/1/chapters/c1', '/library', '/dashboard', '/account'],
-  writer: ['/write', '/write/1', '/account'],
+  writer: ['/write', '/write/new', '/write/1', '/write/1/chapters/c1', '/account'],
   admin: ['/admin/users', '/admin/users/ana', '/admin/requests', '/account'],
   everything: GUARDED_PATHS,
   noRoles: ['/account']
@@ -81,6 +83,16 @@ describe('route guard role matrix', () => {
   it('keeps the query string in the sign-in redirect', () => {
     expect(access('/write/7?tab=chapters', { isAuthenticated: false, roles: [] }))
       .toEqual({ name: 'Login', query: { redirect: '/write/7?tab=chapters' } })
+  })
+
+  it('resolves the writer routes, with the chapter editor outside the app shell', () => {
+    expect(router.resolve('/write/new').name).toBe('WritingNewNovel')
+    expect(router.resolve('/write/n1').name).toBe('WritingNovel')
+    const editor = router.resolve('/write/n1/chapters/c1')
+    expect(editor.name).toBe('WritingChapter')
+    expect(editor.params).toEqual({ novelId: 'n1', chapterId: 'c1' })
+    expect(editor.meta.bare).toBe(true)
+    expect(editor.meta.requiresRoles).toEqual(['ROLE_EDITOR'])
   })
 
   it('lets anyone reach the 404 page', () => {
