@@ -14,7 +14,6 @@ export interface Novel {
   author?: string | NovelAuthor
   authorId?: string
   summary?: string
-  body?: string
   coverImageUrl?: string
   favoriteCount?: number
   createdAt?: string
@@ -54,7 +53,9 @@ export interface ChapterList {
   items: Chapter[]
 }
 
-export interface ChapterContent extends Chapter {
+export interface ChapterContent {
+  novelId: string | number
+  chapterId: string
   body: string
   version?: number
   createdAt?: string
@@ -71,6 +72,23 @@ function encoded (value: string | number): string {
 
 export async function getNovel (novelId: string | number): Promise<Novel> {
   const response = await axios.get<Novel>(endpoint(`/novels/${encoded(novelId)}`))
+  return response.data
+}
+
+export async function listNovelChapters (novelId: string | number): Promise<ChapterList> {
+  const response = await axios.get<ChapterList>(
+    endpoint(`/novels/${encoded(novelId)}/chapters`)
+  )
+  return response.data
+}
+
+export async function getNovelChapterContent (
+  novelId: string | number,
+  chapterId: string
+): Promise<ChapterContent> {
+  const response = await axios.get<ChapterContent>(
+    endpoint(`/novels/${encoded(novelId)}/chapters/${encoded(chapterId)}`)
+  )
   return response.data
 }
 
@@ -186,6 +204,23 @@ export function getNovelApiError (error: unknown, fallbackMessage = 'Could not l
 export function getNovelsApiError (error: unknown, fallbackMessage = 'Could not load the books.'): string {
   if (responseStatus(error) === 403) {
     return 'You do not have permission to view these books.'
+  }
+
+  return getApiErrorMessage(error) || fallbackMessage
+}
+
+export function getNovelChapterApiError (
+  error: unknown,
+  fallbackMessage = 'Could not load this chapter.'
+): string {
+  const status = responseStatus(error)
+
+  if (status === 403) {
+    return 'You do not have permission to read this chapter.'
+  }
+
+  if (status === 404) {
+    return 'This chapter could not be found.'
   }
 
   return getApiErrorMessage(error) || fallbackMessage

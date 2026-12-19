@@ -2,11 +2,14 @@ import axios from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  getNovelChapterApiError,
+  getNovelChapterContent,
   getChapterApiError,
   getNovelApiError,
   getNovelsApiError,
   isNovelForbiddenError,
   isNovelNotFoundError,
+  listNovelChapters,
   listManuscripts,
   listNovels,
   publishManuscriptChapter
@@ -41,6 +44,12 @@ describe('novel API error handling', () => {
 
     expect(getChapterApiError(error)).toBe('Save the chapter before publishing it.')
   })
+
+  it('provides a reader-specific message when chapter content is missing', () => {
+    expect(getNovelChapterApiError({ response: { status: 404 } })).toBe(
+      'This chapter could not be found.'
+    )
+  })
 })
 
 describe('book and manuscript API routes', () => {
@@ -58,6 +67,22 @@ describe('book and manuscript API routes', () => {
     await listManuscripts({ limit: 100 })
 
     expect(get).toHaveBeenCalledWith('/manuscripts', { params: { limit: 100 } })
+  })
+
+  it('loads published chapters for a visible novel', async () => {
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: { items: [] } } as never)
+
+    await listNovelChapters('book/1')
+
+    expect(get).toHaveBeenCalledWith('/novels/book%2F1/chapters')
+  })
+
+  it('loads a chapter body from the public chapter content route', async () => {
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: { body: 'Opening' } } as never)
+
+    await getNovelChapterContent('book-1', 'chapter/1')
+
+    expect(get).toHaveBeenCalledWith('/novels/book-1/chapters/chapter%2F1')
   })
 
   it('publishes a specific chapter through its manuscript route', async () => {

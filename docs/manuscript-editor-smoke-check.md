@@ -14,6 +14,17 @@ editor or administrator account. The screenshots use mocked API data.
 
 ![Books catalog](screenshots/books.png)
 
+## Novel reader
+
+1. Open a book with at least two published chapters. Confirm the reader lists
+   only published chapters in display order and loads the first chapter body.
+2. Choose another chapter and confirm its title, display order, and body update
+   without reloading the page.
+3. Confirm a chapter content failure appears in the reading pane and can be
+   retried while the published chapter list remains available.
+
+![Novel reader](screenshots/novel-reader.png)
+
 ## Manuscript list and role boundary
 
 1. Sign in as a reader and confirm **Manuscripts** is absent from the navigation
