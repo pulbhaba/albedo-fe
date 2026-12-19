@@ -24,12 +24,12 @@
 </template>
 
 <script setup lang="ts">
-import type { ReaderChapter } from '@/domain/reader'
+import type { PublishedChapter } from '@/api/novels'
 import { formatDate } from '@/domain/novelFormat'
 
 /** Table of contents: chapter number, title, and publication date when known. */
 withDefaults(defineProps<{
-  chapters: readonly ReaderChapter[]
+  chapters: readonly PublishedChapter[]
   novelId: string | number
   currentChapterId?: string
   lastReadChapterId?: string

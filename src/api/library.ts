@@ -1,7 +1,15 @@
 import axios, { AxiosError } from 'axios'
 
 import { getNovelsApiUrl } from '../config/runtime'
-import type { Novel } from './novels'
+import type { Novel, ReadingProgress } from './novels'
+
+/** The last published chapter of a novel; its `number` is the published chapter count. */
+export interface LatestChapter {
+  chapterId: string
+  number: number
+  title: string
+  publishedAt: string
+}
 
 /**
  * A novel in the reader's library. The UI calls these "Library" entries; the
@@ -10,6 +18,11 @@ import type { Novel } from './novels'
 export interface LibraryItem {
   novel: Novel
   favoritedAt?: string
+  /** The reader's place in the novel, or `null` before they start. */
+  progress: ReadingProgress | null
+  latestChapter: LatestChapter | null
+  /** Published chapters after the progress chapter, or all of them without progress. */
+  unreadChapterCount: number
 }
 
 export interface LibraryPage {

@@ -13,7 +13,7 @@
             :to="{ name: 'Novel', params: { novelId } }"
             class="min-w-0 flex-1 truncate rounded text-sm font-medium hover:underline"
           >
-            <span aria-hidden="true">← </span>{{ novel?.title || 'Back to novel' }}
+            <span aria-hidden="true">← </span>{{ novel?.title || content?.novelTitle || 'Back to novel' }}
           </router-link>
           <button type="button" :class="toolbarButton" :aria-expanded="drawer === 'toc' ? 'true' : 'false'" aria-controls="reader-drawer" @click="openDrawer('toc')">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>
@@ -27,7 +27,7 @@
       </div>
 
       <div class="px-4 pb-16 pt-8">
-        <div v-if="novelLoading || (chapterLoading && !content)" class="mx-auto animate-pulse space-y-4" :style="{ maxWidth: columnWidth }" aria-busy="true">
+        <div v-if="chapterLoading && !content" class="mx-auto animate-pulse space-y-4" :style="{ maxWidth: columnWidth }" aria-busy="true">
           <span class="sr-only" role="status">Loading chapter…</span>
           <div class="h-4 w-24 rounded" :style="{ background: 'var(--reader-surface)' }" />
           <div class="h-8 w-2/3 rounded" :style="{ background: 'var(--reader-surface)' }" />
@@ -62,7 +62,7 @@
         >
           <header class="mb-8">
             <p class="text-sm font-medium uppercase tracking-wider" :style="{ color: 'var(--reader-muted)' }">
-              Chapter {{ position.current.number }}
+              Chapter {{ position.number }}<span class="normal-case tracking-normal"> of {{ position.total }}</span>
             </p>
             <h1 ref="heading" tabindex="-1" class="mt-1 text-2xl font-semibold leading-tight outline-none sm:text-3xl" :style="{ fontFamily: fontCss }">
               {{ chapterTitle }}
@@ -87,7 +87,7 @@
           >
             <p class="font-semibold">End of published chapters — check back soon</p>
             <p class="mt-1 text-sm" :style="{ color: 'var(--reader-muted)' }">
-              You are caught up with chapter {{ position.current.number }}.
+              You are caught up with chapter {{ position.number }}.
               <template v-if="novel?.completionStatus === 'completed'">This novel is complete.</template>
             </p>
           </div>
@@ -123,8 +123,11 @@
         </button>
       </div>
       <div class="flex-1 overflow-y-auto p-3">
+        <p v-if="drawer === 'toc' && !chapters.length" class="px-3 py-2 text-sm" :style="{ color: 'var(--reader-muted)' }">
+          {{ novelLoading ? 'Loading the table of contents…' : 'The table of contents could not be loaded.' }}
+        </p>
         <ChapterList
-          v-if="drawer === 'toc'"
+          v-else-if="drawer === 'toc'"
           :chapters="chapters"
           :novel-id="novelId"
           :current-chapter-id="chapterId"
@@ -146,12 +149,14 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   ChapterContent,
   getNovel,
-  getNovelApiError,
   getNovelChapterApiError,
   getNovelChapterContent,
+  getReadingProgress,
   isNovelNotFoundError,
   listNovelChapters,
-  Novel
+  Novel,
+  PublishedChapter,
+  saveReadingProgress
 } from '@/api/novels'
 import AppAlert from '@/components/AppAlert.vue'
 import AppButton from '@/components/AppButton.vue'
@@ -159,32 +164,32 @@ import ChapterList from '@/components/ChapterList.vue'
 import ChapterNav from '@/components/ChapterNav.vue'
 import ReaderSettingsPanel from '@/components/ReaderSettingsPanel.vue'
 import {
-  chapterPosition,
+  ChapterLink,
+  chapterNavigation,
   loadReaderSettings,
-  numberChapters,
+  ProgressSaver,
   READER_FONTS,
   READER_LINE_SPACING,
   READER_WIDTHS,
-  ReaderChapter,
   readerShortcut,
   readerThemeVars,
   ReaderSettings,
+  RESUME_QUERY,
   saveReaderSettings,
-  setLastRead,
+  scrollFraction,
+  scrollTopFor,
   splitParagraphs
 } from '@/domain/reader'
-import { useAuthStore } from '@/store/auth'
 
 type Drawer = 'toc' | 'settings' | null
 
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
 
 const novel = ref<Novel | null>(null)
-const chapters = ref<ReaderChapter[]>([])
+const chapters = ref<PublishedChapter[]>([])
 const content = ref<ChapterContent | null>(null)
-const novelLoading = ref(true)
+const novelLoading = ref(false)
 const chapterLoading = ref(false)
 const notFound = ref(false)
 const errorMessage = ref('')
@@ -193,15 +198,19 @@ const drawer = ref<Drawer>(null)
 const heading = ref<HTMLElement | null>(null)
 const drawerElement = ref<HTMLElement | null>(null)
 
+const progress = new ProgressSaver((id, input, options) => saveReadingProgress(id, input, options))
+
 let loadedNovelId: string | null = null
 let novelRequest = 0
 let chapterRequest = 0
 let drawerOpener: HTMLElement | null = null
+/** True while the shown chapter is the one being read, so scrolling updates progress. */
+let tracking = false
 
 const novelId = computed(() => String(route.params.novelId || ''))
 const chapterId = computed(() => String(route.params.chapterId || ''))
-const position = computed(() => chapterPosition(chapters.value, content.value?.chapterId || chapterId.value))
-const chapterTitle = computed(() => content.value?.title || position.value?.current.title || 'Untitled chapter')
+const position = computed(() => content.value ? chapterNavigation(content.value) : null)
+const chapterTitle = computed(() => content.value?.title || 'Untitled chapter')
 const paragraphs = computed(() => splitParagraphs(content.value?.body))
 const themeVars = computed(() => readerThemeVars(settings.value.theme))
 const fontCss = computed(() => READER_FONTS[settings.value.fontFamily].css)
@@ -210,30 +219,29 @@ const columnWidth = computed(() => READER_WIDTHS[settings.value.width].value)
 
 const toolbarButton = 'inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-sm font-medium hover:bg-[color:var(--reader-surface)]'
 
-async function loadNovel (id: string): Promise<boolean> {
+/**
+ * Loads the novel (completion status) and its table of contents. The chapter
+ * itself does not depend on them, so a failure only leaves the drawer empty.
+ */
+async function loadNovel (id: string): Promise<void> {
   const request = ++novelRequest
+  loadedNovelId = id
+  novel.value = null
+  chapters.value = []
   novelLoading.value = true
 
   try {
     const [loadedNovel, chapterList] = await Promise.all([getNovel(id), listNovelChapters(id)])
 
-    if (request !== novelRequest) {
-      return false
-    }
-
-    novel.value = loadedNovel
-    chapters.value = numberChapters(chapterList.items || [])
-    loadedNovelId = id
-    return true
-  } catch (error) {
     if (request === novelRequest) {
-      novel.value = null
-      chapters.value = []
-      notFound.value = isNovelNotFoundError(error)
-      errorMessage.value = notFound.value ? '' : getNovelApiError(error)
+      novel.value = loadedNovel
+      chapters.value = chapterList.items || []
     }
-
-    return false
+  } catch {
+    if (request === novelRequest) {
+      // Try again with the next chapter.
+      loadedNovelId = null
+    }
   } finally {
     if (request === novelRequest) {
       novelLoading.value = false
@@ -241,14 +249,23 @@ async function loadNovel (id: string): Promise<boolean> {
   }
 }
 
+function pageScrollFraction (): number {
+  return scrollFraction(window.scrollY, document.documentElement.scrollHeight, window.innerHeight)
+}
+
 async function loadChapter (): Promise<void> {
   const id = novelId.value
   const chapter = chapterId.value
   const request = ++chapterRequest
+  const resume = route.query[RESUME_QUERY] === '1'
 
   if (!id || !chapter) {
     return
   }
+
+  // Keep the place in the chapter being left before the next one loads.
+  tracking = false
+  progress.flush()
 
   notFound.value = false
   errorMessage.value = ''
@@ -256,18 +273,14 @@ async function loadChapter (): Promise<void> {
 
   if (loadedNovelId !== id) {
     content.value = null
-    const loaded = await loadNovel(id)
-
-    if (!loaded || request !== chapterRequest) {
-      if (request === chapterRequest) {
-        chapterLoading.value = false
-      }
-      return
-    }
+    loadNovel(id)
   }
 
   try {
-    const loadedContent = await getNovelChapterContent(id, chapter)
+    const [loadedContent, saved] = await Promise.all([
+      getNovelChapterContent(id, chapter),
+      resume ? getReadingProgress(id).catch(() => null) : Promise.resolve(null)
+    ])
 
     // A later navigation owns the page now; drop this answer.
     if (request !== chapterRequest) {
@@ -275,29 +288,25 @@ async function loadChapter (): Promise<void> {
     }
 
     content.value = loadedContent
-    const current = chapterPosition(chapters.value, loadedContent.chapterId || chapter)
+    document.title = `${loadedContent.title || 'Untitled chapter'} · ${loadedContent.novelTitle || 'Novel'} · Siththara`
+    const restored = saved && saved.chapterId === loadedContent.chapterId ? saved.position : null
 
-    if (!current) {
-      // Published after the list loaded: refresh the list once for numbering.
-      await loadNovel(id)
-      if (request !== chapterRequest) {
-        return
-      }
-    }
-
-    const placed = chapterPosition(chapters.value, loadedContent.chapterId || chapter)
-
-    if (!placed) {
-      content.value = null
-      notFound.value = true
+    await nextTick()
+    if (request !== chapterRequest) {
       return
     }
 
-    setLastRead(auth.username, id, placed.current)
-    document.title = `${loadedContent.title || placed.current.title} · ${novel.value?.title || 'Novel'} · Siththara`
-    window.scrollTo({ top: 0 })
-    await nextTick()
+    window.scrollTo({ top: scrollTopFor(restored, document.documentElement.scrollHeight, window.innerHeight) })
     heading.value?.focus({ preventScroll: true })
+
+    if (resume) {
+      const query = { ...route.query }
+      delete query[RESUME_QUERY]
+      router.replace({ query })
+    }
+
+    progress.open(id, loadedContent.chapterId, restored ?? 0)
+    tracking = true
   } catch (error) {
     if (request !== chapterRequest) {
       return
@@ -317,9 +326,29 @@ function retry (): void {
   loadChapter()
 }
 
-function goTo (target: ReaderChapter | null | undefined): void {
+function goTo (target: ChapterLink | null | undefined): void {
   if (target) {
     router.push({ name: 'NovelChapter', params: { novelId: novelId.value, chapterId: target.chapterId } })
+  }
+}
+
+function onScroll (): void {
+  if (tracking) {
+    progress.scrolled(pageScrollFraction())
+  }
+}
+
+/** The tab is hidden or the page is going away: send the last position now. */
+function onPageHidden (): void {
+  if (tracking) {
+    progress.scrolled(pageScrollFraction())
+    progress.flush(true)
+  }
+}
+
+function onVisibilityChange (): void {
+  if (document.visibilityState === 'hidden') {
+    onPageHidden()
   }
 }
 
@@ -401,6 +430,24 @@ watch([novelId, chapterId], () => {
   loadChapter()
 }, { immediate: true })
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('pagehide', onPageHidden)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('pagehide', onPageHidden)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  chapterRequest += 1
+  if (tracking) {
+    tracking = false
+    progress.scrolled(pageScrollFraction())
+    progress.flush()
+  }
+  progress.close()
+})
 </script>
