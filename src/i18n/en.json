@@ -1,12 +1,16 @@
 {
     "login": {
-        "title": "Siththara Login",
+        "title": "Sign in to Siththara",
         "username": "Username",
         "usernamePrompt": "Enter your username",
         "password": "Password",
         "passwordPrompt": "Enter your password",
-        "loginBtn": "Login",
-        "forgotPassword": "Forgot Password?",
-        "errorMessage": "Invalid username or password. Please try again."
+        "loginBtn": "Sign in",
+        "errorMessage": "Invalid username or password. Please try again.",
+        "accessHelp": "Forgot your password? Ask an administrator to restore access to your account.",
+        "noAccount": "New to Siththara?",
+        "signUpLink": "Create an account",
+        "sessionExpired": "Your session has ended. Sign in again to continue.",
+        "registered": "Your account is ready. Sign in to start reading."
     }
 }

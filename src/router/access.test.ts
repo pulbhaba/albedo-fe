@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest'
+import {
+  createMemoryHistory,
+  createRouter,
+  RouteLocationNormalizedLoaded,
+  RouteLocationRaw
+} from 'vue-router'
+
+import {
+  AccessSession,
+  ADMIN_HOME,
+  homeRouteFor,
+  navItemsFor,
+  READER_HOME,
+  resolveAccess,
+  safeRedirectTarget,
+  WRITER_HOME
+} from './access'
+import { routes } from './routes'
+
+const PEOPLE = {
+  reader: ['ROLE_USER'],
+  writer: ['ROLE_EDITOR'],
+  admin: ['ROLE_ADMIN'],
+  everything: ['ROLE_USER', 'ROLE_EDITOR', 'ROLE_ADMIN'],
+  noRoles: []
+} as const
+
+type Person = keyof typeof PEOPLE
+
+// Real paths resolved through the app's route table, so a route with missing
+// or wrong `meta.requiresRoles` fails here.
+const GUARDED_PATHS = [
+  '/novels',
+  '/novels/1',
+  '/library',
+  '/dashboard',
+  '/write',
+  '/write/1',
+  '/admin/requests'
+] as const
+
+type GuardedPath = typeof GUARDED_PATHS[number]
+
+const ALLOWED: Record<Person, readonly GuardedPath[]> = {
+  reader: ['/novels', '/novels/1', '/library', '/dashboard'],
+  writer: ['/write', '/write/1'],
+  admin: ['/admin/requests'],
+  everything: GUARDED_PATHS,
+  noRoles: []
+}
+
+const router = createRouter({ history: createMemoryHistory(), routes })
+
+function access (path: string, session: AccessSession) {
+  const to = router.resolve(path)
+  return resolveAccess({ fullPath: to.fullPath, meta: to.meta }, session)
+}
+
+describe('route guard role matrix', () => {
+  (Object.keys(PEOPLE) as Person[]).forEach((person) => {
+    GUARDED_PATHS.forEach((path) => {
+      const allowed = ALLOWED[person].includes(path)
+
+      it(`${allowed ? 'allows' : 'forbids'} ${path} for ${person}`, () => {
+        expect(access(path, { isAuthenticated: true, roles: PEOPLE[person] }))
+          .toEqual(allowed ? true : { name: 'Forbidden' })
+      })
+    })
+  })
+
+  it.each(GUARDED_PATHS)('sends a signed-out visitor from %s to sign in', (path) => {
+    expect(access(path, { isAuthenticated: false, roles: [] }))
+      .toEqual({ name: 'Login', query: { redirect: path } })
+  })
+
+  it('keeps the query string in the sign-in redirect', () => {
+    expect(access('/write/7?tab=chapters', { isAuthenticated: false, roles: [] }))
+      .toEqual({ name: 'Login', query: { redirect: '/write/7?tab=chapters' } })
+  })
+
+  it('lets anyone reach the 404 page', () => {
+    expect(router.resolve('/no/such/page').name).toBe('NotFound')
+    expect(access('/no/such/page', { isAuthenticated: false, roles: [] })).toBe(true)
+  })
+
+  it('sends signed-in users away from sign-in and sign-up to their home', () => {
+    expect(access('/login', { isAuthenticated: true, roles: PEOPLE.writer })).toBe(WRITER_HOME)
+    expect(access('/signup', { isAuthenticated: true, roles: PEOPLE.admin })).toBe(ADMIN_HOME)
+    expect(access('/signup', { isAuthenticated: false, roles: [] })).toBe(true)
+  })
+
+  it('shows a signed-in user without roles the forbidden page', () => {
+    expect(access('/forbidden', { isAuthenticated: true, roles: [] })).toBe(true)
+    expect(homeRouteFor([])).toBe('/forbidden')
+  })
+
+  it.each([
+    ['/books', '/novels'],
+    ['/books/1', '/novels/1'],
+    ['/writing/manuscripts', '/write'],
+    ['/writing/manuscripts/1', '/write/1'],
+    ['/promotions', '/admin/requests'],
+    ['/admin', '/admin/requests']
+  ])('redirects %s to %s', (from, to) => {
+    // Follow the redirect without navigating, which would load the view.
+    const resolved = router.resolve(from)
+    const redirect = resolved.matched[0]?.redirect
+    const location = resolved as unknown as RouteLocationNormalizedLoaded
+    const target = typeof redirect === 'function' ? redirect(location, location) : redirect
+
+    expect(target).toBeDefined()
+    expect(router.resolve(target as RouteLocationRaw).path).toBe(to)
+  })
+})
+
+describe('role-appropriate home', () => {
+  it.each([
+    [PEOPLE.reader, READER_HOME],
+    [PEOPLE.writer, WRITER_HOME],
+    [PEOPLE.admin, ADMIN_HOME],
+    [PEOPLE.everything, READER_HOME],
+    [['ROLE_EDITOR', 'ROLE_ADMIN'], WRITER_HOME],
+    [[], '/forbidden']
+  ])('sends %j to %s', (roles, home) => {
+    expect(homeRouteFor(roles)).toBe(home)
+  })
+})
+
+describe('navigation by role', () => {
+  const labels = (roles: readonly string[]) => navItemsFor(roles).map((item) => item.label)
+
+  it('shows only reader items and the writer request to a reader', () => {
+    expect(labels(PEOPLE.reader)).toEqual(['Novels', 'Library', 'Become a writer'])
+  })
+
+  it('shows only writing to a writer without other roles', () => {
+    expect(labels(PEOPLE.writer)).toEqual(['My novels'])
+  })
+
+  it('shows only administration to an administrator without other roles', () => {
+    expect(labels(PEOPLE.admin)).toEqual(['Admin'])
+  })
+
+  it('shows nothing to a signed-in user without roles', () => {
+    expect(labels(PEOPLE.noRoles)).toEqual([])
+  })
+
+  it('shows every area, without the writer request, to someone with all roles', () => {
+    expect(labels(PEOPLE.everything)).toEqual(['Novels', 'Library', 'My novels', 'Admin'])
+  })
+})
+
+describe('post-login redirect targets', () => {
+  it.each([
+    ['/novels/1', '/novels/1'],
+    ['/write?draft=1', '/write?draft=1'],
+    [['/library'], '/library'],
+    ['https://example.com', null],
+    ['//example.com/path', null],
+    ['/\\example.com', null],
+    ['/login?redirect=/novels', null],
+    ['/signup', null],
+    [undefined, null]
+  ])('treats %j as %j', (value, expected) => {
+    expect(safeRedirectTarget(value)).toBe(expected)
+  })
+})

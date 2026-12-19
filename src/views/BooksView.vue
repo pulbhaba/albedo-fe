@@ -1,80 +1,75 @@
 <template>
   <div class="space-y-6">
-    <section>
-      <p class="text-sm font-medium uppercase tracking-wide text-blue-2">Common library</p>
-      <h1 class="mt-2 text-3xl font-semibold tracking-normal text-gray-1">Books</h1>
-      <p class="mt-2 max-w-2xl text-gray-2">
-        Published books from across Siththara, ordered by how many readers saved them.
-      </p>
-    </section>
+    <PageHeader
+      eyebrow="Catalog"
+      title="Novels"
+      description="Published novels from across Siththara, ordered by how many readers saved them."
+    />
 
-    <section
-      v-if="loading"
-      class="rounded-lg border border-black-4 bg-black-2 p-6 text-gray-2"
-      aria-live="polite"
-    >
-      Loading books…
-    </section>
+    <LoadingState v-if="loading" label="Loading novels…" />
 
-    <section v-else-if="errorMessage" class="rounded-lg border border-red-1/30 bg-red-1/10 p-6 text-red-1" role="alert">
-      <h2 class="text-xl font-semibold">Unable to load books</h2>
-      <p class="mt-2">{{ errorMessage }}</p>
-      <button
-        type="button"
-        class="mt-4 rounded-md border border-red-1/40 px-3 py-2 text-sm font-medium hover:bg-red-1/10"
-        @click="loadBooks"
-      >
-        Try again
-      </button>
-    </section>
+    <AppAlert v-else-if="errorMessage" tone="error" title="Unable to load novels">
+      {{ errorMessage }}
+      <template #actions>
+        <AppButton variant="danger" size="sm" @click="loadBooks">Try again</AppButton>
+      </template>
+    </AppAlert>
 
-    <section v-else-if="!books.length" class="rounded-lg border border-black-4 bg-black-2 p-8 text-center text-gray-2">
-      No published books are available yet.
-    </section>
+    <EmptyState
+      v-else-if="!books.length"
+      title="No novels yet"
+      description="Published novels will appear here as soon as writers release their first chapter."
+    />
 
     <section v-else class="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)]">
-      <div class="space-y-3" aria-label="Popular books">
-        <article
-          v-for="(book, index) in books"
-          :key="book.id"
-          class="grid cursor-pointer grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-lg border bg-black-2 p-3 shadow-sm transition hover:border-blue-2"
-          :class="selectedBookId === book.id ? 'border-blue-2 ring-1 ring-blue-2/40' : 'border-black-4'"
-          @click="selectedBookId = book.id"
-        >
-          <div
-            class="flex aspect-[3/4] items-end rounded-md bg-black-3 bg-cover bg-center p-2 text-xs font-semibold text-white"
-            :style="book.coverImageUrl ? { backgroundImage: `url(${book.coverImageUrl})` } : undefined"
+      <ul class="space-y-3" aria-label="Popular novels">
+        <li v-for="(book, index) in books" :key="book.id">
+          <button
+            type="button"
+            class="grid w-full grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-lg border bg-black-2 p-3 text-left shadow-sm transition hover:border-blue-2"
+            :class="selectedBook?.id === book.id ? 'border-blue-2 ring-1 ring-blue-2/40' : 'border-black-4'"
+            :aria-pressed="selectedBook?.id === book.id ? 'true' : 'false'"
+            @click="selectedBookId = book.id"
           >
-            <span class="rounded bg-black-5/70 px-1">{{ book.title }}</span>
-          </div>
-          <div class="min-w-0">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="text-xs font-medium uppercase tracking-wide text-blue-2">#{{ index + 1 }} popular</p>
-                <h2 class="mt-1 truncate text-base font-semibold text-gray-1">{{ book.title }}</h2>
-                <p class="mt-1 text-sm text-gray-2">{{ bookAuthor(book) }}</p>
-              </div>
-              <span class="shrink-0 rounded-full bg-black-3 px-2 py-1 text-xs font-medium text-gray-2">
-                {{ favoriteLabel(book, index) }}
-              </span>
+            <div
+              class="flex aspect-[3/4] items-end rounded-md bg-black-3 bg-cover bg-center p-2 text-xs font-semibold text-white"
+              :style="book.coverImageUrl ? { backgroundImage: `url(${book.coverImageUrl})` } : undefined"
+              aria-hidden="true"
+            >
+              <span class="line-clamp-3 rounded bg-black-5/70 px-1">{{ book.title }}</span>
             </div>
-            <p class="mt-3 text-sm leading-6 text-gray-2">
-              {{ book.summary || 'Open this book to start reading its published chapters.' }}
-            </p>
-          </div>
-        </article>
-      </div>
+            <div class="min-w-0">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-xs font-medium uppercase tracking-wide text-blue-3">#{{ index + 1 }} popular</p>
+                  <h2 class="mt-1 truncate text-base font-semibold text-gray-1">{{ book.title }}</h2>
+                  <p class="mt-1 text-sm text-gray-2">{{ bookAuthor(book) }}</p>
+                </div>
+                <span
+                  v-if="typeof book.favoriteCount === 'number'"
+                  class="hidden shrink-0 rounded-full bg-black-3 px-2 py-1 text-xs font-medium text-gray-2 sm:inline"
+                >
+                  {{ favoriteLabel(book) }}
+                </span>
+              </div>
+              <p class="mt-3 text-sm leading-6 text-gray-2">
+                {{ book.summary || 'Open this novel to start reading its published chapters.' }}
+              </p>
+            </div>
+          </button>
+        </li>
+      </ul>
 
-      <article v-if="selectedBook" class="rounded-lg border border-black-4 bg-black-2 shadow-sm">
+      <AppCard v-if="selectedBook" as="article" :padded="false" class="lg:sticky lg:top-24 lg:self-start">
         <div class="border-b border-black-4 px-5 py-4">
-          <p class="text-sm font-medium uppercase tracking-wide text-blue-2">Published book</p>
+          <p class="text-sm font-medium uppercase tracking-wide text-blue-3">Published novel</p>
           <h2 class="mt-1 text-2xl font-semibold tracking-normal text-gray-1">{{ selectedBook.title }}</h2>
           <p class="mt-1 text-sm text-gray-2">{{ bookAuthor(selectedBook) }}</p>
         </div>
 
         <div class="space-y-5 px-5 py-5">
           <p class="rounded-md bg-black-3 p-5 text-base leading-8 text-gray-1">
-            {{ selectedBook.summary || 'This book has published chapters ready to read.' }}
+            {{ selectedBook.summary || 'This novel has published chapters ready to read.' }}
           </p>
 
           <dl class="grid gap-3 text-sm sm:grid-cols-2">
@@ -89,27 +84,24 @@
           </dl>
 
           <div class="flex justify-end">
-            <button
-              type="button"
-              class="rounded-md bg-blue-2 px-4 py-2 text-sm font-medium text-white hover:bg-blue-1"
-              @click="openBook"
-            >
-              Read book
-            </button>
+            <AppButton :to="{ name: 'Novel', params: { novelId: selectedBook.id } }">Read novel</AppButton>
           </div>
         </div>
-      </article>
+      </AppCard>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 
 import { getNovelsApiError, listNovels, Novel } from '@/api/novels'
-
-const router = useRouter()
+import AppAlert from '@/components/AppAlert.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppCard from '@/components/AppCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingState from '@/components/LoadingState.vue'
+import PageHeader from '@/components/PageHeader.vue'
 
 const books = ref<Novel[]>([])
 const selectedBookId = ref<string | number | null>(null)
@@ -137,14 +129,10 @@ function bookAuthor (book: Novel): string {
     return book.author
   }
 
-  return book.author?.displayName || 'Siththara author'
+  return book.author?.displayName || 'Siththara writer'
 }
 
-function favoriteLabel (book: Novel, index: number): string {
-  if (typeof book.favoriteCount !== 'number') {
-    return `#${index + 1} popular`
-  }
-
+function favoriteLabel (book: Novel): string {
   return book.favoriteCount === 1 ? '1 favorite' : `${book.favoriteCount} favorites`
 }
 
@@ -172,14 +160,6 @@ async function loadBooks (): Promise<void> {
   } finally {
     loading.value = false
   }
-}
-
-function openBook (): void {
-  if (!selectedBook.value) {
-    return
-  }
-
-  router.push({ name: 'NovelReader', params: { novelId: selectedBook.value.id } })
 }
 
 onMounted(loadBooks)

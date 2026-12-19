@@ -1,0 +1,79 @@
+import type { RouteRecordRaw } from 'vue-router'
+
+import pinia from '@/store'
+import { useAuthStore } from '@/store/auth'
+import {
+  ADMIN_HOME,
+  ADMIN_ROLES,
+  homeRouteFor,
+  READER_ROLES,
+  WRITER_ROLES
+} from './access'
+
+/* eslint-disable no-unused-vars */
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** Signed-in users only. Implied by `requiresRoles`. */
+    requiresAuth?: boolean
+    /** Every listed role is required; roles do not imply one another. */
+    requiresRoles?: readonly string[]
+    /** Sign-in and sign-up: signed-in users are sent to their home page. */
+    guestOnly?: boolean
+    /** Render without the app shell. */
+    bare?: boolean
+    title?: string
+  }
+}
+/* eslint-enable no-unused-vars */
+
+// Views load on demand, which also lets tests resolve routes without
+// compiling single-file components.
+const LoginView = () => import('@/views/LoginView.vue')
+const SignUpView = () => import('@/views/SignUpView.vue')
+const DashboardView = () => import('@/views/DashboardView.vue')
+const BooksView = () => import('@/views/BooksView.vue')
+const LibraryView = () => import('@/views/LibraryView.vue')
+const NovelReaderView = () => import('@/views/NovelReaderView.vue')
+const ManuscriptsView = () => import('@/views/ManuscriptsView.vue')
+const ManuscriptEditorView = () => import('@/views/ManuscriptEditorView.vue')
+const PromotionApprovalsView = () => import('@/views/PromotionApprovalsView.vue')
+const ForbiddenView = () => import('@/views/ForbiddenView.vue')
+const NotFoundView = () => import('@/views/NotFoundView.vue')
+
+export const routes: RouteRecordRaw[] = [
+  {
+    path: '/',
+    name: 'Home',
+    redirect: () => {
+      const authStore = useAuthStore(pinia)
+      return authStore.isAuthenticated ? homeRouteFor(authStore.roles) : '/login'
+    }
+  },
+  { path: '/login', name: 'Login', component: LoginView, meta: { guestOnly: true, bare: true, title: 'Sign in' } },
+  { path: '/signup', name: 'SignUp', component: SignUpView, meta: { guestOnly: true, bare: true, title: 'Create an account' } },
+
+  // Reader (ROLE_USER)
+  { path: '/novels', name: 'Novels', component: BooksView, meta: { requiresRoles: READER_ROLES, title: 'Novels' } },
+  { path: '/novels/:novelId', name: 'Novel', component: NovelReaderView, meta: { requiresRoles: READER_ROLES, title: 'Novel' } },
+  { path: '/library', name: 'Library', component: LibraryView, meta: { requiresRoles: READER_ROLES, title: 'Library' } },
+  { path: '/dashboard', name: 'BecomeWriter', component: DashboardView, meta: { requiresRoles: READER_ROLES, title: 'Become a writer' } },
+
+  // Writer (ROLE_EDITOR)
+  { path: '/write', name: 'Writing', component: ManuscriptsView, meta: { requiresRoles: WRITER_ROLES, title: 'My novels' } },
+  { path: '/write/:novelId', name: 'WritingNovel', component: ManuscriptEditorView, meta: { requiresRoles: WRITER_ROLES, title: 'Edit novel' } },
+
+  // Administration (ROLE_ADMIN)
+  { path: '/admin', redirect: ADMIN_HOME },
+  { path: ADMIN_HOME, name: 'AdminRequests', component: PromotionApprovalsView, meta: { requiresRoles: ADMIN_ROLES, title: 'Writer requests' } },
+
+  { path: '/forbidden', name: 'Forbidden', component: ForbiddenView, meta: { requiresAuth: true, title: 'Access denied' } },
+
+  // Paths used before the route rename.
+  { path: '/books', redirect: '/novels' },
+  { path: '/books/:novelId', redirect: (to) => ({ name: 'Novel', params: { novelId: to.params.novelId } }) },
+  { path: '/writing/manuscripts', redirect: '/write' },
+  { path: '/writing/manuscripts/:novelId', redirect: (to) => ({ name: 'WritingNovel', params: { novelId: to.params.novelId } }) },
+  { path: '/promotions', redirect: ADMIN_HOME },
+
+  { path: '/:pathMatch(.*)*', name: 'NotFound', component: NotFoundView, meta: { title: 'Page not found' } }
+]

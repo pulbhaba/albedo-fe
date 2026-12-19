@@ -1,24 +1,20 @@
 <template>
   <div class="space-y-6">
-    <section class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div>
-        <p class="text-sm font-medium uppercase tracking-wide text-blue-2">Admin</p>
-        <h1 class="mt-2 text-3xl font-semibold tracking-normal text-gray-1">Promotion approvals</h1>
-      </div>
-
-      <div class="rounded-md border border-blue-2/30 bg-blue-2/10 px-4 py-2 text-sm font-medium text-blue-2">
-        {{ pendingRequests.length }} pending
-      </div>
-    </section>
-
-    <div
-      v-if="errorMessage"
-      class="rounded-lg border border-red-1/30 bg-red-1/10 px-4 py-3 text-sm font-medium text-red-1"
+    <PageHeader
+      eyebrow="Admin"
+      title="Writer requests"
+      description="Approve a request to give the reader writer access. Their other roles are kept."
     >
-      {{ errorMessage }}
-    </div>
+      <template #actions>
+        <span class="rounded-md border border-blue-2/30 bg-blue-2/10 px-4 py-2 text-sm font-medium text-blue-3">
+          {{ pendingRequests.length }} pending
+        </span>
+      </template>
+    </PageHeader>
 
-    <section class="overflow-hidden rounded-lg border border-black-4 bg-black-2 shadow-sm">
+    <AppAlert v-if="errorMessage" tone="error">{{ errorMessage }}</AppAlert>
+
+    <section class="overflow-x-auto rounded-lg border border-black-4 bg-black-2 shadow-sm">
       <table class="min-w-full divide-y divide-black-4">
         <thead class="bg-black-3">
           <tr>
@@ -32,7 +28,7 @@
         <tbody class="divide-y divide-black-4 bg-black-2">
           <tr v-if="isLoading">
             <td colspan="5" class="px-5 py-8 text-center text-sm font-medium text-gray-2">
-              Loading promotion requests.
+              Loading writer requests…
             </td>
           </tr>
           <tr v-else-if="requests.length === 0">
@@ -47,7 +43,7 @@
             </td>
             <td class="px-5 py-4 align-top">
               <span class="rounded-full bg-blue-2/10 px-3 py-1 text-xs font-medium text-blue-2">
-                {{ request.requestedRole }}
+                {{ request.requestedRole === 'ROLE_EDITOR' ? 'Writer' : request.requestedRole }}
               </span>
             </td>
             <td class="max-w-md px-5 py-4 align-top text-sm leading-6 text-gray-2">
@@ -88,6 +84,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import AppAlert from '@/components/AppAlert.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import {
   approvePromotionRequest,
   getApiErrorMessage,
@@ -113,7 +111,7 @@ async function loadRequests () {
   try {
     requests.value = await listPromotionRequests()
   } catch (error) {
-    errorMessage.value = getApiErrorMessage(error, 'Could not load promotion requests.')
+    errorMessage.value = getApiErrorMessage(error, 'Could not load writer requests.')
   } finally {
     isLoading.value = false
   }
@@ -143,7 +141,7 @@ async function resolveRequest (
     const updatedRequest = await action(request.id, reason)
     replaceRequest(updatedRequest)
   } catch (error) {
-    errorMessage.value = getApiErrorMessage(error, 'Could not resolve promotion request.')
+    errorMessage.value = getApiErrorMessage(error, 'Could not resolve this request.')
   } finally {
     resolvingRequestId.value = null
   }
