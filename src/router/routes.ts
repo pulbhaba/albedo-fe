@@ -36,8 +36,10 @@ const BooksView = () => import('@/views/BooksView.vue')
 const LibraryView = () => import('@/views/LibraryView.vue')
 const NovelView = () => import('@/views/NovelView.vue')
 const ChapterReaderView = () => import('@/views/ChapterReaderView.vue')
-const ManuscriptsView = () => import('@/views/ManuscriptsView.vue')
-const ManuscriptEditorView = () => import('@/views/ManuscriptEditorView.vue')
+const WriterHomeView = () => import('@/views/WriterHomeView.vue')
+const NovelCreateView = () => import('@/views/NovelCreateView.vue')
+const NovelDashboardView = () => import('@/views/NovelDashboardView.vue')
+const ChapterEditorView = () => import('@/views/ChapterEditorView.vue')
 const AdminLayout = () => import('@/views/admin/AdminLayout.vue')
 const AdminUsersView = () => import('@/views/admin/AdminUsersView.vue')
 const AdminUserDetailView = () => import('@/views/admin/AdminUserDetailView.vue')
@@ -66,8 +68,11 @@ export const routes: RouteRecordRaw[] = [
   { path: '/dashboard', name: 'BecomeWriter', component: DashboardView, meta: { requiresRoles: READER_ROLES, title: 'Become a writer' } },
 
   // Writer (ROLE_EDITOR)
-  { path: '/write', name: 'Writing', component: ManuscriptsView, meta: { requiresRoles: WRITER_ROLES, title: 'My novels' } },
-  { path: '/write/:novelId', name: 'WritingNovel', component: ManuscriptEditorView, meta: { requiresRoles: WRITER_ROLES, title: 'Edit novel' } },
+  { path: '/write', name: 'Writing', component: WriterHomeView, meta: { requiresRoles: WRITER_ROLES, title: 'My novels' } },
+  { path: '/write/new', name: 'WritingNewNovel', component: NovelCreateView, meta: { requiresRoles: WRITER_ROLES, title: 'New novel' } },
+  { path: '/write/:novelId', name: 'WritingNovel', component: NovelDashboardView, meta: { requiresRoles: WRITER_ROLES, title: 'Novel dashboard' } },
+  // The editor is a full-page writing surface without the app header.
+  { path: '/write/:novelId/chapters/:chapterId', name: 'WritingChapter', component: ChapterEditorView, meta: { requiresRoles: WRITER_ROLES, bare: true, title: 'Edit chapter' } },
 
   // Administration (ROLE_ADMIN). Children share the admin sub-navigation.
   {

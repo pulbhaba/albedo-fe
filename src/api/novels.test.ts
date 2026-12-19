@@ -2,6 +2,22 @@ import axios from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  createManuscript,
+  createManuscriptChapter,
+  deleteManuscript,
+  deleteManuscriptChapter,
+  getFieldError,
+  getManuscript,
+  getManuscriptChapter,
+  isConflictError,
+  isRetryableError,
+  listManuscriptChapters,
+  listManuscriptChapterVersions,
+  renameManuscriptChapter,
+  reorderManuscriptChapters,
+  saveManuscriptChapter,
+  unpublishManuscriptChapter,
+  updateManuscript,
   getNovelChapterApiError,
   getNovelChapterContent,
   getChapterApiError,
@@ -40,10 +56,29 @@ describe('novel API error handling', () => {
     expect(getNovelsApiError({}, 'Could not load books.')).toBe('Could not load books.')
   })
 
-  it('explains that a chapter needs saved content when publishing conflicts', () => {
-    const error = { response: { status: 409, data: { message: 'Save the chapter before publishing it.' } } }
+  it('uses the service message for chapter conflicts and explains missing chapters', () => {
+    const error = { response: { status: 409, data: { message: 'The chapter changed since it was loaded.' } } }
 
-    expect(getChapterApiError(error)).toBe('Save the chapter before publishing it.')
+    expect(getChapterApiError(error)).toBe('The chapter changed since it was loaded.')
+    expect(getChapterApiError({ response: { status: 404 } })).toMatch(/could not be found/)
+    expect(getChapterApiError({ response: { status: 403 } })).toMatch(/your own novels/)
+  })
+
+  it('reads the field of a validation error', () => {
+    const error = { response: { status: 400, data: { error: 'validation_error', message: 'title must not be blank.', field: 'title' } } }
+
+    expect(getFieldError(error)).toEqual({ field: 'title', message: 'title must not be blank.' })
+    expect(getFieldError({ response: { status: 400, data: { message: 'x' } } })).toBeNull()
+    expect(getFieldError({ response: { status: 409, data: { field: 'title' } } })).toBeNull()
+  })
+
+  it('separates conflicts from retryable failures', () => {
+    expect(isConflictError({ response: { status: 409 } })).toBe(true)
+    expect(isRetryableError({ message: 'Network Error' })).toBe(true)
+    expect(isRetryableError({ response: { status: 503 } })).toBe(true)
+    expect(isRetryableError({ response: { status: 429 } })).toBe(true)
+    expect(isRetryableError({ response: { status: 400 } })).toBe(false)
+    expect(isRetryableError({ response: { status: 409 } })).toBe(false)
   })
 
   it('provides a reader-specific message when chapter content is missing', () => {
@@ -119,5 +154,71 @@ describe('novel and manuscript API routes', () => {
     await publishManuscriptChapter('book-1', 'chapter/1')
 
     expect(post).toHaveBeenCalledWith('/api/manuscripts/book-1/chapters/chapter%2F1/publish')
+  })
+})
+
+describe('manuscript routes', () => {
+  function mock (method: 'get' | 'post' | 'put' | 'patch' | 'delete', data: unknown = {}) {
+    return vi.spyOn(axios, method).mockResolvedValue({ data } as never)
+  }
+
+  it('creates, loads, updates, and deletes a novel', async () => {
+    const post = mock('post', { id: 'n1' })
+    await createManuscript({ title: 'Vell', genres: ['fantasy'], tags: [], completionStatus: 'ongoing' })
+    expect(post).toHaveBeenCalledWith('/api/manuscripts', { title: 'Vell', genres: ['fantasy'], tags: [], completionStatus: 'ongoing' })
+
+    const get = mock('get', { id: 'n1' })
+    await getManuscript('n/1')
+    expect(get).toHaveBeenCalledWith('/api/manuscripts/n%2F1')
+
+    const patch = mock('patch', { id: 'n1' })
+    await updateManuscript('n1', { coverUrl: null })
+    expect(patch).toHaveBeenCalledWith('/api/manuscripts/n1', { coverUrl: null })
+
+    const remove = mock('delete')
+    await deleteManuscript('n1')
+    expect(remove).toHaveBeenCalledWith('/api/manuscripts/n1')
+  })
+
+  it('lists, creates, reorders, renames, and deletes chapters', async () => {
+    const get = mock('get', { items: [] })
+    await listManuscriptChapters('n1')
+    expect(get).toHaveBeenCalledWith('/api/manuscripts/n1/chapters')
+
+    const post = mock('post', { chapterId: 'c1' })
+    await createManuscriptChapter('n1')
+    expect(post).toHaveBeenCalledWith('/api/manuscripts/n1/chapters', {})
+
+    const put = mock('put', { items: [] })
+    await reorderManuscriptChapters('n1', ['c2', 'c1'])
+    expect(put).toHaveBeenCalledWith('/api/manuscripts/n1/chapters/order', { chapterIds: ['c2', 'c1'] })
+
+    const patch = mock('patch', { chapterId: 'c1' })
+    await renameManuscriptChapter('n1', 'c1', 'Night Watch')
+    expect(patch).toHaveBeenCalledWith('/api/manuscripts/n1/chapters/c1', { title: 'Night Watch' })
+
+    const remove = mock('delete')
+    await deleteManuscriptChapter('n1', 'c/1')
+    expect(remove).toHaveBeenCalledWith('/api/manuscripts/n1/chapters/c%2F1')
+  })
+
+  it('loads and saves the working draft with the conflict token', async () => {
+    const get = mock('get', { body: '' })
+    await getManuscriptChapter('n1', 'c1')
+    expect(get).toHaveBeenCalledWith('/api/manuscripts/n1/chapters/c1')
+
+    const put = mock('put', { body: 'Text' })
+    await saveManuscriptChapter('n1', 'c1', { body: 'Text', baseUpdatedAt: '2026-12-20T10:00:00Z' })
+    expect(put).toHaveBeenCalledWith('/api/manuscripts/n1/chapters/c1', { body: 'Text', baseUpdatedAt: '2026-12-20T10:00:00Z' })
+  })
+
+  it('unpublishes a chapter and lists its versions', async () => {
+    const post = mock('post', { status: 'draft' })
+    await unpublishManuscriptChapter('n1', 'c1')
+    expect(post).toHaveBeenCalledWith('/api/manuscripts/n1/chapters/c1/unpublish')
+
+    const get = mock('get', { items: [] })
+    await listManuscriptChapterVersions('n1', 'c1')
+    expect(get).toHaveBeenCalledWith('/api/manuscripts/n1/chapters/c1/versions')
   })
 })
