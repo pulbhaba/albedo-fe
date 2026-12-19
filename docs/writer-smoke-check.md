@@ -27,7 +27,8 @@ has its own [reader smoke check](reader-smoke-check.md).
    ISBN field. Clear it and create the novel; the dashboard opens.
 4. In **Settings**, clear the cover and change the synopsis; save and reload.
    Confirm the changes remained and the title was not resent.
-5. **Delete novel** stays disabled until the exact title is typed; deleting
+5. See [Cover images](#cover-images) for uploads.
+6. **Delete novel** stays disabled until the exact title is typed; deleting
    returns to **My novels**.
 
 ## Chapters
@@ -47,6 +48,27 @@ has its own [reader smoke check](reader-smoke-check.md).
    with a message.
 6. **Unpublish** a chapter and confirm readers get "not found"; publish it again.
 7. **Delete** a chapter and confirm later chapters move up.
+
+## Cover images
+
+Needs the novels service with cover uploads (albedo-novels#83) and, behind
+Nginx, the `covers` location (albedo-infrastructure#28).
+
+1. In **Settings**, choose a GIF, a 3 MB PNG, a text file renamed `.png`, and a
+   150 × 220 image in turn; each shows its own message and nothing uploads.
+2. Drop a 2:3 JPEG on the drop area: the preview shows it with its size.
+   **Upload cover** shows progress; on a throttled connection, **Cancel upload**
+   stops it with "Upload cancelled.".
+3. Upload again: "Cover uploaded.", the preview and the dashboard header show
+   the image for the unpublished novel (loaded with the token), and the cover
+   URL field notes that it is not shown.
+4. Publish a chapter, open the novel as a reader and in the catalog: the cover
+   loads from `/api/covers/...` (no `Authorization` header in the request).
+5. **Remove uploaded cover**, confirm: the cover URL (or the generated cover)
+   returns everywhere after a reload.
+6. On **New novel**, choose an image and create: the dashboard shows the cover.
+   With the novels service rejecting the upload, the novel is still created
+   and its **Settings** tab explains that the cover was not uploaded.
 
 ## Editor safety
 
