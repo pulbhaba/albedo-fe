@@ -25,6 +25,13 @@ export interface SaveProgressInput {
   position?: number | null
 }
 
+/** A takedown as the author sees it (without the administrator's identity). */
+export interface ManuscriptModeration {
+  state: 'taken_down'
+  reason: string
+  at: string
+}
+
 /**
  * A novel as the novels service returns it. Reader views (`/novels`,
  * `/novels/{id}`, `/library`) carry every field below except the
@@ -57,6 +64,11 @@ export interface Novel {
   inLibrary?: boolean
   /** `GET /novels/{id}` only: the caller's reading progress, `null` when there is none. */
   progress?: ReadingProgress | null
+  /**
+   * Manuscript views only: `null`, or the takedown while an administrator has
+   * taken the novel down. Publishing returns `409` until it is restored.
+   */
+  moderation?: ManuscriptModeration | null
 }
 
 export interface NovelsPage {
