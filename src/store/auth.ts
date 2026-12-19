@@ -2,6 +2,7 @@ import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios'
 import { defineStore } from 'pinia'
 
 import { getAuthApiUrl, getAuthClientId, getAuthClientSecret } from '../config/runtime'
+import { ROLE_ADMIN, ROLE_EDITOR, ROLE_USER } from '../router/access'
 
 interface StoredTokens {
   accessToken: string
@@ -15,6 +16,7 @@ interface TokenResponse {
 
 interface TokenPayload {
   sub?: string
+  exp?: number
   roles?: unknown
   authorities?: unknown
 }
@@ -29,21 +31,19 @@ interface Credentials {
   password: string
 }
 
-const TOKEN_STORAGE_KEY = 'albedo.auth.tokens'
-const PUBLISHING_ROLES = ['ROLE_EDITOR', 'ROLE_ADMIN']
+export const TOKEN_STORAGE_KEY = 'albedo.auth.tokens'
+
+/** Requests that must never trigger a token refresh or retry. */
+const SESSION_ENDPOINTS = ['/oauth2/token', '/oauth2/revoke', '/user/logout']
 
 function authEndpoint (path: string): string {
   return `${getAuthApiUrl()}${path}`
 }
 
 function decodeBase64Url (value: string): string {
-  if (typeof window === 'undefined') {
-    return ''
-  }
-
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/')
   const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')
-  const decoded = window.atob(padded)
+  const decoded = atob(padded)
 
   return decodeURIComponent(
     decoded
@@ -53,7 +53,7 @@ function decodeBase64Url (value: string): string {
   )
 }
 
-function decodeAccessToken (accessToken?: string | null): TokenPayload {
+export function decodeAccessToken (accessToken?: string | null): TokenPayload {
   if (!accessToken) {
     return {}
   }
@@ -63,6 +63,15 @@ function decodeAccessToken (accessToken?: string | null): TokenPayload {
   } catch {
     return {}
   }
+}
+
+/**
+ * True when the token carries an expiry that has passed. Tokens without an
+ * `exp` claim are treated as unexpired; the API remains the authority.
+ */
+export function isAccessTokenExpired (accessToken: string | null | undefined, now = Date.now()): boolean {
+  const exp = decodeAccessToken(accessToken).exp
+  return typeof exp === 'number' && exp * 1000 <= now
 }
 
 function normalizeRoles (rawRoles: unknown): string[] {
@@ -90,13 +99,17 @@ function buildSession (accessToken?: string | null): Session {
   }
 }
 
-function getStoredTokens (): StoredTokens | null {
-  if (typeof window === 'undefined') {
+function storage (): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
     return null
   }
+}
 
+function getStoredTokens (): StoredTokens | null {
   try {
-    const storedTokens = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+    const storedTokens = storage()?.getItem(TOKEN_STORAGE_KEY)
     return storedTokens ? JSON.parse(storedTokens) as StoredTokens : null
   } catch {
     return null
@@ -104,19 +117,30 @@ function getStoredTokens (): StoredTokens | null {
 }
 
 function storeTokens (tokens: StoredTokens): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-
-  window.localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(tokens))
+  storage()?.setItem(TOKEN_STORAGE_KEY, JSON.stringify(tokens))
 }
 
-function removeStoredTokens () {
-  if (typeof window === 'undefined') {
-    return
+function removeStoredTokens (): void {
+  storage()?.removeItem(TOKEN_STORAGE_KEY)
+}
+
+/**
+ * Stored tokens that still describe a usable session. An expired access token
+ * without a refresh token cannot be renewed, so it is discarded at startup.
+ */
+function loadUsableTokens (): StoredTokens | null {
+  const tokens = getStoredTokens()
+
+  if (!tokens?.accessToken) {
+    return null
   }
 
-  window.localStorage.removeItem(TOKEN_STORAGE_KEY)
+  if (isAccessTokenExpired(tokens.accessToken) && !tokens.refreshToken) {
+    removeStoredTokens()
+    return null
+  }
+
+  return tokens
 }
 
 function buildTokenRequestBody (params: Record<string, string>): URLSearchParams {
@@ -172,14 +196,15 @@ function requestTokenRevocation (token: string, tokenTypeHint: string): Promise<
   )
 }
 
+/** The refresh request in flight, shared by every caller until it settles. */
+let refreshInFlight: Promise<void> | null = null
+
 export const useAuthStore = defineStore('auth', {
   state: () => {
-    const storedTokens = getStoredTokens()
+    const storedTokens = loadUsableTokens()
     const session = buildSession(storedTokens?.accessToken)
 
-    if (storedTokens?.accessToken) {
-      applyAuthHeader(storedTokens.accessToken)
-    }
+    applyAuthHeader(storedTokens?.accessToken || null)
 
     return {
       accessToken: storedTokens?.accessToken || null,
@@ -192,8 +217,9 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     username: (state) => state.user?.username || null,
     hasRole: (state) => (role: string) => state.roles.includes(role),
-    canApprovePromotions: (state) => state.roles.includes('ROLE_ADMIN'),
-    canManageManuscripts: (state) => state.roles.some((role) => PUBLISHING_ROLES.includes(role))
+    isReader: (state) => state.roles.includes(ROLE_USER),
+    canApprovePromotions: (state) => state.roles.includes(ROLE_ADMIN),
+    canManageManuscripts: (state) => state.roles.includes(ROLE_EDITOR)
   },
   actions: {
     setTokens (tokens: TokenResponse): void {
@@ -229,17 +255,32 @@ export const useAuthStore = defineStore('auth', {
 
       this.setTokens(response.data)
     },
-    async refreshToken (): Promise<void> {
-      if (!this.refreshTokenValue) {
-        throw new Error('No refresh token available')
+    /**
+     * Exchanges the refresh token for new tokens. Concurrent callers share one
+     * request, so a burst of 401 responses causes a single refresh.
+     */
+    refreshToken (): Promise<void> {
+      if (refreshInFlight) {
+        return refreshInFlight
       }
 
-      const response = await requestToken({
-        grant_type: 'refresh_token',
-        refresh_token: this.refreshTokenValue
-      })
+      const refreshTokenValue = this.refreshTokenValue
+      if (!refreshTokenValue) {
+        return Promise.reject(new Error('No refresh token available'))
+      }
 
-      this.setTokens(response.data)
+      refreshInFlight = requestToken({
+        grant_type: 'refresh_token',
+        refresh_token: refreshTokenValue
+      })
+        .then((response) => {
+          this.setTokens(response.data)
+        })
+        .finally(() => {
+          refreshInFlight = null
+        })
+
+      return refreshInFlight
     },
     async logout (): Promise<void> {
       const accessToken = this.accessToken
@@ -263,50 +304,82 @@ export const useAuthStore = defineStore('auth', {
   }
 })
 
-let interceptorsRegistered = false
+export interface AuthInterceptorOptions {
+  /** Called once when the session ends because it could not be renewed. */
+  onSessionExpired?: () => void
+}
 
-export function setupAuthInterceptors (pinia: Parameters<typeof useAuthStore>[0]): void {
-  if (interceptorsRegistered) {
-    return
+type RetriableRequest = AxiosRequestConfig & { _retry?: boolean }
+
+function isSessionEndpoint (url: string): boolean {
+  return SESSION_ENDPOINTS.some((path) => url.includes(path))
+}
+
+function authorizationOf (request: RetriableRequest): string | undefined {
+  const headers = request.headers as Record<string, unknown> | undefined
+  const value = headers?.Authorization ?? headers?.authorization
+  return typeof value === 'string' ? value : undefined
+}
+
+let interceptorId: number | null = null
+
+/**
+ * Retries a request that failed with 401 once, after renewing the session.
+ * When renewal is impossible the session is cleared and `onSessionExpired`
+ * runs, so the app can send the user to sign in again.
+ */
+export function setupAuthInterceptors (
+  pinia: Parameters<typeof useAuthStore>[0],
+  options: AuthInterceptorOptions = {}
+): void {
+  if (interceptorId !== null) {
+    axios.interceptors.response.eject(interceptorId)
   }
 
-  interceptorsRegistered = true
-
-  axios.interceptors.response.use(
+  interceptorId = axios.interceptors.response.use(
     (response) => response,
     async (error: AxiosError) => {
-      const originalRequest = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
-      const requestUrl = originalRequest?.url ?? ''
+      const originalRequest = error.config as RetriableRequest | undefined
 
       if (
-        error?.response?.status === 401 &&
-        originalRequest &&
-        !requestUrl.includes('/oauth2/token') &&
-        !requestUrl.includes('/oauth2/revoke') &&
-        !requestUrl.includes('/user/logout') &&
-        !originalRequest._retry
+        error?.response?.status !== 401 ||
+        !originalRequest ||
+        originalRequest._retry ||
+        isSessionEndpoint(originalRequest.url ?? '')
       ) {
-        originalRequest._retry = true
-
-        const authStore = useAuthStore(pinia)
-
-        try {
-          // Explicitly wait for token refresh before retrying
-          await authStore.refreshToken()
-
-          // Re-apply the new access token to the original request headers
-          originalRequest.headers = originalRequest.headers || {}
-          originalRequest.headers.Authorization = `Bearer ${authStore.accessToken}`
-
-          return axios(originalRequest)
-        } catch (refreshError) {
-          // If refresh fails, clear session and redirect to login (handled by store logout)
-          await authStore.logout()
-          return Promise.reject(refreshError)
-        }
+        return Promise.reject(error)
       }
 
-      return Promise.reject(error)
+      originalRequest._retry = true
+      const authStore = useAuthStore(pinia)
+
+      if (!authStore.isAuthenticated) {
+        return Promise.reject(error)
+      }
+
+      const sentWith = authorizationOf(originalRequest)
+      const current = authStore.accessToken ? `Bearer ${authStore.accessToken}` : undefined
+
+      try {
+        // Another request may already have renewed the session; reuse that token.
+        if (!current || sentWith === current) {
+          await authStore.refreshToken()
+        }
+      } catch (refreshError) {
+        if (authStore.isAuthenticated) {
+          authStore.clearSession()
+          options.onSessionExpired?.()
+        }
+
+        return Promise.reject(refreshError)
+      }
+
+      originalRequest.headers = {
+        ...(originalRequest.headers as Record<string, unknown> | undefined),
+        Authorization: `Bearer ${authStore.accessToken}`
+      } as AxiosRequestConfig['headers']
+
+      return axios(originalRequest)
     }
   )
 }

@@ -52,13 +52,13 @@ describe('novel API error handling', () => {
   })
 })
 
-describe('book and manuscript API routes', () => {
+describe('novel and manuscript API routes', () => {
   it('loads common books from the catalog without applying a client-side scope', async () => {
     const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: { items: [] } } as never)
 
     await listNovels({ limit: 100 })
 
-    expect(get).toHaveBeenCalledWith('/novels', { params: { limit: 100 } })
+    expect(get).toHaveBeenCalledWith('/api/novels', { params: { limit: 100 } })
   })
 
   it('loads manuscripts from the protected manuscript collection', async () => {
@@ -66,7 +66,7 @@ describe('book and manuscript API routes', () => {
 
     await listManuscripts({ limit: 100 })
 
-    expect(get).toHaveBeenCalledWith('/manuscripts', { params: { limit: 100 } })
+    expect(get).toHaveBeenCalledWith('/api/manuscripts', { params: { limit: 100 } })
   })
 
   it('loads published chapters for a visible novel', async () => {
@@ -74,7 +74,7 @@ describe('book and manuscript API routes', () => {
 
     await listNovelChapters('book/1')
 
-    expect(get).toHaveBeenCalledWith('/novels/book%2F1/chapters')
+    expect(get).toHaveBeenCalledWith('/api/novels/book%2F1/chapters')
   })
 
   it('loads a chapter body from the public chapter content route', async () => {
@@ -82,7 +82,7 @@ describe('book and manuscript API routes', () => {
 
     await getNovelChapterContent('book-1', 'chapter/1')
 
-    expect(get).toHaveBeenCalledWith('/novels/book-1/chapters/chapter%2F1')
+    expect(get).toHaveBeenCalledWith('/api/novels/book-1/chapters/chapter%2F1')
   })
 
   it('publishes a specific chapter through its manuscript route', async () => {
@@ -98,6 +98,6 @@ describe('book and manuscript API routes', () => {
 
     await publishManuscriptChapter('book-1', 'chapter/1')
 
-    expect(post).toHaveBeenCalledWith('/manuscripts/book-1/chapters/chapter%2F1/publish')
+    expect(post).toHaveBeenCalledWith('/api/manuscripts/book-1/chapters/chapter%2F1/publish')
   })
 })

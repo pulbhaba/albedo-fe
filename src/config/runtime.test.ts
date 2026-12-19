@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  API_PREFIX,
   getAuthApiUrl,
   getAuthClientId,
   getAuthClientSecret,
@@ -39,5 +40,15 @@ describe('runtime configuration', () => {
     expect(getNovelsApiUrl()).toBe('https://build-novels.example.test')
     expect(getAuthClientId()).toBe('build-client')
     expect(getAuthClientSecret()).toBe('albedo-secret')
+  })
+
+  it('uses the same-origin /api prefix when no service URL is configured', () => {
+    vi.stubGlobal('window', { __ALBEDO_CONFIG__: { authApiUrl: '', novelsApiUrl: '' } })
+    vi.stubEnv('VUE_AUTH_API_URL', '')
+    vi.stubEnv('VUE_NOVELS_API_URL', '')
+
+    expect(getAuthApiUrl()).toBe(API_PREFIX)
+    expect(getNovelsApiUrl()).toBe(API_PREFIX)
+    expect(API_PREFIX).toBe('/api')
   })
 })

@@ -1,81 +1,127 @@
 <template>
-  <router-view v-if="!isAuthenticated" />
-  <div v-else class="min-h-screen bg-black-1 text-gray-1">
-    <header class="border-b border-black-4 bg-black-2">
-      <div class="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <router-link to="/books" class="text-xl font-semibold tracking-normal text-gray-1">
+  <div>
+    <a
+      href="#main"
+      class="sr-only z-50 rounded-md bg-blue-2 px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+    >
+      Skip to content
+    </a>
+
+    <div v-if="bare" class="min-h-screen bg-black-1 text-gray-1">
+      <main id="main" tabindex="-1">
+        <router-view />
+      </main>
+    </div>
+
+    <div v-else class="min-h-screen bg-black-1 text-gray-1">
+      <header class="sticky top-0 z-30 border-b border-black-4 bg-black-2">
+        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4">
+          <router-link :to="homePath" class="shrink-0 rounded-md text-lg font-semibold tracking-normal text-gray-1">
             Siththara
           </router-link>
-          <p class="text-sm text-gray-2">{{ username }}</p>
-        </div>
 
-        <nav class="flex flex-wrap items-center gap-2">
-          <router-link
-            to="/books"
-            class="rounded-md px-3 py-2 text-sm font-medium text-gray-2 hover:bg-black-3 hover:text-gray-1"
-            active-class="bg-blue-2/10 text-blue-2"
-          >
-            Books
-          </router-link>
-          <router-link
-            v-if="canManageManuscripts"
-            to="/writing/manuscripts"
-            class="rounded-md px-3 py-2 text-sm font-medium text-gray-2 hover:bg-black-3 hover:text-gray-1"
-            active-class="bg-blue-2/10 text-blue-2"
-          >
-            Manuscripts
-          </router-link>
-          <router-link
-            to="/library"
-            class="rounded-md px-3 py-2 text-sm font-medium text-gray-2 hover:bg-black-3 hover:text-gray-1"
-            active-class="bg-blue-2/10 text-blue-2"
-          >
-            Library
-          </router-link>
-          <router-link
-            to="/dashboard"
-            class="rounded-md px-3 py-2 text-sm font-medium text-gray-2 hover:bg-black-3 hover:text-gray-1"
-            active-class="bg-blue-2/10 text-blue-2"
-          >
-            Dashboard
-          </router-link>
-          <router-link
-            v-if="canApprovePromotions"
-            to="/promotions"
-            class="rounded-md px-3 py-2 text-sm font-medium text-gray-2 hover:bg-black-3 hover:text-gray-1"
-            active-class="bg-blue-2/10 text-blue-2"
-          >
-            Promotions
-          </router-link>
+          <nav aria-label="Main" class="hidden flex-1 items-center gap-1 md:flex">
+            <router-link
+              v-for="item in navItems"
+              :key="item.to"
+              :to="item.to"
+              class="rounded-md px-3 py-2 text-sm font-medium transition"
+              :class="isActive(item.to) ? 'bg-blue-2/10 text-blue-3' : 'text-gray-2 hover:bg-black-3 hover:text-gray-1'"
+              :aria-current="isActive(item.to) ? 'page' : undefined"
+            >
+              {{ item.label }}
+            </router-link>
+          </nav>
+
+          <div class="hidden items-center gap-3 md:flex">
+            <span class="max-w-[12rem] truncate text-sm text-gray-2" :title="username || undefined">{{ username }}</span>
+            <AppButton variant="secondary" size="sm" @click="handleLogout">Sign out</AppButton>
+          </div>
+
           <button
             type="button"
-            class="rounded-md border border-black-4 px-3 py-2 text-sm font-medium text-gray-1 hover:bg-black-3"
-            @click="handleLogout"
+            class="inline-flex h-10 w-10 items-center justify-center rounded-md text-gray-1 hover:bg-black-3 md:hidden"
+            aria-controls="mobile-menu"
+            :aria-expanded="menuOpen ? 'true' : 'false'"
+            @click="menuOpen = !menuOpen"
           >
-            Logout
+            <span class="sr-only">{{ menuOpen ? 'Close menu' : 'Open menu' }}</span>
+            <svg v-if="!menuOpen" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+            <svg v-else class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
-        </nav>
-      </div>
-    </header>
+        </div>
 
-    <main class="mx-auto max-w-7xl px-4 py-6">
-      <router-view />
-    </main>
+        <div v-show="menuOpen" id="mobile-menu" class="border-t border-black-4 md:hidden">
+          <nav aria-label="Main" class="flex flex-col gap-1 px-4 py-3">
+            <router-link
+              v-for="item in navItems"
+              :key="item.to"
+              :to="item.to"
+              class="rounded-md px-3 py-3 text-base font-medium"
+              :class="isActive(item.to) ? 'bg-blue-2/10 text-blue-3' : 'text-gray-1 hover:bg-black-3'"
+              :aria-current="isActive(item.to) ? 'page' : undefined"
+            >
+              {{ item.label }}
+            </router-link>
+          </nav>
+          <div class="flex items-center justify-between gap-3 border-t border-black-4 px-4 py-3">
+            <span class="truncate text-sm text-gray-2">Signed in as {{ username }}</span>
+            <AppButton variant="secondary" size="sm" @click="handleLogout">Sign out</AppButton>
+          </div>
+        </div>
+      </header>
+
+      <main id="main" tabindex="-1" class="mx-auto max-w-7xl px-4 py-6 sm:py-8">
+        <router-view />
+      </main>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
+
+import AppButton from '@/components/AppButton.vue'
+import { homeRouteFor, navItemsFor } from '@/router/access'
 import { useAuthStore } from '@/store/auth'
-import { useRouter } from 'vue-router'
 
 const authStore = useAuthStore()
+const route = useRoute()
 const router = useRouter()
-const { isAuthenticated, username, canApprovePromotions, canManageManuscripts } = storeToRefs(authStore)
+const { isAuthenticated, username, roles } = storeToRefs(authStore)
 
-async function handleLogout () {
-  await authStore.logout()
-  router.push('/login')
+const menuOpen = ref(false)
+
+const bare = computed(() => !isAuthenticated.value || Boolean(route.meta.bare))
+const navItems = computed(() => navItemsFor(roles.value))
+const homePath = computed(() => homeRouteFor(roles.value))
+
+function isActive (path: string): boolean {
+  return route.path === path || route.path.startsWith(`${path}/`)
 }
+
+function closeOnEscape (event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    menuOpen.value = false
+  }
+}
+
+async function handleLogout (): Promise<void> {
+  menuOpen.value = false
+  await authStore.logout()
+  await router.push({ name: 'Login' })
+}
+
+watch(() => route.fullPath, () => {
+  menuOpen.value = false
+})
+
+onMounted(() => window.addEventListener('keydown', closeOnEscape))
+onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape))
 </script>

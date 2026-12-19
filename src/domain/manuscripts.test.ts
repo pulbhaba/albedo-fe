@@ -5,9 +5,7 @@ import {
   canRequestChapterPublication,
   canManageManuscripts,
   chapterStatusLabel,
-  hasRequiredRole,
-  isPublishableChapter,
-  MANUSCRIPT_ROLES
+  isPublishableChapter
 } from './manuscripts'
 
 function chapter (status: Chapter['status']): Chapter {
@@ -21,16 +19,11 @@ function chapter (status: Chapter['status']): Chapter {
 }
 
 describe('manuscript access and publication rules', () => {
-  it('limits the manuscript workspace to editors and administrators', () => {
-    expect(canManageManuscripts(['ROLE_READER'])).toBe(false)
+  it('limits the writing workspace to editors; administration does not include writing', () => {
+    expect(canManageManuscripts(['ROLE_USER'])).toBe(false)
     expect(canManageManuscripts(['ROLE_EDITOR'])).toBe(true)
-    expect(canManageManuscripts(['ROLE_ADMIN'])).toBe(true)
-    expect(canManageManuscripts(MANUSCRIPT_ROLES)).toBe(true)
-  })
-
-  it('allows role-free routes for every signed-in user', () => {
-    expect(hasRequiredRole(['ROLE_READER'])).toBe(true)
-    expect(hasRequiredRole([], MANUSCRIPT_ROLES)).toBe(false)
+    expect(canManageManuscripts(['ROLE_ADMIN'])).toBe(false)
+    expect(canManageManuscripts(['ROLE_USER', 'ROLE_EDITOR', 'ROLE_ADMIN'])).toBe(true)
   })
 
   it('puts the publish action on draft chapter cards only', () => {

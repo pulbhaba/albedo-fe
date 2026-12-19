@@ -1,24 +1,22 @@
 <template>
   <div class="mx-auto max-w-6xl space-y-6">
-    <router-link to="/writing/manuscripts" class="inline-flex text-sm font-medium text-blue-2 hover:text-blue-1">
-      Back to manuscripts
+    <router-link :to="{ name: 'Writing' }" class="inline-flex rounded text-sm font-medium text-blue-3 hover:text-blue-2">
+      Back to my novels
     </router-link>
 
-    <section v-if="loading" class="rounded-lg border border-black-4 bg-black-2 p-6 text-gray-2" aria-live="polite">
-      Loading manuscript…
-    </section>
+    <LoadingState v-if="loading" label="Loading novel…" />
 
     <section v-else-if="forbidden" class="rounded-lg border border-red-1/30 bg-red-1/10 p-6 text-red-1" role="alert">
       <p class="text-sm font-medium uppercase tracking-wide">Access denied</p>
-      <h1 class="mt-2 text-2xl font-semibold text-gray-1">You cannot manage this manuscript</h1>
-      <p class="mt-2">Manuscripts are available to editors and administrators.</p>
-      <router-link to="/writing/manuscripts" class="mt-4 inline-flex font-medium text-blue-2 hover:text-blue-1">
-        Return to manuscripts
+      <h1 class="mt-2 text-2xl font-semibold text-gray-1">You cannot edit this novel</h1>
+      <p class="mt-2">Writers can edit only the novels they created.</p>
+      <router-link :to="{ name: 'Writing' }" class="mt-4 inline-flex rounded font-medium text-blue-3 hover:text-blue-2">
+        Return to my novels
       </router-link>
     </section>
 
     <section v-else-if="errorMessage" class="rounded-lg border border-red-1/30 bg-red-1/10 p-6 text-red-1" role="alert">
-      <h1 class="text-xl font-semibold">Unable to open this manuscript</h1>
+      <h1 class="text-xl font-semibold">Unable to open this novel</h1>
       <p class="mt-2">{{ errorMessage }}</p>
       <button
         type="button"
@@ -33,25 +31,25 @@
       <header class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <p class="text-sm font-medium uppercase tracking-wide text-blue-2">
-            {{ novel.status.toLowerCase() === 'published' ? 'Published manuscript' : 'Draft manuscript' }}
+            {{ novel.status.toLowerCase() === 'published' ? 'Published novel' : 'Draft novel' }}
           </p>
           <h1 class="mt-2 text-3xl font-semibold tracking-normal text-gray-1">{{ novel.title }}</h1>
-          <p class="mt-2 text-gray-2">Manage manuscript details and publish chapters from their cards.</p>
+          <p class="mt-2 text-gray-2">Manage novel details and publish chapters from their cards.</p>
         </div>
         <router-link
-          v-if="novel.status.toLowerCase() === 'published'"
-          :to="{ name: 'NovelReader', params: { novelId: novel.id } }"
+          v-if="isReader && novel.status.toLowerCase() === 'published'"
+          :to="{ name: 'Novel', params: { novelId: novel.id } }"
           class="w-fit rounded-md border border-black-4 px-4 py-2 text-sm font-medium text-gray-1 hover:bg-black-3"
         >
-          View published book
+          View as a reader
         </router-link>
       </header>
 
       <section class="rounded-lg border border-black-4 bg-black-2 shadow-sm">
         <div class="border-b border-black-4 px-5 py-4">
-          <h2 class="text-xl font-semibold text-gray-1">Manuscript details</h2>
+          <h2 class="text-xl font-semibold text-gray-1">Novel details</h2>
           <p v-if="metadataLocked" class="mt-1 text-sm text-gray-2">
-            Book details are locked after the first chapter is published.
+            Novel details are locked after the first chapter is published.
           </p>
         </div>
         <form class="grid gap-4 p-5 md:grid-cols-2" @submit.prevent="saveMetadata">
@@ -75,7 +73,7 @@
             >
           </label>
           <p v-if="metadataError" class="text-sm text-red-1 md:col-span-2" role="alert">{{ metadataError }}</p>
-          <p v-if="metadataSaved" class="text-sm text-green-1 md:col-span-2" role="status">Manuscript details saved.</p>
+          <p v-if="metadataSaved" class="text-sm text-green-1 md:col-span-2" role="status">Novel details saved.</p>
           <div v-if="!metadataLocked" class="md:col-span-2">
             <button
               type="submit"
@@ -195,7 +193,7 @@
             </div>
 
             <div v-if="selectedChapter.status === 'published'" class="border-b border-black-4 bg-green-1/5 px-5 py-3 text-sm text-gray-2">
-              This chapter is published and is now read-only in the manuscript workspace.
+              This chapter is published and is now read-only.
             </div>
 
             <form class="space-y-4 p-5" @submit.prevent="saveContent">
@@ -229,7 +227,11 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
+
+import LoadingState from '@/components/LoadingState.vue'
+import { useAuthStore } from '@/store/auth'
 
 import {
   Chapter,
@@ -253,6 +255,7 @@ import {
 } from '@/domain/manuscripts'
 
 const route = useRoute()
+const { isReader } = storeToRefs(useAuthStore())
 
 const novel = ref<Novel | null>(null)
 const chapters = ref<Chapter[]>([])
@@ -359,7 +362,7 @@ async function loadManuscript (): Promise<void> {
     if (isNovelForbiddenError(error)) {
       forbidden.value = true
     } else {
-      errorMessage.value = getManuscriptApiError(error, 'Could not load this manuscript.')
+      errorMessage.value = getManuscriptApiError(error, 'Could not load this novel.')
     }
   } finally {
     loading.value = false
@@ -384,7 +387,7 @@ async function saveMetadata (): Promise<void> {
     draftIsbn.value = novel.value.isbn || ''
     metadataSaved.value = true
   } catch (error) {
-    metadataError.value = getManuscriptApiError(error, 'Could not save manuscript details.')
+    metadataError.value = getManuscriptApiError(error, 'Could not save novel details.')
   } finally {
     metadataSaving.value = false
   }

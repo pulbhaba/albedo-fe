@@ -1,13 +1,10 @@
 import type { Chapter } from '@/api/novels'
 
-export const MANUSCRIPT_ROLES = ['ROLE_EDITOR', 'ROLE_ADMIN'] as const
+import { hasAllRoles, WRITER_ROLES } from '../router/access'
 
-export function hasRequiredRole (roles: readonly string[], requiredRoles?: readonly string[]): boolean {
-  return !requiredRoles?.length || requiredRoles.some((role) => roles.includes(role))
-}
-
+/** Writing needs `ROLE_EDITOR`; administration does not include writing. */
 export function canManageManuscripts (roles: readonly string[]): boolean {
-  return hasRequiredRole(roles, MANUSCRIPT_ROLES)
+  return hasAllRoles(roles, WRITER_ROLES)
 }
 
 export function isPublishableChapter (chapter: Chapter): boolean {

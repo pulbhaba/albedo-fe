@@ -1,121 +1,93 @@
 <template>
-  <div class="flex items-center justify-center min-h-screen bg-black-1 text-gray-1">
-    <div class="w-full max-w-lg p-8 bg-black-2 shadow-card rounded-xl">
-      <!-- SVG Logo Above Title -->
-      <div class="flex justify-center mb-6">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="50"
-          height="50"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          class="text-blue-2"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M3 3v18h18V3H3zm0 0l9 9 9-9M3 21l9-9 9 9"
-          />
-        </svg>
-      </div>
-
-      <!-- Title -->
-      <h2 class="text-3xl font-bold text-center mb-6 text-gray-1">{{ $t('login.title') }}</h2>
-
-      <!-- Error Message Display -->
-      <div v-if="errorMessage" class="mb-4 p-4 bg-red-1/10 text-red-1 rounded-lg border border-red-1/30">
-        <p>{{ $t('login.errorMessage') }}</p>
-      </div>
-
-      <!-- Login Form -->
-      <form @submit.prevent="handleLogin">
-        <div class="mb-5">
-          <label for="username" class="block text-sm font-medium text-gray-2 mb-2">{{ $t('login.username') }}</label>
-          <input
-            id="username"
-            v-model="username"
-            type="text"
-            autocomplete="username"
-            class="w-full px-4 py-2 border border-black-4 rounded-lg bg-black-3 text-gray-1 focus:outline-none focus:ring-2 focus:ring-blue-2/40"
-            :placeholder="$t('login.usernamePrompt')"
-            required
-          />
-        </div>
-        <div class="mb-6">
-          <label for="password" class="block text-sm font-medium text-gray-2 mb-2">{{ $t('login.password') }}</label>
-          <input
-            id="password"
-            v-model="password"
-            type="password"
-            autocomplete="current-password"
-            class="w-full px-4 py-2 border border-black-4 rounded-lg bg-black-3 text-gray-1 focus:outline-none focus:ring-2 focus:ring-blue-2/40"
-            :placeholder="$t('login.passwordPrompt')"
-            required
-          />
-        </div>
-
-        <!-- Buttons Section -->
-        <div class="flex justify-between items-center">
-          <button
-            type="submit"
-            class="py-3 px-6 text-gray-1 bg-blue-2 rounded-lg hover:bg-blue-1 focus:outline-none focus:ring-4 focus:ring-blue-2/40"
-          >
-            {{ $t('login.loginBtn') }}
-          </button>
-          <button
-            type="button"
-            @click="forgotPassword"
-            class="text-sm text-blue-2 hover:text-blue-3 focus:outline-none"
-          >
-            {{ $t('login.forgotPassword') }}
-          </button>
-        </div>
-      </form>
+  <AuthLayout :title="$t('login.title')">
+    <div class="space-y-4">
+      <AppAlert v-if="notice === 'expired'" tone="info">{{ $t('login.sessionExpired') }}</AppAlert>
+      <AppAlert v-else-if="notice === 'registered'" tone="success">{{ $t('login.registered') }}</AppAlert>
+      <AppAlert v-if="errorMessage" tone="error">{{ errorMessage }}</AppAlert>
     </div>
-  </div>
+
+    <form class="space-y-5" :class="notice || errorMessage ? 'mt-5' : ''" @submit.prevent="handleLogin">
+      <FormField
+        id="username"
+        v-model="username"
+        :label="$t('login.username')"
+        :placeholder="$t('login.usernamePrompt')"
+        autocomplete="username"
+        required
+      />
+      <FormField
+        id="password"
+        v-model="password"
+        type="password"
+        :label="$t('login.password')"
+        :placeholder="$t('login.passwordPrompt')"
+        autocomplete="current-password"
+        required
+      />
+
+      <AppButton type="submit" size="lg" block :loading="submitting">
+        {{ $t('login.loginBtn') }}
+      </AppButton>
+
+      <p class="text-sm text-gray-2">{{ $t('login.accessHelp') }}</p>
+    </form>
+
+    <template #footer>
+      {{ $t('login.noAccount') }}
+      <router-link :to="{ name: 'SignUp', query: redirectQuery }" class="rounded font-medium text-blue-3 hover:text-blue-2">
+        {{ $t('login.signUpLink') }}
+      </router-link>
+    </template>
+  </AuthLayout>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useAuthStore } from '@/store/auth'
 import { useRoute, useRouter } from 'vue-router'
+
+import AppAlert from '@/components/AppAlert.vue'
+import AppButton from '@/components/AppButton.vue'
+import AuthLayout from '@/components/AuthLayout.vue'
+import FormField from '@/components/FormField.vue'
+import { homeRouteFor, safeRedirectTarget } from '@/router/access'
+import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 
-const username = ref('')
+const username = ref(typeof route.query.username === 'string' ? route.query.username : '')
 const password = ref('')
-const errorMessage = ref<string | null>(null)
+const errorMessage = ref('')
+const submitting = ref(false)
 
-async function handleLogin () {
+const redirectTarget = computed(() => safeRedirectTarget(route.query.redirect))
+const redirectQuery = computed(() => redirectTarget.value ? { redirect: redirectTarget.value } : {})
+const notice = computed(() => {
+  if (route.query.reason === 'expired') {
+    return 'expired'
+  }
+
+  return route.query.registered ? 'registered' : ''
+})
+
+async function handleLogin (): Promise<void> {
+  if (submitting.value || !username.value.trim() || !password.value) {
+    return
+  }
+
+  submitting.value = true
+  errorMessage.value = ''
+
   try {
-    const credentials = {
-      username: username.value,
-      password: password.value
-    }
-
-    // Make API call to authenticate user
-    await authStore.login(credentials)
-
-    // After successful login, redirect to dashboard or home page
-    router.push(route.query.redirect || '/dashboard')
-  } catch (error) {
-    // Handle error (e.g., invalid credentials)
+    await authStore.login({ username: username.value.trim(), password: password.value })
+    await router.replace(redirectTarget.value || homeRouteFor(authStore.roles))
+  } catch {
     errorMessage.value = t('login.errorMessage')
+  } finally {
+    submitting.value = false
   }
 }
-
-function forgotPassword () {
-  // Handle "Forgot Password" logic (e.g., navigate to password reset page)
-  router.push('/forgot-password')
-}
 </script>
-
-<style scoped>
-/* Optional custom styles to enhance form appearance */
-</style>

@@ -201,9 +201,9 @@ export function getNovelApiError (error: unknown, fallbackMessage = 'Could not l
   return getApiErrorMessage(error) || fallbackMessage
 }
 
-export function getNovelsApiError (error: unknown, fallbackMessage = 'Could not load the books.'): string {
+export function getNovelsApiError (error: unknown, fallbackMessage = 'Could not load the novels.'): string {
   if (responseStatus(error) === 403) {
-    return 'You do not have permission to view these books.'
+    return 'You do not have permission to view these novels.'
   }
 
   return getApiErrorMessage(error) || fallbackMessage
@@ -226,13 +226,13 @@ export function getNovelChapterApiError (
   return getApiErrorMessage(error) || fallbackMessage
 }
 
-export function getManuscriptApiError (error: unknown, fallbackMessage = 'Could not load this manuscript.'): string {
+export function getManuscriptApiError (error: unknown, fallbackMessage = 'Could not load this novel.'): string {
   if (responseStatus(error) === 403) {
-    return 'You do not have permission to manage manuscripts.'
+    return 'You do not have permission to edit this novel.'
   }
 
   if (responseStatus(error) === 404) {
-    return 'This manuscript could not be found.'
+    return 'This novel could not be found.'
   }
 
   return getApiErrorMessage(error) || fallbackMessage
@@ -240,7 +240,7 @@ export function getManuscriptApiError (error: unknown, fallbackMessage = 'Could 
 
 export function getChapterApiError (error: unknown, fallbackMessage = 'Could not complete this chapter action.'): string {
   if (responseStatus(error) === 403) {
-    return 'Only editors and administrators can publish chapters.'
+    return 'Only writers can publish chapters.'
   }
 
   if (responseStatus(error) === 409) {

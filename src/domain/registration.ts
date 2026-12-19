@@ -1,0 +1,135 @@
+/**
+ * Client-side checks for the sign-up form. They mirror the auth service rules
+ * (`PasswordPolicy`, `AccountFieldPolicy`) so most mistakes are reported before
+ * a request is sent; the service remains the authority.
+ */
+
+export interface RegistrationForm {
+  username: string
+  displayName: string
+  emailAddress: string
+  password: string
+  confirmPassword: string
+}
+
+export type RegistrationField = keyof RegistrationForm
+
+export type RegistrationErrors = Partial<Record<RegistrationField | 'form', string>>
+
+export const USERNAME_MAX_LENGTH = 50
+export const DISPLAY_NAME_MAX_LENGTH = 50
+export const EMAIL_MAX_LENGTH = 254
+export const PASSWORD_MIN_LENGTH = 12
+
+export const PASSWORD_RULE =
+  'Use at least 12 characters with an uppercase letter, a lowercase letter, a digit, and a symbol.'
+
+// Unicode property escapes are built with RegExp so the TypeScript target
+// (ES5 syntax) does not reject the `u` flag; browsers in the support matrix
+// all implement them.
+/* eslint-disable prefer-regex-literals */
+const CONTROL_CHARACTERS = new RegExp('[\\p{Cc}\\u2028\\u2029]', 'u')
+const UPPERCASE = new RegExp('\\p{Lu}', 'u')
+const LOWERCASE = new RegExp('\\p{Ll}', 'u')
+const DIGIT = new RegExp('\\p{Nd}', 'u')
+const ONLY_LETTERS_AND_DIGITS = new RegExp('^[\\p{L}\\p{Nd}]*$', 'u')
+/* eslint-enable prefer-regex-literals */
+
+function characterCount (value: string): number {
+  return Array.from(value).length
+}
+
+export function validatePassword (password: string): string | undefined {
+  if (
+    password.length < PASSWORD_MIN_LENGTH ||
+    /\s/.test(password) ||
+    !UPPERCASE.test(password) ||
+    !LOWERCASE.test(password) ||
+    !DIGIT.test(password) ||
+    ONLY_LETTERS_AND_DIGITS.test(password)
+  ) {
+    return PASSWORD_RULE
+  }
+
+  return undefined
+}
+
+export function validateRegistration (form: RegistrationForm): RegistrationErrors {
+  const errors: RegistrationErrors = {}
+  const username = form.username.trim()
+  const displayName = form.displayName.trim()
+  const emailAddress = form.emailAddress.trim()
+
+  if (!username) {
+    errors.username = 'Choose a username.'
+  } else if (/\s/.test(username)) {
+    errors.username = 'Usernames cannot contain spaces.'
+  } else if (characterCount(username) > USERNAME_MAX_LENGTH) {
+    errors.username = `Use at most ${USERNAME_MAX_LENGTH} characters.`
+  } else if (username.toLowerCase() === 'me') {
+    errors.username = 'This username is not available.'
+  }
+
+  if (displayName && characterCount(displayName) > DISPLAY_NAME_MAX_LENGTH) {
+    errors.displayName = `Use at most ${DISPLAY_NAME_MAX_LENGTH} characters.`
+  } else if (CONTROL_CHARACTERS.test(displayName)) {
+    errors.displayName = 'Use a single line of text.'
+  }
+
+  if (!emailAddress) {
+    errors.emailAddress = 'Enter your email address.'
+  } else if (emailAddress.length > EMAIL_MAX_LENGTH || !/^[^@\s]+@[^@\s]+$/.test(emailAddress)) {
+    errors.emailAddress = 'Enter a valid email address.'
+  }
+
+  const passwordError = validatePassword(form.password)
+  if (passwordError) {
+    errors.password = passwordError
+  }
+
+  if (!form.confirmPassword) {
+    errors.confirmPassword = 'Enter your password again.'
+  } else if (form.confirmPassword !== form.password) {
+    errors.confirmPassword = 'The passwords do not match.'
+  }
+
+  return errors
+}
+
+/**
+ * Places an auth service error message next to the field it concerns. The
+ * service reports one problem at a time as `{ message }`.
+ */
+export function registrationErrorFromApi (error: unknown): RegistrationErrors {
+  const response = (error as { response?: { status?: number, data?: unknown } } | undefined)?.response
+  const data = response?.data as { message?: unknown } | string | undefined
+  const message = typeof data === 'string'
+    ? data
+    : typeof data?.message === 'string' ? data.message : ''
+
+  if (!response) {
+    return { form: 'Could not reach the sign-up service. Check your connection and try again.' }
+  }
+
+  if (!message || response.status === undefined || response.status >= 500) {
+    return { form: 'Could not create your account. Please try again.' }
+  }
+
+  if (/^password/i.test(message)) {
+    return { password: message }
+  }
+
+  if (/displayName/.test(message)) {
+    return { displayName: message.replace(/^displayName/, 'Display name') }
+  }
+
+  if (/emailAddress|email/i.test(message)) {
+    return { emailAddress: 'Enter a valid email address.' }
+  }
+
+  if (/username/i.test(message)) {
+    return { username: message }
+  }
+
+  return { form: message }
+}
