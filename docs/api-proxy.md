@@ -28,7 +28,7 @@ falls back to `index.html` so the router can render the page or its 404 page.
 
 The auth service endpoints the frontend calls today are `/oauth2/token`,
 `/oauth2/revoke`, `/user/logout`, `/user/role-requests`, `/user/role-requests/me`,
-`/admin/promotions...`, and `/public/user/register`.
+`/admin/promotions...`, `/admin/users...`, and `/public/user/register`.
 
 ## Development server
 
