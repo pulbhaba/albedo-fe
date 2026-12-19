@@ -9,6 +9,7 @@ import {
   getNovelsApiError,
   isNovelForbiddenError,
   isNovelNotFoundError,
+  listGenres,
   listNovelChapters,
   listManuscripts,
   listNovels,
@@ -59,6 +60,25 @@ describe('novel and manuscript API routes', () => {
     await listNovels({ limit: 100 })
 
     expect(get).toHaveBeenCalledWith('/api/novels', { params: { limit: 100 } })
+  })
+
+  it('passes catalog filters as query parameters', async () => {
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: { items: [], total: 0 } } as never)
+
+    await listNovels({ q: 'tide', genre: 'fantasy', status: 'ongoing', sort: 'popular', limit: 24, offset: 24 })
+
+    expect(get).toHaveBeenCalledWith('/api/novels', {
+      params: { q: 'tide', genre: 'fantasy', status: 'ongoing', sort: 'popular', limit: 24, offset: 24 }
+    })
+  })
+
+  it('loads the genre list', async () => {
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: { items: [{ slug: 'fantasy', name: 'Fantasy' }] } } as never)
+
+    const genres = await listGenres()
+
+    expect(get).toHaveBeenCalledWith('/api/genres')
+    expect(genres.items[0].name).toBe('Fantasy')
   })
 
   it('loads manuscripts from the protected manuscript collection', async () => {

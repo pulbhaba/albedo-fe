@@ -34,7 +34,8 @@ const SignUpView = () => import('@/views/SignUpView.vue')
 const DashboardView = () => import('@/views/DashboardView.vue')
 const BooksView = () => import('@/views/BooksView.vue')
 const LibraryView = () => import('@/views/LibraryView.vue')
-const NovelReaderView = () => import('@/views/NovelReaderView.vue')
+const NovelView = () => import('@/views/NovelView.vue')
+const ChapterReaderView = () => import('@/views/ChapterReaderView.vue')
 const ManuscriptsView = () => import('@/views/ManuscriptsView.vue')
 const ManuscriptEditorView = () => import('@/views/ManuscriptEditorView.vue')
 const AdminLayout = () => import('@/views/admin/AdminLayout.vue')
@@ -59,7 +60,8 @@ export const routes: RouteRecordRaw[] = [
 
   // Reader (ROLE_USER)
   { path: '/novels', name: 'Novels', component: BooksView, meta: { requiresRoles: READER_ROLES, title: 'Novels' } },
-  { path: '/novels/:novelId', name: 'Novel', component: NovelReaderView, meta: { requiresRoles: READER_ROLES, title: 'Novel' } },
+  { path: '/novels/:novelId', name: 'Novel', component: NovelView, meta: { requiresRoles: READER_ROLES, title: 'Novel' } },
+  { path: '/novels/:novelId/chapters/:chapterId', name: 'NovelChapter', component: ChapterReaderView, meta: { requiresRoles: READER_ROLES, title: 'Chapter' } },
   { path: '/library', name: 'Library', component: LibraryView, meta: { requiresRoles: READER_ROLES, title: 'Library' } },
   { path: '/dashboard', name: 'BecomeWriter', component: DashboardView, meta: { requiresRoles: READER_ROLES, title: 'Become a writer' } },
 

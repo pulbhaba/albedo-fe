@@ -2,22 +2,36 @@ import axios, { AxiosError } from 'axios'
 
 import { getNovelsApiUrl } from '../config/runtime'
 
-export interface NovelAuthor {
-  displayName?: string
-}
+export type CompletionStatus = 'ongoing' | 'completed' | 'hiatus'
 
+/**
+ * A novel as the novels service returns it. Reader views (`/novels`,
+ * `/novels/{id}`, `/library`) carry every field below except the
+ * manuscript-only counts.
+ */
 export interface Novel {
   id: string | number
   title: string
   status: string
-  isbn?: string | null
-  author?: string | NovelAuthor
   authorId?: string
-  summary?: string
-  coverImageUrl?: string
-  favoriteCount?: number
+  /** Pen name, else the author's subject. */
+  authorName?: string
+  isbn?: string | null
   createdAt?: string
   updatedAt?: string
+  /** Plain text; `""` when unset. */
+  synopsis?: string
+  coverUrl?: string | null
+  /** Genre slugs from `GET /genres`. */
+  genres?: string[]
+  tags?: string[]
+  completionStatus?: CompletionStatus
+  publishedChapterCount?: number
+  latestChapterPublishedAt?: string | null
+  favoriteCount?: number
+  /** Manuscript views only. */
+  chapterCount?: number
+  draftChapterCount?: number
 }
 
 export interface NovelsPage {
@@ -27,7 +41,28 @@ export interface NovelsPage {
   offset?: number
 }
 
+export type CatalogSort = 'updated' | 'popular' | 'new' | 'title'
+
+/** `GET /novels` query parameters; unset values are left out of the request. */
+export interface CatalogParams {
+  q?: string
+  genre?: string
+  status?: CompletionStatus
+  sort?: CatalogSort
+  limit?: number
+  offset?: number
+}
+
 export type ListNovelsParams = Record<string, string | number | boolean | undefined>
+
+export interface Genre {
+  slug: string
+  name: string
+}
+
+export interface GenreList {
+  items: Genre[]
+}
 
 export interface CreateNovelInput {
   title: string
@@ -47,17 +82,29 @@ export interface Chapter {
   title: string
   displayOrder: number
   status: ChapterStatus
+  /** Present when the service includes chapter publication times. */
+  publishedAt?: string | null
 }
 
 export interface ChapterList {
   items: Chapter[]
 }
 
+/**
+ * Published chapter content for readers. Newer services also return the
+ * chapter `title`, `displayOrder`, and publication times; older ones only the
+ * body and version, so those fields are optional.
+ */
 export interface ChapterContent {
   novelId: string | number
   chapterId: string
   body: string
+  title?: string
+  displayOrder?: number
   version?: number
+  publishedAt?: string | null
+  lastPublishedAt?: string | null
+  wordCount?: number
   createdAt?: string
   createdBy?: string
 }
@@ -92,8 +139,13 @@ export async function getNovelChapterContent (
   return response.data
 }
 
-export async function listNovels (params: ListNovelsParams = {}): Promise<NovelsPage> {
+export async function listNovels (params: CatalogParams = {}): Promise<NovelsPage> {
   const response = await axios.get<NovelsPage>(endpoint('/novels'), { params })
+  return response.data
+}
+
+export async function listGenres (): Promise<GenreList> {
+  const response = await axios.get<GenreList>(endpoint('/genres'))
   return response.data
 }
 

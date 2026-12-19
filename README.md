@@ -125,15 +125,19 @@ token refresh, and a failed refresh returns the user to
 `/login?redirect=<path>`.
 
 See [routes and roles](docs/routes-and-roles.md) for the route table, navigation
-rules, and screenshots, and [the manual smoke check](docs/manuscript-editor-smoke-check.md)
-for catalog, writing, and publication checks.
+rules, and screenshots, [the reader smoke check](docs/reader-smoke-check.md) for
+the catalog, novel page, chapter reader, and library, and
+[the writing smoke check](docs/manuscript-editor-smoke-check.md) for writing and
+publication checks.
 
 ### UI components and styles
 
 Shared components live in `src/components/`: `AppButton`, `AppCard` (a whole
 card becomes one keyboard-accessible link when given `to`), `AppAlert`,
 `AppSpinner`, `LoadingState`, `EmptyState`, `PageHeader`, `FormField`, and
-`AuthLayout`. Colour tokens (`black-1`…`black-5`, `gray-1`/`gray-2`,
+`AuthLayout`. Reader components: `NovelCover` (cover image with a generated
+fallback), `NovelCard`, `NovelCardSkeleton`, `CompletionBadge`, `ChapterList`
+(table of contents), `ChapterNav`, and `ReaderSettingsPanel`. Colour tokens (`black-1`…`black-5`, `gray-1`/`gray-2`,
 `blue-1`…`blue-3`, `red-1`, `green-1`, `amber-1`) are defined in
 `tailwind.config.js`; the dark theme is the default. Every focusable element
 shows a visible focus outline.

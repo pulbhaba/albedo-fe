@@ -3,164 +3,281 @@
     <PageHeader
       eyebrow="Catalog"
       title="Novels"
-      description="Published novels from across Siththara, ordered by how many readers saved them."
+      description="Serial fiction from Siththara writers. New chapters appear as soon as they are published."
     />
 
-    <LoadingState v-if="loading" label="Loading novels…" />
+    <form class="grid gap-3 rounded-lg border border-black-4 bg-black-2 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]" role="search" @submit.prevent="applySearchNow">
+      <div class="sm:col-span-2 lg:col-span-1">
+        <label for="catalog-search" class="block text-sm font-medium text-gray-2">Search</label>
+        <input
+          id="catalog-search"
+          v-model="searchText"
+          type="search"
+          :maxlength="MAX_SEARCH_LENGTH"
+          placeholder="Title, author, or tag"
+          class="mt-1 w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1 placeholder:text-gray-2/70"
+          @keydown.enter.prevent="applySearchNow"
+        >
+      </div>
+
+      <div v-if="!genres.failed">
+        <label for="catalog-genre" class="block text-sm font-medium text-gray-2">Genre</label>
+        <select
+          id="catalog-genre"
+          :value="filters.genre"
+          class="mt-1 w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1"
+          @change="updateFilters({ genre: ($event.target as HTMLSelectElement).value })"
+        >
+          <option value="">All genres</option>
+          <option v-if="filters.genre && !genreKnown" :value="filters.genre">{{ genres.nameFor(filters.genre) }}</option>
+          <option v-for="genre in genres.items" :key="genre.slug" :value="genre.slug">{{ genre.name }}</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="catalog-status" class="block text-sm font-medium text-gray-2">Status</label>
+        <select
+          id="catalog-status"
+          :value="filters.status"
+          class="mt-1 w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1"
+          @change="updateFilters({ status: ($event.target as HTMLSelectElement).value as CatalogFilters['status'] })"
+        >
+          <option value="">Any status</option>
+          <option v-for="option in STATUS_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="catalog-sort" class="block text-sm font-medium text-gray-2">Sort by</label>
+        <select
+          id="catalog-sort"
+          :value="filters.sort"
+          class="mt-1 w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1"
+          @change="updateFilters({ sort: ($event.target as HTMLSelectElement).value as CatalogSort })"
+        >
+          <option v-for="option in SORT_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
+      </div>
+    </form>
+
+    <div v-if="hasActiveFilters(filters) || result" class="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-2">
+      <p aria-live="polite">
+        <template v-if="result && !isLoading">{{ resultSummary }}</template>
+      </p>
+      <AppButton v-if="hasActiveFilters(filters)" variant="ghost" size="sm" @click="clearFilters">Clear filters</AppButton>
+    </div>
+
+    <ul v-if="isLoading" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Loading novels" aria-busy="true">
+      <li v-for="index in 12" :key="index"><NovelCardSkeleton /></li>
+    </ul>
 
     <AppAlert v-else-if="errorMessage" tone="error" title="Unable to load novels">
       {{ errorMessage }}
       <template #actions>
-        <AppButton variant="danger" size="sm" @click="loadBooks">Try again</AppButton>
+        <AppButton variant="danger" size="sm" @click="loadNovels">Try again</AppButton>
       </template>
     </AppAlert>
 
     <EmptyState
-      v-else-if="!books.length"
-      title="No novels yet"
-      description="Published novels will appear here as soon as writers release their first chapter."
-    />
+      v-else-if="result && !result.items.length"
+      :title="emptyTitle"
+      :description="emptyDescription"
+    >
+      <AppButton v-if="hasActiveFilters(filters)" variant="secondary" @click="clearFilters">Clear filters</AppButton>
+      <AppButton v-else-if="filters.page > 1" variant="secondary" @click="goToPage(1)">Back to the first page</AppButton>
+    </EmptyState>
 
-    <section v-else class="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)]">
-      <ul class="space-y-3" aria-label="Popular novels">
-        <li v-for="(book, index) in books" :key="book.id">
-          <button
-            type="button"
-            class="grid w-full grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-lg border bg-black-2 p-3 text-left shadow-sm transition hover:border-blue-2"
-            :class="selectedBook?.id === book.id ? 'border-blue-2 ring-1 ring-blue-2/40' : 'border-black-4'"
-            :aria-pressed="selectedBook?.id === book.id ? 'true' : 'false'"
-            @click="selectedBookId = book.id"
-          >
-            <div
-              class="flex aspect-[3/4] items-end rounded-md bg-black-3 bg-cover bg-center p-2 text-xs font-semibold text-white"
-              :style="book.coverImageUrl ? { backgroundImage: `url(${book.coverImageUrl})` } : undefined"
-              aria-hidden="true"
-            >
-              <span class="line-clamp-3 rounded bg-black-5/70 px-1">{{ book.title }}</span>
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="text-xs font-medium uppercase tracking-wide text-blue-3">#{{ index + 1 }} popular</p>
-                  <h2 class="mt-1 truncate text-base font-semibold text-gray-1">{{ book.title }}</h2>
-                  <p class="mt-1 text-sm text-gray-2">{{ bookAuthor(book) }}</p>
-                </div>
-                <span
-                  v-if="typeof book.favoriteCount === 'number'"
-                  class="hidden shrink-0 rounded-full bg-black-3 px-2 py-1 text-xs font-medium text-gray-2 sm:inline"
-                >
-                  {{ favoriteLabel(book) }}
-                </span>
-              </div>
-              <p class="mt-3 text-sm leading-6 text-gray-2">
-                {{ book.summary || 'Open this novel to start reading its published chapters.' }}
-              </p>
-            </div>
-          </button>
+    <template v-else-if="result">
+      <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Novels">
+        <li v-for="novel in result.items" :key="novel.id">
+          <NovelCard :novel="novel" />
         </li>
       </ul>
 
-      <AppCard v-if="selectedBook" as="article" :padded="false" class="lg:sticky lg:top-24 lg:self-start">
-        <div class="border-b border-black-4 px-5 py-4">
-          <p class="text-sm font-medium uppercase tracking-wide text-blue-3">Published novel</p>
-          <h2 class="mt-1 text-2xl font-semibold tracking-normal text-gray-1">{{ selectedBook.title }}</h2>
-          <p class="mt-1 text-sm text-gray-2">{{ bookAuthor(selectedBook) }}</p>
-        </div>
-
-        <div class="space-y-5 px-5 py-5">
-          <p class="rounded-md bg-black-3 p-5 text-base leading-8 text-gray-1">
-            {{ selectedBook.summary || 'This novel has published chapters ready to read.' }}
-          </p>
-
-          <dl class="grid gap-3 text-sm sm:grid-cols-2">
-            <div class="rounded-md border border-black-4 p-4">
-              <dt class="text-gray-2">Catalog popularity</dt>
-              <dd class="mt-1 text-xl font-semibold text-gray-1">{{ selectedPopularity }}</dd>
-            </div>
-            <div class="rounded-md border border-black-4 p-4">
-              <dt class="text-gray-2">Last updated</dt>
-              <dd class="mt-1 font-semibold text-gray-1">{{ formatDate(selectedBook.updatedAt) }}</dd>
-            </div>
-          </dl>
-
-          <div class="flex justify-end">
-            <AppButton :to="{ name: 'Novel', params: { novelId: selectedBook.id } }">Read novel</AppButton>
-          </div>
-        </div>
-      </AppCard>
-    </section>
+      <nav v-if="totalPages > 1" class="flex items-center justify-center gap-3" aria-label="Catalog pages">
+        <AppButton variant="secondary" size="sm" :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">
+          Previous
+        </AppButton>
+        <span class="text-sm text-gray-2">Page {{ filters.page }} of {{ totalPages }}</span>
+        <AppButton variant="secondary" size="sm" :disabled="filters.page >= totalPages" @click="goToPage(filters.page + 1)">
+          Next
+        </AppButton>
+      </nav>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
-import { getNovelsApiError, listNovels, Novel } from '@/api/novels'
+import { CatalogSort, getNovelsApiError, listNovels, NovelsPage } from '@/api/novels'
 import AppAlert from '@/components/AppAlert.vue'
 import AppButton from '@/components/AppButton.vue'
-import AppCard from '@/components/AppCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import LoadingState from '@/components/LoadingState.vue'
+import NovelCard from '@/components/NovelCard.vue'
+import NovelCardSkeleton from '@/components/NovelCardSkeleton.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import {
+  CATALOG_PAGE_SIZE,
+  CatalogFilters,
+  catalogFiltersFromQuery,
+  catalogFiltersToQuery,
+  catalogPageCount,
+  catalogParams,
+  DEFAULT_CATALOG_FILTERS,
+  hasActiveFilters,
+  MAX_SEARCH_LENGTH,
+  SORT_OPTIONS,
+  STATUS_OPTIONS
+} from '@/domain/catalog'
+import { pluralize } from '@/domain/novelFormat'
+import { useGenresStore } from '@/store/genres'
 
-const books = ref<Novel[]>([])
-const selectedBookId = ref<string | number | null>(null)
-const loading = ref(true)
+const SEARCH_DELAY_MS = 300
+
+const route = useRoute()
+const router = useRouter()
+const genres = useGenresStore()
+
+const filters = computed(() => catalogFiltersFromQuery(route.query))
+const searchText = ref(filters.value.query)
+const result = ref<NovelsPage | null>(null)
+const isLoading = ref(false)
 const errorMessage = ref('')
 
-const selectedBook = computed(() => {
-  return books.value.find((book) => book.id === selectedBookId.value) || books.value[0] || null
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let latestRequest = 0
+// Search text this page last wrote to the URL, so the URL watcher does not
+// overwrite what the user typed since.
+let writtenSearch: string | null = null
+
+const genreKnown = computed(() => genres.items.some((genre) => genre.slug === filters.value.genre))
+const total = computed(() => result.value?.total ?? result.value?.items.length ?? 0)
+const totalPages = computed(() => catalogPageCount(total.value))
+const resultSummary = computed(() => pluralize(total.value, 'novel'))
+
+const emptyTitle = computed(() => {
+  if (total.value > 0) {
+    return 'No novels on this page'
+  }
+
+  return hasActiveFilters(filters.value) ? 'No novels match these filters' : 'No novels yet'
 })
-const selectedPopularity = computed(() => {
-  if (!selectedBook.value) {
-    return ''
+
+const emptyDescription = computed(() => {
+  if (total.value > 0) {
+    return 'This page is past the end of the list.'
   }
 
-  if (typeof selectedBook.value.favoriteCount === 'number') {
-    return `${selectedBook.value.favoriteCount} favorites`
-  }
-
-  const rank = books.value.findIndex((book) => book.id === selectedBook.value?.id) + 1
-  return rank ? `#${rank} in the catalog` : 'Popular'
+  return hasActiveFilters(filters.value)
+    ? 'Try other search text, another genre, or clear the filters.'
+    : 'Published novels appear here as soon as writers release their first chapter.'
 })
 
-function bookAuthor (book: Novel): string {
-  if (typeof book.author === 'string') {
-    return book.author
+function updateFilters (changes: Partial<CatalogFilters>, replace = false): void {
+  // Any filter change starts again from the first page.
+  const next = { ...filters.value, page: 1, ...changes }
+  writtenSearch = next.query.trim()
+  const location = { query: catalogFiltersToQuery(next) }
+
+  if (replace) {
+    router.replace(location)
+  } else {
+    router.push(location)
   }
-
-  return book.author?.displayName || 'Siththara writer'
 }
 
-function favoriteLabel (book: Novel): string {
-  return book.favoriteCount === 1 ? '1 favorite' : `${book.favoriteCount} favorites`
-}
+function applySearchNow (): void {
+  clearTimeout(searchTimer)
 
-function formatDate (value?: string): string {
-  if (!value) {
-    return 'Recently'
+  if (searchText.value.trim() !== filters.value.query) {
+    updateFilters({ query: searchText.value })
   }
-
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString()
 }
 
-async function loadBooks (): Promise<void> {
-  loading.value = true
+function goToPage (page: number): void {
+  updateFilters({ page })
+  window.scrollTo({ top: 0 })
+}
+
+function clearFilters (): void {
+  clearTimeout(searchTimer)
+  searchText.value = ''
+  router.push({ query: catalogFiltersToQuery({ ...DEFAULT_CATALOG_FILTERS, sort: filters.value.sort }) })
+}
+
+function responseStatus (error: unknown): number | undefined {
+  return (error as { response?: { status?: number } } | undefined)?.response?.status
+}
+
+function responseField (error: unknown): string | undefined {
+  const data = (error as { response?: { data?: { field?: unknown } } } | undefined)?.response?.data
+  return typeof data?.field === 'string' ? data.field : undefined
+}
+
+async function loadNovels (): Promise<void> {
+  const request = ++latestRequest
+  isLoading.value = true
   errorMessage.value = ''
 
   try {
-    const page = await listNovels({ limit: 100 })
-    books.value = page.items || []
-    selectedBookId.value = books.value[0]?.id || null
+    const page = await listNovels(catalogParams(filters.value, CATALOG_PAGE_SIZE))
+
+    if (request === latestRequest) {
+      result.value = { ...page, items: page.items || [] }
+    }
   } catch (error) {
-    books.value = []
-    selectedBookId.value = null
+    if (request !== latestRequest) {
+      return
+    }
+
+    // A filter the service rejects (an unknown genre from an old link, a page
+    // past its range) is dropped instead of retrying the same request.
+    const field = responseField(error)
+    if (responseStatus(error) === 400 && (field === 'genre' || field === 'offset')) {
+      router.replace({ query: catalogFiltersToQuery({ ...filters.value, page: 1, ...(field === 'genre' ? { genre: '' } : {}) }) })
+      return
+    }
+
+    result.value = null
     errorMessage.value = getNovelsApiError(error)
   } finally {
-    loading.value = false
+    if (request === latestRequest) {
+      isLoading.value = false
+    }
   }
 }
 
-onMounted(loadBooks)
+// Typing updates the URL after a pause; replacing the history entry keeps the
+// back button from stepping through every keystroke.
+watch(searchText, (text) => {
+  clearTimeout(searchTimer)
+
+  if (text.trim() === filters.value.query) {
+    return
+  }
+
+  searchTimer = setTimeout(() => updateFilters({ query: text }, true), SEARCH_DELAY_MS)
+})
+
+// The URL is the source of truth: reload, back, and forward all land here.
+watch(() => route.query, () => {
+  if (route.name !== 'Novels') {
+    return
+  }
+
+  if (filters.value.query !== writtenSearch && searchText.value.trim() !== filters.value.query) {
+    // The URL changed from outside the search box (back, forward, a link).
+    clearTimeout(searchTimer)
+    searchText.value = filters.value.query
+  }
+
+  writtenSearch = null
+  loadNovels()
+}, { immediate: true })
+
+genres.load()
+
+onBeforeUnmount(() => clearTimeout(searchTimer))
 </script>

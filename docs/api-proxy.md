@@ -18,13 +18,19 @@ page always returns the app.
 | `/api/user/...` | auth | `/user/...` |
 | `/api/admin/...` | auth | `/admin/...` |
 | `/api/novels...` | novels (`novels-api:8000`) | `/novels...` |
+| `/api/genres` | novels | `/genres` |
 | `/api/library...` | novels | `/library...` |
+| `/api/moderation...` | novels | `/moderation...` |
 | `/api/manuscripts...` | novels | `/manuscripts...` |
 
 A path matches when the first segment after `/api/` is exactly one of the names
 above (`/api/novels` and `/api/novels/1` match, `/api/novelsx` does not). No
 unprefixed API path is proxied. Any other path is served by the app, which
 falls back to `index.html` so the router can render the page or its 404 page.
+
+The production Nginx configuration in the infrastructure repository routes the
+same novels paths, including `genres` and `moderation`. If the genre list
+cannot be loaded, the catalog hides its genre filter and keeps working.
 
 The auth service endpoints the frontend calls today are `/oauth2/token`,
 `/oauth2/revoke`, `/user/logout`, `/user/me`, `/user/me/password`,
