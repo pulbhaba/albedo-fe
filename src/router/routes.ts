@@ -43,6 +43,10 @@ const ChapterEditorView = () => import('@/views/ChapterEditorView.vue')
 const AdminLayout = () => import('@/views/admin/AdminLayout.vue')
 const AdminUsersView = () => import('@/views/admin/AdminUsersView.vue')
 const AdminUserDetailView = () => import('@/views/admin/AdminUserDetailView.vue')
+const AdminNovelsView = () => import('@/views/admin/AdminNovelsView.vue')
+const AdminNovelDetailView = () => import('@/views/admin/AdminNovelDetailView.vue')
+const AdminChapterView = () => import('@/views/admin/AdminChapterView.vue')
+const AdminGenresView = () => import('@/views/admin/AdminGenresView.vue')
 const AccountView = () => import('@/views/AccountView.vue')
 const PromotionApprovalsView = () => import('@/views/PromotionApprovalsView.vue')
 const ForbiddenView = () => import('@/views/ForbiddenView.vue')
@@ -83,7 +87,11 @@ export const routes: RouteRecordRaw[] = [
       { path: '', redirect: ADMIN_HOME },
       { path: 'users', name: 'AdminUsers', component: AdminUsersView, meta: { requiresRoles: ADMIN_ROLES, title: 'Users' } },
       { path: 'users/:username', name: 'AdminUser', component: AdminUserDetailView, meta: { requiresRoles: ADMIN_ROLES, title: 'User' } },
-      { path: 'requests', name: 'AdminRequests', component: PromotionApprovalsView, meta: { requiresRoles: ADMIN_ROLES, title: 'Writer requests' } }
+      { path: 'requests', name: 'AdminRequests', component: PromotionApprovalsView, meta: { requiresRoles: ADMIN_ROLES, title: 'Writer requests' } },
+      { path: 'novels', name: 'AdminNovels', component: AdminNovelsView, meta: { requiresRoles: ADMIN_ROLES, title: 'Novels' } },
+      { path: 'novels/:novelId', name: 'AdminNovel', component: AdminNovelDetailView, meta: { requiresRoles: ADMIN_ROLES, title: 'Novel' } },
+      { path: 'novels/:novelId/chapters/:chapterId', name: 'AdminNovelChapter', component: AdminChapterView, meta: { requiresRoles: ADMIN_ROLES, title: 'Chapter' } },
+      { path: 'genres', name: 'AdminGenres', component: AdminGenresView, meta: { requiresRoles: ADMIN_ROLES, title: 'Genres' } }
     ]
   },
 

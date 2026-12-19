@@ -128,7 +128,9 @@ See [routes and roles](docs/routes-and-roles.md) for the route table, navigation
 rules, and screenshots, [the reader smoke check](docs/reader-smoke-check.md) for
 the catalog, novel page, chapter reader, and library, and
 [the writer smoke check](docs/writer-smoke-check.md) for the writing area
-(novels, chapters, autosave, and publication).
+(novels, chapters, autosave, and publication), and
+[the admin moderation smoke check](docs/admin-moderation-smoke-check.md) for
+novel takedowns and genre management.
 
 ### UI components and styles
 

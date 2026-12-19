@@ -50,7 +50,8 @@
             v-if="server && publishLabel"
             size="sm"
             :loading="busy"
-            :disabled="busy || autosave.status === 'conflict'"
+            :disabled="busy || autosave.status === 'conflict' || takenDown"
+            :title="takenDown ? 'Publishing is disabled while the novel is taken down' : undefined"
             @click="requestAction('publish')"
           >
             {{ publishLabel }}
@@ -87,6 +88,7 @@
             </template>
           </AppAlert>
 
+          <TakedownNotice v-if="novel?.moderation && takenDown" :moderation="novel.moderation" class="mb-6" />
           <AppAlert v-if="actionMessage" :tone="actionMessage.tone" class="mb-6">{{ actionMessage.text }}</AppAlert>
           <AppAlert v-if="autosave.status === 'error'" tone="error" class="mb-6" title="Not saved">
             {{ autosave.message }} Your text is kept in this browser.
@@ -254,6 +256,7 @@ import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import ChapterStatusBadge from '@/components/ChapterStatusBadge.vue'
 import LoadingState from '@/components/LoadingState.vue'
+import TakedownNotice from '@/components/TakedownNotice.vue'
 import { ChapterSaver, SaveFailure, UnsavedChangesError } from '@/domain/chapterSaver'
 import {
   AutosaveState,
@@ -272,6 +275,7 @@ import {
   publishActionLabel,
   sortByDisplayOrder
 } from '@/domain/manuscripts'
+import { isTakenDown } from '@/domain/moderation'
 import { pluralize } from '@/domain/novelFormat'
 import { useAuthStore } from '@/store/auth'
 
@@ -295,6 +299,7 @@ const novelId = computed(() => String(route.params.novelId))
 const chapterId = computed(() => String(route.params.chapterId))
 
 const novel = ref<Novel | null>(null)
+const takenDown = computed(() => isTakenDown(novel.value))
 const chapters = ref<ManuscriptChapter[]>([])
 /** The server's view of the chapter, from the last load, save, or action. */
 const server = ref<ChapterDraft | null>(null)
@@ -590,6 +595,10 @@ async function requestAction (kind: 'publish' | 'unpublish'): Promise<void> {
   actionMessage.value = null
 
   if (kind === 'publish') {
+    if (takenDown.value) {
+      return
+    }
+
     if (titleBlank.value) {
       actionMessage.value = { tone: 'error', text: 'Give this chapter a title before publishing it.' }
       titleInput.value?.focus()
@@ -651,6 +660,17 @@ async function runAction (): Promise<void> {
   } catch (error) {
     if (error instanceof UnsavedChangesError) {
       actionMessage.value = { tone: 'error', text: 'Save the chapter before publishing it. Check the save status above and try again.' }
+      return
+    }
+
+    if (kind === 'publish' && isConflictError(error)) {
+      // An administrator may have taken the novel down since it was loaded;
+      // reloading shows the notice and disables publishing.
+      actionMessage.value = {
+        tone: 'error',
+        text: 'This novel was taken down by an administrator, so this chapter cannot be published until it is restored. Your text is saved.'
+      }
+      getManuscript(novelId.value).then((value) => { novel.value = value }).catch(() => undefined)
       return
     }
 

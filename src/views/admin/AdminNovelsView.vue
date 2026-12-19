@@ -1,0 +1,292 @@
+<template>
+  <div class="space-y-6">
+    <PageHeader
+      eyebrow="Admin"
+      title="Novels"
+      description="Every novel that has been published. Open one to read its chapters, take it down, or restore it."
+    />
+
+    <form class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" role="search" @submit.prevent="applySearchNow">
+      <div>
+        <label for="novel-search" class="sr-only">Search novels</label>
+        <input
+          id="novel-search"
+          v-model="searchText"
+          type="search"
+          autocomplete="off"
+          placeholder="Search by title or author, or enter a novel or author ID"
+          class="w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1 placeholder:text-gray-2/70"
+        >
+      </div>
+      <div>
+        <label for="novel-state" class="sr-only">Moderation state</label>
+        <select
+          id="novel-state"
+          :value="filters.state"
+          class="w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1 sm:w-auto"
+          @change="updateFilters({ state: ($event.target as HTMLSelectElement).value as StateFilter })"
+        >
+          <option v-for="option in STATE_OPTIONS" :key="option.value" :value="option.value">
+            {{ option.value ? option.label : 'All states' }}
+          </option>
+        </select>
+      </div>
+    </form>
+
+    <LoadingState v-if="isLoading && !result" label="Loading novels…" />
+
+    <AppAlert v-else-if="errorMessage" tone="error" title="Could not load novels">
+      {{ errorMessage }}
+      <template #actions>
+        <AppButton variant="secondary" size="sm" @click="loadNovels">Try again</AppButton>
+      </template>
+    </AppAlert>
+
+    <template v-else-if="result">
+      <EmptyState v-if="result.items.length === 0" :title="emptyTitle" :description="emptyDescription">
+        <template v-if="pastEnd">
+          <AppButton variant="secondary" @click="goToPage(1)">Go to first page</AppButton>
+          <AppButton variant="secondary" @click="goToPage(totalPages)">Go to last page</AppButton>
+        </template>
+        <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">Clear filters</AppButton>
+      </EmptyState>
+
+      <template v-else>
+        <p class="text-sm text-gray-2" aria-live="polite">
+          Showing {{ range.from }}–{{ range.to }} of {{ result.total }}
+          <AppSpinner v-if="isLoading" size="sm" label="Updating…" class="ml-2 align-middle" />
+        </p>
+
+        <!-- Wide screens: table -->
+        <div class="hidden overflow-x-auto rounded-lg border border-black-4 bg-black-2 shadow-sm md:block">
+          <table class="min-w-full divide-y divide-black-4">
+            <thead class="bg-black-3">
+              <tr>
+                <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Novel</th>
+                <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">State</th>
+                <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">Chapters</th>
+                <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">Favorites</th>
+                <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Updated</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-black-4">
+              <tr v-for="novel in result.items" :key="novel.id" class="hover:bg-black-3/60">
+                <td class="px-5 py-3">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 shrink-0"><NovelCover :novel="novel" /></div>
+                    <div class="min-w-0">
+                      <router-link :to="detailLink(novel)" class="font-medium text-gray-1 hover:text-blue-3">
+                        {{ novel.title }}
+                      </router-link>
+                      <p class="text-sm text-gray-2">{{ authorLabel(novel) }}</p>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-5 py-3"><ModerationBadge :state="novel.moderation.state" /></td>
+                <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ novel.publishedChapterCount ?? 0 }}</td>
+                <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ novel.favoriteCount ?? 0 }}</td>
+                <td class="whitespace-nowrap px-5 py-3 text-sm text-gray-2">
+                  <time v-if="novel.updatedAt" :datetime="novel.updatedAt" :title="formatDate(novel.updatedAt)">{{ relativeTime(novel.updatedAt) }}</time>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Narrow screens: cards -->
+        <ul class="space-y-3 md:hidden">
+          <li v-for="novel in result.items" :key="novel.id">
+            <AppCard :to="detailLink(novel)" :padded="false" class="flex gap-3 p-3">
+              <div class="w-14 shrink-0"><NovelCover :novel="novel" /></div>
+              <div class="min-w-0 flex-1">
+                <p class="break-words font-medium text-gray-1">{{ novel.title }}</p>
+                <p class="text-sm text-gray-2">{{ authorLabel(novel) }}</p>
+                <ModerationBadge :state="novel.moderation.state" class="mt-2" />
+                <p class="mt-2 text-xs text-gray-2">
+                  {{ pluralize(novel.publishedChapterCount ?? 0, 'chapter') }} · {{ pluralize(novel.favoriteCount ?? 0, 'favorite') }}
+                  <template v-if="novel.updatedAt"> · Updated {{ relativeTime(novel.updatedAt) }}</template>
+                </p>
+              </div>
+            </AppCard>
+          </li>
+        </ul>
+
+        <nav v-if="totalPages > 1" aria-label="Pagination" class="flex items-center justify-between gap-3">
+          <AppButton variant="secondary" size="sm" :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">
+            Previous
+          </AppButton>
+          <span class="text-sm text-gray-2">Page {{ filters.page }} of {{ totalPages }}</span>
+          <AppButton variant="secondary" size="sm" :disabled="filters.page >= lastPage" @click="goToPage(filters.page + 1)">
+            Next
+          </AppButton>
+        </nav>
+      </template>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+import AppAlert from '@/components/AppAlert.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppCard from '@/components/AppCard.vue'
+import AppSpinner from '@/components/AppSpinner.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingState from '@/components/LoadingState.vue'
+import NovelCover from '@/components/NovelCover.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import { errorStatus } from '@/api/adminUsers'
+import { listModeratedNovels, ModeratedNovel, ModeratedNovelPage } from '@/api/moderation'
+import { getApiErrorMessage } from '@/api/roleRequests'
+import { pageCount, pageRange } from '@/domain/adminUsers'
+import {
+  ADMIN_NOVELS_PAGE_SIZE,
+  AdminNovelFilters,
+  DEFAULT_NOVEL_FILTERS,
+  maxNovelPage,
+  novelFiltersFromQuery,
+  novelFiltersToParams,
+  novelFiltersToQuery,
+  STATE_OPTIONS,
+  StateFilter
+} from '@/domain/moderation'
+import { authorLabel, formatDate, pluralize, relativeTime } from '@/domain/novelFormat'
+import ModerationBadge from './ModerationBadge.vue'
+
+const SEARCH_DELAY_MS = 300
+
+const route = useRoute()
+const router = useRouter()
+
+const filters = computed(() => novelFiltersFromQuery(route.query))
+const searchText = ref(filters.value.query)
+const result = ref<ModeratedNovelPage | null>(null)
+const isLoading = ref(false)
+const errorMessage = ref('')
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let latestRequest = 0
+// Search text this page last wrote to the URL, so the URL watcher does not
+// overwrite what the user typed since.
+let writtenSearch: string | null = null
+
+const hasFilters = computed(() => Boolean(filters.value.query || filters.value.state))
+const pastEnd = computed(() => Boolean(result.value && result.value.items.length === 0 && result.value.total > 0))
+const totalPages = computed(() => pageCount(result.value?.total || 0, ADMIN_NOVELS_PAGE_SIZE))
+const lastPage = computed(() => Math.min(totalPages.value, maxNovelPage()))
+const range = computed(() => pageRange(filters.value.page, ADMIN_NOVELS_PAGE_SIZE, result.value?.total || 0))
+
+const emptyTitle = computed(() => {
+  if (result.value && result.value.total > 0) {
+    return 'No novels on this page'
+  }
+
+  return hasFilters.value ? 'No novels match these filters' : 'No published novels yet'
+})
+
+const emptyDescription = computed(() => {
+  if (result.value && result.value.total > 0) {
+    return `There are ${result.value.total} matching novels; this page is past the end of the list.`
+  }
+
+  return hasFilters.value
+    ? 'Try other search text, or clear the filters.'
+    : 'Novels appear here once their author publishes a chapter.'
+})
+
+function detailLink (novel: ModeratedNovel) {
+  return { name: 'AdminNovel', params: { novelId: String(novel.id) } }
+}
+
+function updateFilters (changes: Partial<AdminNovelFilters>, replace = false): void {
+  // Any filter change starts again from the first page.
+  const next = { ...filters.value, page: 1, ...changes }
+  writtenSearch = next.query.trim()
+  const location = { query: novelFiltersToQuery(next) }
+
+  if (replace) {
+    router.replace(location)
+  } else {
+    router.push(location)
+  }
+}
+
+function applySearchNow (): void {
+  clearTimeout(searchTimer)
+
+  if (searchText.value.trim() !== filters.value.query) {
+    updateFilters({ query: searchText.value })
+  }
+}
+
+function goToPage (page: number): void {
+  updateFilters({ page: Math.min(Math.max(page, 1), maxNovelPage()) })
+}
+
+function clearFilters (): void {
+  clearTimeout(searchTimer)
+  searchText.value = ''
+  router.push({ query: novelFiltersToQuery(DEFAULT_NOVEL_FILTERS) })
+}
+
+async function loadNovels (): Promise<void> {
+  const request = ++latestRequest
+  isLoading.value = true
+  errorMessage.value = ''
+
+  try {
+    const page = await listModeratedNovels(novelFiltersToParams(filters.value))
+
+    if (request === latestRequest) {
+      result.value = page
+    }
+  } catch (error) {
+    if (request === latestRequest && errorStatus(error) === 400 && filters.value.page > 1) {
+      // A page the service rejects starts again from the first page.
+      router.replace({ query: novelFiltersToQuery({ ...filters.value, page: 1 }) })
+      return
+    }
+
+    if (request === latestRequest) {
+      result.value = null
+      errorMessage.value = getApiErrorMessage(error, 'The novel list is unavailable right now.')
+    }
+  } finally {
+    if (request === latestRequest) {
+      isLoading.value = false
+    }
+  }
+}
+
+// Typing updates the URL after a pause; replacing the history entry keeps the
+// back button from stepping through every keystroke.
+watch(searchText, (text) => {
+  clearTimeout(searchTimer)
+
+  if (text.trim() === filters.value.query) {
+    return
+  }
+
+  searchTimer = setTimeout(() => updateFilters({ query: text }, true), SEARCH_DELAY_MS)
+})
+
+// The URL is the source of truth: reload, back, and forward all land here.
+watch(() => route.query, () => {
+  if (route.name !== 'AdminNovels') {
+    return
+  }
+
+  if (filters.value.query !== writtenSearch && searchText.value.trim() !== filters.value.query) {
+    // The URL changed from outside the search box (back, forward, a link).
+    clearTimeout(searchTimer)
+    searchText.value = filters.value.query
+  }
+
+  writtenSearch = null
+  loadNovels()
+}, { immediate: true })
+
+onBeforeUnmount(() => clearTimeout(searchTimer))
+</script>

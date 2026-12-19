@@ -27,6 +27,7 @@
             >
               {{ novelStatusLabel(novel) }}
             </span>
+            <span v-if="takenDown" class="rounded-full bg-red-1/15 px-2 py-0.5 text-xs font-medium text-red-1">Taken down</span>
             <CompletionBadge :status="novel.completionStatus" />
           </div>
           <h1 class="mt-2 break-words text-2xl font-semibold text-gray-1 sm:text-3xl">{{ novel.title }}</h1>
@@ -49,6 +50,8 @@
           <AppButton size="lg" :loading="creating" @click="newChapter">New chapter</AppButton>
         </div>
       </header>
+
+      <TakedownNotice v-if="novel.moderation && takenDown" :moderation="novel.moderation" />
 
       <div role="tablist" aria-label="Novel sections" class="flex gap-1 border-b border-black-4">
         <button
@@ -133,7 +136,8 @@
                   v-if="publishActionLabel(chapter)"
                   size="sm"
                   :loading="busyChapter === chapter.chapterId"
-                  :disabled="busyChapter !== null"
+                  :disabled="busyChapter !== null || takenDown"
+                  :title="takenDown ? 'Publishing is disabled while the novel is taken down' : undefined"
                   @click="ask('publish', chapter)"
                 >
                   {{ publishActionLabel(chapter) }}
@@ -271,6 +275,7 @@ import {
   getFieldError,
   getManuscript,
   getManuscriptApiError,
+  isConflictError,
   isNovelForbiddenError,
   listManuscriptChapters,
   ManuscriptChapter,
@@ -290,6 +295,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import NovelCover from '@/components/NovelCover.vue'
 import NovelMetadataForm from '@/components/NovelMetadataForm.vue'
+import TakedownNotice from '@/components/TakedownNotice.vue'
 import {
   emptyNovelForm,
   isPublishedNovel,
@@ -304,6 +310,7 @@ import {
   sortByDisplayOrder,
   updateNovelPayload
 } from '@/domain/manuscripts'
+import { isTakenDown } from '@/domain/moderation'
 import { formatDate, pluralize, relativeTime } from '@/domain/novelFormat'
 import { useAuthStore } from '@/store/auth'
 
@@ -334,6 +341,7 @@ const rowError = reactive<Record<string, string>>({})
 const busyChapter = ref<string | null>(null)
 const pending = ref<{ kind: PendingKind, chapter: ManuscriptChapter } | null>(null)
 
+const takenDown = computed(() => isTakenDown(novel.value))
 const publishedCount = computed(() => chapters.value.filter((chapter) => chapter.status === 'published').length)
 
 function editorLink (chapter: ManuscriptChapter) {
@@ -507,6 +515,10 @@ function replaceChapter (updated: ManuscriptChapter): void {
 function publishError (error: unknown): string {
   const field = getFieldError(error)?.field
 
+  if (isConflictError(error)) {
+    return 'This novel was taken down by an administrator, so its chapters cannot be published until it is restored.'
+  }
+
   if (field === 'body') {
     return 'Write some text in this chapter before publishing it.'
   }
@@ -547,6 +559,12 @@ async function confirmPending (): Promise<void> {
     rowError[value.chapter.chapterId] = value.kind === 'publish'
       ? publishError(error)
       : getChapterApiError(error, `Could not ${value.kind} this chapter.`)
+
+    if (value.kind === 'publish' && isConflictError(error)) {
+      // An administrator may have taken the novel down since it was loaded;
+      // reloading shows the notice and disables publishing.
+      refreshNovel()
+    }
   } finally {
     busyChapter.value = null
   }

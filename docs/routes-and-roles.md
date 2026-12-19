@@ -9,7 +9,7 @@ every role whose area they use.
 | --- | --- | --- |
 | `ROLE_USER` | Reader: catalog, novels, chapters, library | `/novels` |
 | `ROLE_EDITOR` | Writer: the user's own novels and chapters | `/write` |
-| `ROLE_ADMIN` | Administration: users and writer requests (later novels, genres) | `/admin/users` |
+| `ROLE_ADMIN` | Administration: users, writer requests, novel moderation, genres | `/admin/users` |
 
 Registration grants `ROLE_USER`. An administrator grants `ROLE_EDITOR` by
 approving a writer request, and can grant or revoke any role or disable an
@@ -47,12 +47,16 @@ a route needs; the guard in `src/router/access.ts` checks them, and
 | `/admin/users` | `admin/AdminUsersView` ("Users") | `ROLE_ADMIN` |
 | `/admin/users/:username` | `admin/AdminUserDetailView` (one account) | `ROLE_ADMIN` |
 | `/admin/requests` | `PromotionApprovalsView` ("Writer requests") | `ROLE_ADMIN` |
+| `/admin/novels` | `admin/AdminNovelsView` ("Novels": moderation list) | `ROLE_ADMIN` |
+| `/admin/novels/:novelId` | `admin/AdminNovelDetailView` (one novel, take down, restore) | `ROLE_ADMIN` |
+| `/admin/novels/:novelId/chapters/:chapterId` | `admin/AdminChapterView` (published chapter text) | `ROLE_ADMIN` |
+| `/admin/genres` | `admin/AdminGenresView` ("Genres") | `ROLE_ADMIN` |
 | `/account` | `AccountView` ("Your account") | signed in, any roles |
 | `/forbidden` | `ForbiddenView` | signed in |
 | any other path | `NotFoundView` | none |
 
 The `/admin/...` pages render inside `admin/AdminLayout`, which adds the
-"Users" and "Writer requests" sub-navigation.
+"Users", "Writer requests", "Novels", and "Genres" sub-navigation.
 
 Earlier paths redirect to their replacements:
 
@@ -217,6 +221,16 @@ Writing needs only `ROLE_EDITOR`; writers see and change only their own novels
   (publish refuses when the text could not be saved), and saves requested
   meanwhile wait for the action's answer.
 
+- **Takedown**: while an administrator has taken the novel down
+  (`moderation.state` is `taken_down` on the manuscript), the dashboard shows
+  a "Taken down" badge and both the dashboard and the editor show a notice
+  with the reason and time, saying that publishing is disabled until an
+  administrator restores it. Every Publish and Publish changes button is
+  disabled; editing, unpublishing, and deleting still work. If the novel is
+  taken down after the page loaded, the service answers a publish with `409`;
+  the page then reloads the novel, shows the notice, and explains why the
+  chapter was not published (the editor's text stays saved).
+
 A manual check list is in [writer-smoke-check.md](writer-smoke-check.md).
 
 ## Account
@@ -274,6 +288,47 @@ The client is `src/api/adminUsers.ts`; URL and filter helpers are in
 `src/domain/adminUsers.ts`. A manual check list is in
 [admin-users-smoke-check.md](admin-users-smoke-check.md).
 
+## Novel moderation
+
+All moderation pages call `/api/moderation/**` on the novels service
+(`src/api/moderation.ts`; filters, labels, and genre rules in
+`src/domain/moderation.ts`). Administrators see only novels that have been
+published at least once, and only their published chapters.
+
+- **Novels** (`/admin/novels`): `GET /api/moderation/novels`, newest update
+  first, 20 per page. The search text (`q`: title or author, or an exact novel
+  or author ID), state (`state=published|taken_down`), and one-based page
+  (`page`, sent as `offset`) live in the URL; typing updates it after a short
+  pause. Each row shows the cover, title, author, state, published chapters,
+  favorites, and last update; narrow screens show cards.
+- **Novel** (`/admin/novels/:novelId`): metadata, the last administrator
+  action ("Taken down by admin1 on …" with the reason, "Restored by …", or
+  that nobody has acted), and the published chapters. **Take down** opens a
+  dialog with a required reason (trimmed, 1–500 characters, with a counter);
+  on a taken-down novel the same dialog is **Change reason**. **Restore** asks
+  for confirmation. Both show the novel the server returns; nothing changes
+  on screen before it answers, and errors stay in the dialog. Unknown or
+  never-published novels show "Novel not found".
+- **Chapter** (`/admin/novels/:novelId/chapters/:chapterId`): the published
+  text as plain paragraphs with previous/next links, also while the novel is
+  taken down. No reading progress is loaded or saved.
+- **Genres** (`/admin/genres`): `GET /api/moderation/genres`, every genre
+  with its slug, name, retired switch, and the number of novels using it.
+  The add form suggests the slug from the name until the slug is edited and
+  checks it with the service pattern (`^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40
+  characters; names at most 60 after collapsing spaces); an existing slug
+  (`409`) is shown under the slug field. Names are renamed inline (Enter
+  saves, Escape cancels). Retiring a genre that novels use asks first,
+  explaining that existing novels keep it and readers can still filter by it,
+  but writers can no longer choose it; an unused genre is retired at once.
+
+Lengths (reason, genre name, search text) are counted in Unicode code points
+after trimming, as the service counts them, so an emoji counts as one
+character.
+
+A manual check list is in
+[admin-moderation-smoke-check.md](admin-moderation-smoke-check.md).
+
 ## Session handling
 
 - At startup, a stored access token whose `exp` has passed counts as signed out
@@ -324,3 +379,10 @@ Rendered from the production build with mocked API responses.
 | Admin: one user | ![User detail](screenshots/admin-user-detail-desktop.png) | ![User detail, mobile](screenshots/admin-user-detail-mobile.png) |
 | Admin: last-administrator conflict | ![409 message](screenshots/admin-user-conflict-desktop.png) | |
 | Admin: writer requests | ![Writer requests](screenshots/admin-requests-desktop.png) | ![Writer requests, mobile](screenshots/admin-requests-mobile.png) |
+| Admin: novels | ![Novels list](screenshots/admin-novels-desktop.png) | ![Novels list, mobile](screenshots/admin-novels-mobile.png) |
+| Admin: novel | ![Novel detail](screenshots/admin-novel-detail-desktop.png) | ![Taken-down novel, mobile](screenshots/admin-novel-detail-mobile.png) |
+| Admin: take down | ![Takedown dialog](screenshots/admin-novel-takedown-desktop.png) | ![Change reason, mobile](screenshots/admin-novel-takedown-mobile.png) |
+| Admin: chapter | ![Published chapter](screenshots/admin-chapter-desktop.png) | |
+| Admin: genres | ![Genres with a retire confirmation](screenshots/admin-genres-desktop.png) | ![Genres, mobile](screenshots/admin-genres-mobile.png) |
+| Writer: taken down | ![Dashboard notice](screenshots/writer-takedown-desktop.png) | ![Dashboard notice, mobile](screenshots/writer-takedown-mobile.png) |
+| Writer: editor while taken down | ![Editor notice](screenshots/writer-editor-takedown-desktop.png) | |
