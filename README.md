@@ -5,6 +5,20 @@
 npm install
 ```
 
+## Local full stack
+
+From the Albedo workspace root, run the frontend with the auth and novels
+services from the `infrastructure` repository:
+
+```sh
+cd infrastructure
+docker compose up --build
+```
+
+The frontend is served at `http://localhost:8081`. The Compose frontend
+container runs `npm install` and proxies relative API requests to `auth-api`
+and `novels-api` on the Compose network.
+
 ## Contributing
 
 Changes follow an issue-to-pull-request workflow. Create or claim a GitHub issue,
@@ -18,6 +32,10 @@ By default, local development uses the Vue dev-server proxy. Frontend code calls
 relative API paths, and the dev server routes auth endpoints (`/oauth2`,
 `/public`, `/user`, `/admin`, and `/actuator`) to the auth service and novel
 endpoints (`/novels` and `/library`) to the novels service.
+
+The host-port values below apply when running `npm run serve` directly on the
+host. In the shared Compose stack, the container proxies to
+`http://auth-api:8080` and `http://novels-api:8000`.
 
 ```
 VUE_AUTH_API_URL=
