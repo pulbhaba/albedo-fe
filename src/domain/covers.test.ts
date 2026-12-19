@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  formatFileSize,
+  isPortraitCover,
+  MAX_COVER_BYTES,
+  resolveCoverSource,
+  uploadedCoverUrl,
+  validateCoverDimensions,
+  validateCoverFile
+} from './covers'
+
+describe('cover source', () => {
+  it('prefers the uploaded cover, prefixed with the novels API base', () => {
+    expect(resolveCoverSource({ coverImageUrl: '/covers/7/abc.webp', coverUrl: 'https://cdn.example.com/c.jpg' }, '/api'))
+      .toBe('/api/covers/7/abc.webp')
+  })
+
+  it('joins a full novels service URL without a double slash', () => {
+    expect(uploadedCoverUrl('/covers/7/abc.png', 'https://novels.example.test/')).toBe('https://novels.example.test/covers/7/abc.png')
+  })
+
+  it('falls back to a safe external cover URL', () => {
+    expect(resolveCoverSource({ coverImageUrl: null, coverUrl: 'https://cdn.example.com/c.jpg' }, '/api')).toBe('https://cdn.example.com/c.jpg')
+    expect(resolveCoverSource({ coverUrl: 'javascript:alert(1)' }, '/api')).toBeNull()
+    expect(resolveCoverSource({}, '/api')).toBeNull()
+  })
+
+  it.each([
+    'https://evil.example/covers/1/a.png',
+    '//evil.example/covers/1/a.png',
+    '/covers/1/../../user/me',
+    '/manuscripts/1/cover',
+    '/covers/1/a.png?x=1',
+    '/covers/../a.png',
+    '/covers/1/a.svg'
+  ])('ignores %s as an uploaded cover path', (value) => {
+    expect(uploadedCoverUrl(value, '/api')).toBeNull()
+  })
+})
+
+describe('cover file checks', () => {
+  it('accepts JPEG, PNG, and WebP up to 2 MiB', () => {
+    expect(validateCoverFile({ type: 'image/jpeg', size: 1000 })).toBeNull()
+    expect(validateCoverFile({ type: 'image/png', size: MAX_COVER_BYTES })).toBeNull()
+    expect(validateCoverFile({ type: 'image/webp', size: 1 })).toBeNull()
+  })
+
+  it('rejects other types, empty files, and files over the limit', () => {
+    expect(validateCoverFile({ type: 'image/gif', size: 10 })).toBe('Choose a JPEG, PNG, or WebP image.')
+    expect(validateCoverFile({ type: '', size: 10 })).toBe('Choose a JPEG, PNG, or WebP image.')
+    expect(validateCoverFile({ type: 'image/png', size: 0 })).toBe('This file is empty. Choose another image.')
+    expect(validateCoverFile({ type: 'image/png', size: MAX_COVER_BYTES + 1 }))
+      .toBe('This image is 2 MB. Choose one of 2 MB or less.')
+    expect(validateCoverFile({ type: 'image/png', size: 3.4 * 1024 * 1024 }))
+      .toBe('This image is 3.4 MB. Choose one of 2 MB or less.')
+  })
+
+  it('checks each side against 200 to 4000 pixels', () => {
+    expect(validateCoverDimensions(200, 300)).toBeNull()
+    expect(validateCoverDimensions(4000, 4000)).toBeNull()
+    expect(validateCoverDimensions(199, 300)).toBe('This image is 199 × 300 pixels. Each side must be at least 200 pixels.')
+    expect(validateCoverDimensions(2000, 4001)).toBe('This image is 2000 × 4001 pixels. Each side must be at most 4,000 pixels.')
+  })
+
+  it('formats file sizes', () => {
+    expect(formatFileSize(500)).toBe('1 KB')
+    expect(formatFileSize(820 * 1024)).toBe('820 KB')
+    expect(formatFileSize(1.5 * 1024 * 1024)).toBe('1.5 MB')
+  })
+
+  it('recognizes 2:3 portrait covers', () => {
+    expect(isPortraitCover(800, 1200)).toBe(true)
+    expect(isPortraitCover(1200, 800)).toBe(false)
+  })
+})

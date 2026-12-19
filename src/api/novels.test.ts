@@ -4,6 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createManuscript,
   createManuscriptChapter,
+  deleteManuscriptCover,
+  getCoverApiError,
+  getManuscriptCover,
+  isCancelledRequest,
+  uploadManuscriptCover,
   deleteManuscript,
   deleteManuscriptChapter,
   getFieldError,
@@ -270,5 +275,73 @@ describe('manuscript routes', () => {
     const get = mock('get', { items: [] })
     await listManuscriptChapterVersions('n1', 'c1')
     expect(get).toHaveBeenCalledWith('/api/manuscripts/n1/chapters/c1/versions')
+  })
+})
+
+describe('cover API', () => {
+  it('uploads the file as the raw body with its own content type and reports progress', async () => {
+    const novel = { id: 7, title: 'Moon', status: 'draft', coverImageUrl: '/covers/7/abc.png' }
+    const put = vi.spyOn(axios, 'put').mockImplementation(async (_url, _body, config) => {
+      config?.onUploadProgress?.({ loaded: 50, total: 200 } as never)
+      config?.onUploadProgress?.({ loaded: 10, total: undefined } as never)
+      return { data: novel }
+    })
+    const file = new Blob(['png'], { type: 'image/png' })
+    const controller = new AbortController()
+    const progress: number[] = []
+
+    await expect(uploadManuscriptCover('a/b', file, { signal: controller.signal, onProgress: (value) => progress.push(value) }))
+      .resolves.toEqual(novel)
+
+    expect(put).toHaveBeenCalledWith('/api/manuscripts/a%2Fb/cover', file, expect.objectContaining({
+      headers: { 'Content-Type': 'image/png' },
+      signal: controller.signal
+    }))
+    expect(progress).toEqual([0.25])
+  })
+
+  it('removes the uploaded cover', async () => {
+    const del = vi.spyOn(axios, 'delete').mockResolvedValue({ status: 204 } as never)
+
+    await deleteManuscriptCover(7)
+
+    expect(del).toHaveBeenCalledWith('/api/manuscripts/7/cover')
+  })
+
+  it('loads the owner preview as a blob and returns null without a cover', async () => {
+    const blob = new Blob(['x'], { type: 'image/webp' })
+    const get = vi.spyOn(axios, 'get').mockResolvedValueOnce({ data: blob } as never)
+
+    await expect(getManuscriptCover(7)).resolves.toBe(blob)
+    expect(get).toHaveBeenCalledWith('/api/manuscripts/7/cover', { responseType: 'blob', signal: undefined })
+
+    get.mockRejectedValueOnce({ response: { status: 404 } })
+    await expect(getManuscriptCover(7)).resolves.toBeNull()
+
+    get.mockRejectedValueOnce({ response: { status: 500 } })
+    await expect(getManuscriptCover(7)).rejects.toEqual({ response: { status: 500 } })
+  })
+
+  it('maps upload failures to messages', () => {
+    expect(getCoverApiError({ response: { status: 415, data: { field: 'Content-Type' } } }))
+      .toBe('Covers must be JPEG, PNG, or WebP images.')
+    expect(getCoverApiError({ response: { status: 413, data: { field: 'body' } } }))
+      .toBe('This image is larger than 2 MB. Choose a smaller one.')
+    expect(getCoverApiError({ response: { status: 400, data: { field: 'body', message: 'The image could not be decoded.' } } }))
+      .toBe('The image could not be decoded.')
+    expect(getCoverApiError({ response: { status: 400, data: '<html>' } }))
+      .toBe('This image cannot be used. Choose another JPEG, PNG, or WebP file.')
+    expect(getCoverApiError({ response: { status: 403 } })).toBe('You need writer access to change covers.')
+    expect(getCoverApiError({ response: { status: 404 } })).toBe('This novel could not be found.')
+    expect(getCoverApiError({ message: 'Network Error' })).toBe('Could not reach the server. Check your connection and try again.')
+    expect(getCoverApiError({ response: { status: 500 } }, 'Could not remove the cover.')).toBe('Could not remove the cover.')
+  })
+
+  it('recognizes a cancelled upload', () => {
+    const cancelled = new axios.CanceledError()
+
+    expect(isCancelledRequest(cancelled)).toBe(true)
+    expect(getCoverApiError(cancelled)).toBe('Upload cancelled.')
+    expect(isCancelledRequest({ response: { status: 400 } })).toBe(false)
   })
 })
