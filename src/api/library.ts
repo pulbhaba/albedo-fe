@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios'
 
+import { getNovelsApiUrl } from '../config/runtime'
 import type { Novel } from './novels'
 
 export interface LibraryItem {
@@ -10,10 +11,8 @@ export interface LibraryPage {
   items: LibraryItem[]
 }
 
-const NOVELS_API_URL = (process.env.VUE_NOVELS_API_URL || '').replace(/\/$/, '')
-
 function endpoint (path: string): string {
-  return `${NOVELS_API_URL}${path}`
+  return `${getNovelsApiUrl()}${path}`
 }
 
 export async function listLibrary (): Promise<LibraryPage> {

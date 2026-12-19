@@ -1,5 +1,7 @@
 import axios from 'axios'
 
+import { getAuthApiUrl } from '../config/runtime'
+
 export type RoleRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
 export interface RoleRequest {
@@ -19,7 +21,6 @@ export interface RoleRequestStatusMap {
   REJECTED: 'REJECTED'
 }
 
-const AUTH_API_URL = (process.env.VUE_AUTH_API_URL || '').replace(/\/$/, '')
 const EDITOR_ROLE = 'ROLE_EDITOR'
 export const ROLE_REQUEST_STATUS: RoleRequestStatusMap = {
   PENDING: 'PENDING',
@@ -28,7 +29,7 @@ export const ROLE_REQUEST_STATUS: RoleRequestStatusMap = {
 }
 
 function endpoint (path: string): string {
-  return `${AUTH_API_URL}${path}`
+  return `${getAuthApiUrl()}${path}`
 }
 
 export function getApiErrorMessage (error: unknown, fallbackMessage = 'Request failed.'): string {

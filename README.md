@@ -2,8 +2,10 @@
 
 ## Project setup
 ```
-npm install
+npm ci
 ```
+
+Use Node.js 22. CI and the shared Compose stack use the same major version.
 
 ## Local full stack
 
@@ -50,10 +52,53 @@ Copy `.env.sample` to `.env` if you need to override these values. Set
 `VUE_AUTH_API_URL` or `VUE_NOVELS_API_URL` only when the frontend should call a
 service directly instead of using the local dev proxy.
 
+### Runtime configuration
+
+`public/config.js` loads before the application bundle and exposes
+`window.__ALBEDO_CONFIG__`. Runtime values take precedence over the build-time
+`VUE_*` values above and the defaults in the application:
+
+```js
+window.__ALBEDO_CONFIG__ = {
+  authApiUrl: '',
+  novelsApiUrl: '',
+  clientId: 'albedo-client',
+  clientSecret: 'replace-with-the-deployment-client-secret'
+}
+```
+
+Production images can replace `config.js` when the image is built, allowing a
+versioned frontend release archive to run with deployment-specific OAuth
+settings. The browser OAuth client secret is delivered to the browser and is
+not a private server credential; keep this client limited to the home-server
+deployment until web authentication moves to authorization code with PKCE.
+
 Novel listings use the authenticated novel service at `GET /novels`, while
 library operations use `/library`. Local development proxies both paths to
 `VUE_NOVELS_PROXY_TARGET`; set `VUE_NOVELS_API_URL` when the novels service is
 hosted separately.
+
+## CI and releases
+
+CI runs on pull requests targeting `dev`, pushes to `dev`, and semver tags.
+It uses Node.js 22, installs from `package-lock.json` with `npm ci`, and runs the
+automated tests, lint, and production build.
+
+Release tags use `vX.Y.Z` and must match the `version` field in `package.json`.
+A tag build publishes two assets to the GitHub Release:
+
+- `albedo-fe-<tag>.tar.gz` containing the production `dist/` files at the
+  archive root.
+- `albedo-fe-<tag>.tar.gz.sha256` for checksum verification.
+
+Download and verify a release from a shell with:
+
+```sh
+gh release download v0.1.0 \
+  --repo pulbhaba/albedo-fe \
+  --pattern 'albedo-fe-v0.1.0.tar.gz*'
+sha256sum -c albedo-fe-v0.1.0.tar.gz.sha256
+```
 
 ### Manuscript editor
 

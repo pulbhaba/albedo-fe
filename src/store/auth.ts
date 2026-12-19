@@ -1,6 +1,8 @@
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios'
 import { defineStore } from 'pinia'
 
+import { getAuthApiUrl, getAuthClientId, getAuthClientSecret } from '../config/runtime'
+
 interface StoredTokens {
   accessToken: string
   refreshToken?: string | null
@@ -27,14 +29,12 @@ interface Credentials {
   password: string
 }
 
-const AUTH_API_URL = (process.env.VUE_AUTH_API_URL || '').replace(/\/$/, '')
-const CLIENT_ID = process.env.VUE_APP_CLIENT_ID || 'albedo-client'
-const CLIENT_SECRET = process.env.VUE_APP_CLIENT_SECRET || 'albedo-secret'
-const TOKEN_ENDPOINT = `${AUTH_API_URL}/oauth2/token`
-const REVOKE_ENDPOINT = `${AUTH_API_URL}/oauth2/revoke`
-const LOGOUT_ENDPOINT = `${AUTH_API_URL}/user/logout`
 const TOKEN_STORAGE_KEY = 'albedo.auth.tokens'
 const PUBLISHING_ROLES = ['ROLE_EDITOR', 'ROLE_ADMIN']
+
+function authEndpoint (path: string): string {
+  return `${getAuthApiUrl()}${path}`
+}
 
 function decodeBase64Url (value: string): string {
   if (typeof window === 'undefined') {
@@ -123,8 +123,8 @@ function buildTokenRequestBody (params: Record<string, string>): URLSearchParams
   const body = new URLSearchParams()
 
   Object.entries({
-    client_id: CLIENT_ID,
-    client_secret: CLIENT_SECRET,
+    client_id: getAuthClientId(),
+    client_secret: getAuthClientSecret(),
     ...params
   }).forEach(([key, value]) => {
     if (value) {
@@ -144,7 +144,7 @@ function applyAuthHeader (accessToken: string | null): void {
 }
 
 function requestToken (params: Record<string, string>): Promise<AxiosResponse<TokenResponse>> {
-  return axios.post<TokenResponse>(TOKEN_ENDPOINT, buildTokenRequestBody(params), {
+  return axios.post<TokenResponse>(authEndpoint('/oauth2/token'), buildTokenRequestBody(params), {
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded'
     }
@@ -152,14 +152,14 @@ function requestToken (params: Record<string, string>): Promise<AxiosResponse<To
 }
 
 function requestLogout (refreshToken: string | null): Promise<AxiosResponse> {
-  return axios.post(LOGOUT_ENDPOINT, {
+  return axios.post(authEndpoint('/user/logout'), {
     refreshToken
   })
 }
 
 function requestTokenRevocation (token: string, tokenTypeHint: string): Promise<AxiosResponse> {
   return axios.post(
-    REVOKE_ENDPOINT,
+    authEndpoint('/oauth2/revoke'),
     buildTokenRequestBody({
       token,
       token_type_hint: tokenTypeHint
