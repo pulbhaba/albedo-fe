@@ -102,6 +102,24 @@ export function renumberChapters<T extends Pick<ManuscriptChapter, 'displayOrder
   return chapters.map((chapter, index) => ({ ...chapter, displayOrder: index + 1 }))
 }
 
+/**
+ * The chapter list after a reorder was saved: the service's list when it
+ * returned every chapter, otherwise the order that was sent. A reply without
+ * a full list never empties the dashboard.
+ */
+export function chaptersAfterReorder<T extends Pick<ManuscriptChapter, 'chapterId' | 'displayOrder'>> (
+  reply: { items?: unknown } | null | undefined,
+  sent: readonly T[]
+): T[] {
+  const items = reply?.items
+
+  if (Array.isArray(items) && items.length === sent.length) {
+    return sortByDisplayOrder(items as T[])
+  }
+
+  return [...sent]
+}
+
 /** True when `ids` lists every id in `reference` exactly once. */
 export function isPermutation (ids: readonly string[], reference: readonly string[]): boolean {
   if (ids.length !== reference.length || new Set(ids).size !== ids.length) {

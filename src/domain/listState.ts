@@ -1,28 +1,96 @@
 /**
  * Shared rules for showing a list: its loading, empty, error, and ready
- * states, empty-state copy, and tolerant reading of list responses.
+ * states, empty-state copy, and strict reading of list responses.
  */
 
-/** The array in a list response, or `[]` when the body is missing or malformed. */
-export function asList<T> (value: unknown): T[] {
-  return Array.isArray(value) ? value as T[] : []
+/** A list response the client cannot read, such as an HTML page or a non-list body. */
+export class MalformedResponseError extends Error {
+  constructor (what = 'list') {
+    super(`The service sent an unexpected ${what}. Try again in a moment.`)
+    this.name = 'MalformedResponseError'
+  }
+}
+
+/** The parts of an HTTP response the readers below look at. */
+export interface ResponseLike {
+  status?: number
+  data?: unknown
+}
+
+/** The body, or `null` when the response legitimately has none (`204`, no data). */
+function bodyOf (response: ResponseLike): unknown {
+  return response.status === 204 || response.data === null || response.data === undefined ? null : response.data
+}
+
+function isObject (value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /**
- * A `{ items, ... }` list response with `items` always an array. A numeric
- * `total` is kept; a missing or invalid one becomes `fallbackTotal` when
- * given (paged lists need a count), otherwise it is left out.
+ * The array a list endpoint answered with. No body reads as an empty list;
+ * any other body that is not an array throws, so the page shows its error
+ * state instead of claiming the list is empty.
  */
-export function asPage<P extends { items: readonly unknown[] }> (value: P | null | undefined, fallbackTotal?: 'items'): P {
-  const body = value && typeof value === 'object' ? value as Record<string, unknown> : {}
-  const items = asList(body.items)
-  const page: Record<string, unknown> = { ...body, items }
+export function readList<T> (response: ResponseLike): T[] {
+  const body = bodyOf(response)
 
-  if (fallbackTotal === 'items' && !isCount(body.total)) {
-    page.total = items.length
+  if (body === null) {
+    return []
   }
 
-  return page as P
+  if (!Array.isArray(body)) {
+    throw new MalformedResponseError()
+  }
+
+  return body as T[]
+}
+
+/**
+ * A `{ items, ... }` page. No body reads as an empty page; a body that is
+ * not an object with an `items` array throws. Each field in `defaults` is
+ * taken from the body when it has the same type, otherwise from `defaults`,
+ * which receives the items (for example to count them).
+ */
+export function readPage<T, D extends object> (
+  response: ResponseLike,
+  defaults: (items: T[]) => D
+): D & { items: T[] } {
+  const body = bodyOf(response)
+
+  if (body !== null && (!isObject(body) || !Array.isArray(body.items))) {
+    throw new MalformedResponseError()
+  }
+
+  const items = (body === null ? [] : body.items) as T[]
+  const fallback = defaults(items)
+  const page: Record<string, unknown> = { ...(body || {}) }
+
+  Object.entries(fallback).forEach(([key, value]) => {
+    const current = page[key]
+    const valid = typeof current === typeof value && (typeof value !== 'number' || isCount(current))
+
+    if (!valid) {
+      page[key] = value
+    }
+  })
+
+  return { ...page, items } as D & { items: T[] }
+}
+
+/** A single object the endpoint must answer with; anything else throws. */
+export function readObject<T extends object> (response: ResponseLike, what = 'response'): T {
+  const body = bodyOf(response)
+
+  if (!isObject(body)) {
+    throw new MalformedResponseError(what)
+  }
+
+  return body as T
+}
+
+/** An array field of an object; a missing field reads as empty, any other non-array throws. */
+export function listField<T> (value: unknown): T[] {
+  return readList<T>({ data: value })
 }
 
 function isCount (value: unknown): value is number {
@@ -76,9 +144,11 @@ export function emptyListCopy (
   const { total, filtered, noun, none } = options
 
   if (total > 0) {
+    const matching = filtered ? 'matching ' : ''
+    const count = total === 1 ? `is 1 ${matching}${singular(noun)}` : `are ${total} ${matching}${noun}`
     return {
       title: `No ${noun} on this page`,
-      description: `There ${total === 1 ? 'is 1 matching' : `are ${total} matching`} ${total === 1 ? singular(noun) : noun}; this page is past the end of the list.`
+      description: `There ${count}; this page is past the end of the list.`
     }
   }
 

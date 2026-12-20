@@ -8,6 +8,7 @@ import {
   canAutosave,
   canManageManuscripts,
   chapterNeighbours,
+  chaptersAfterReorder,
   chapterState,
   chapterStateLabel,
   chapterStatusLabel,
@@ -121,6 +122,19 @@ describe('chapter order', () => {
   it('renumbers display orders from 1', () => {
     const list = renumberChapters([chapter('b', 2), chapter('a', 1)])
     expect(list.map((item) => [item.chapterId, item.displayOrder])).toEqual([['b', 1], ['a', 2]])
+  })
+
+  it('keeps the chapters after a reorder whose reply has no full list', () => {
+    const sent = renumberChapters([chapter('b', 2), chapter('a', 1)])
+    for (const reply of [undefined, null, {}, { items: null }, { items: [] }, { items: [chapter('b', 1)] }]) {
+      expect(chaptersAfterReorder(reply, sent).map((item) => item.chapterId)).toEqual(['b', 'a'])
+    }
+  })
+
+  it('takes the order from a reorder reply that lists every chapter', () => {
+    const sent = renumberChapters([chapter('b', 2), chapter('a', 1)])
+    const reply = { items: [chapter('a', 2), chapter('b', 1)] }
+    expect(chaptersAfterReorder(reply, sent).map((item) => item.chapterId)).toEqual(['b', 'a'])
   })
 
   it('accepts only an exact permutation of chapter ids', () => {

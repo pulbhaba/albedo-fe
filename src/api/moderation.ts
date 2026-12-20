@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 import { getNovelsApiUrl } from '../config/runtime'
-import { asList, asPage } from '../domain/listState'
+import { listField, readObject, readPage } from '../domain/listState'
 import type { ChapterContent, Novel } from './novels'
 
 /**
@@ -115,12 +115,17 @@ function listParams (params: ModeratedNovelListParams): Record<string, string | 
 
 export async function listModeratedNovels (params: ModeratedNovelListParams = {}): Promise<ModeratedNovelPage> {
   const response = await axios.get<ModeratedNovelPage>(endpoint('/novels'), { params: listParams(params) })
-  return asPage(response.data, 'items')
+  return readPage<ModeratedNovel, Omit<ModeratedNovelPage, 'items'>>(response, (items) => ({
+    total: items.length,
+    limit: params.limit ?? items.length,
+    offset: params.offset ?? 0
+  }))
 }
 
 export async function getModeratedNovel (novelId: string | number): Promise<ModeratedNovelDetail> {
   const response = await axios.get<ModeratedNovelDetail>(novelPath(novelId))
-  return { ...response.data, chapters: asList(response.data?.chapters) }
+  const novel = readObject<ModeratedNovelDetail>(response, 'novel')
+  return { ...novel, chapters: listField<ModeratedChapter>(novel.chapters) }
 }
 
 /** The published body of a published chapter, also while the novel is taken down. */
@@ -144,7 +149,7 @@ export async function restoreNovel (novelId: string | number): Promise<Moderated
 /** Every genre, retired ones included, in display order. */
 export async function listAdminGenres (): Promise<AdminGenreList> {
   const response = await axios.get<AdminGenreList>(endpoint('/genres'))
-  return asPage(response.data)
+  return readPage<AdminGenre, object>(response, () => ({}))
 }
 
 /** Appends a genre; an existing slug returns `409`. */

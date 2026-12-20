@@ -33,95 +33,97 @@
       </div>
     </form>
 
-    <LoadingState v-if="isLoading && !result?.items.length" label="Loading novels…" />
+    <div ref="region" tabindex="-1" class="space-y-6 focus:outline-none">
+      <LoadingState v-if="status === 'loading'" label="Loading novels…" />
 
-    <AppAlert v-else-if="errorMessage" tone="error" title="Could not load novels">
-      {{ errorMessage }}
-      <template #actions>
-        <AppButton variant="secondary" size="sm" @click="loadNovels">Try again</AppButton>
-      </template>
-    </AppAlert>
-
-    <template v-else-if="result">
-      <EmptyState v-if="result.items.length === 0" :icon="hasFilters ? 'search' : 'book'" :title="emptyTitle" :description="emptyDescription">
-        <template v-if="pastEnd">
-          <AppButton variant="secondary" @click="goToPage(1)">Go to first page</AppButton>
-          <AppButton variant="secondary" @click="goToPage(totalPages)">Go to last page</AppButton>
+      <AppAlert v-else-if="status === 'error'" tone="error" title="Could not load novels">
+        {{ errorMessage }}
+        <template #actions>
+          <AppButton variant="secondary" size="sm" @click="retry">Try again</AppButton>
         </template>
-        <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">Clear filters</AppButton>
-      </EmptyState>
+      </AppAlert>
 
-      <template v-else>
-        <p class="text-sm text-gray-2" aria-live="polite">
-          Showing {{ range.from }}–{{ range.to }} of {{ result.total }}
-          <AppSpinner v-if="isLoading" size="sm" label="Updating…" class="ml-2 align-middle" />
-        </p>
+      <template v-else-if="result">
+        <EmptyState v-if="status === 'empty'" role="status" :icon="hasFilters ? 'search' : 'book'" :title="emptyTitle" :description="emptyDescription">
+          <template v-if="pastEnd">
+            <AppButton variant="secondary" @click="goToPage(1)">Go to first page</AppButton>
+            <AppButton variant="secondary" @click="goToPage(totalPages)">Go to last page</AppButton>
+          </template>
+          <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">Clear filters</AppButton>
+        </EmptyState>
 
-        <!-- Wide screens: table -->
-        <div class="hidden overflow-x-auto rounded-lg border border-black-4 bg-black-2 shadow-sm md:block">
-          <table class="min-w-full divide-y divide-black-4">
-            <thead class="bg-black-3">
-              <tr>
-                <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Novel</th>
-                <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">State</th>
-                <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">Chapters</th>
-                <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">Favorites</th>
-                <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Updated</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-black-4">
-              <tr v-for="novel in result.items" :key="novel.id" class="hover:bg-black-3/60">
-                <td class="px-5 py-3">
-                  <div class="flex items-center gap-3">
-                    <div class="w-10 shrink-0"><NovelCover :novel="novel" /></div>
-                    <div class="min-w-0">
-                      <router-link :to="detailLink(novel)" class="font-medium text-gray-1 hover:text-blue-3">
-                        {{ novel.title }}
-                      </router-link>
-                      <p class="text-sm text-gray-2">{{ authorLabel(novel) }}</p>
+        <template v-else>
+          <p class="text-sm text-gray-2" aria-live="polite">
+            Showing {{ range.from }}–{{ range.to }} of {{ result.total }}
+            <AppSpinner v-if="isLoading" size="sm" label="Updating…" class="ml-2 align-middle" />
+          </p>
+
+          <!-- Wide screens: table -->
+          <div class="hidden overflow-x-auto rounded-lg border border-black-4 bg-black-2 shadow-sm md:block">
+            <table class="min-w-full divide-y divide-black-4">
+              <thead class="bg-black-3">
+                <tr>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Novel</th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">State</th>
+                  <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">Chapters</th>
+                  <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">Favorites</th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Updated</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-black-4">
+                <tr v-for="novel in result.items" :key="novel.id" class="hover:bg-black-3/60">
+                  <td class="px-5 py-3">
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 shrink-0"><NovelCover :novel="novel" /></div>
+                      <div class="min-w-0">
+                        <router-link :to="detailLink(novel)" class="font-medium text-gray-1 hover:text-blue-3">
+                          {{ novel.title }}
+                        </router-link>
+                        <p class="text-sm text-gray-2">{{ authorLabel(novel) }}</p>
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td class="px-5 py-3"><ModerationBadge :state="novel.moderation.state" /></td>
-                <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ novel.publishedChapterCount ?? 0 }}</td>
-                <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ novel.favoriteCount ?? 0 }}</td>
-                <td class="whitespace-nowrap px-5 py-3 text-sm text-gray-2">
-                  <time v-if="novel.updatedAt" :datetime="novel.updatedAt" :title="formatDate(novel.updatedAt)">{{ relativeTime(novel.updatedAt) }}</time>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                  </td>
+                  <td class="px-5 py-3"><ModerationBadge :state="novel.moderation.state" /></td>
+                  <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ novel.publishedChapterCount ?? 0 }}</td>
+                  <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ novel.favoriteCount ?? 0 }}</td>
+                  <td class="whitespace-nowrap px-5 py-3 text-sm text-gray-2">
+                    <time v-if="novel.updatedAt" :datetime="novel.updatedAt" :title="formatDate(novel.updatedAt)">{{ relativeTime(novel.updatedAt) }}</time>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
-        <!-- Narrow screens: cards -->
-        <ul class="space-y-3 md:hidden">
-          <li v-for="novel in result.items" :key="novel.id">
-            <AppCard :to="detailLink(novel)" :padded="false" class="flex gap-3 p-3">
-              <div class="w-14 shrink-0"><NovelCover :novel="novel" /></div>
-              <div class="min-w-0 flex-1">
-                <p class="break-words font-medium text-gray-1">{{ novel.title }}</p>
-                <p class="text-sm text-gray-2">{{ authorLabel(novel) }}</p>
-                <ModerationBadge :state="novel.moderation.state" class="mt-2" />
-                <p class="mt-2 text-xs text-gray-2">
-                  {{ pluralize(novel.publishedChapterCount ?? 0, 'chapter') }} · {{ pluralize(novel.favoriteCount ?? 0, 'favorite') }}
-                  <template v-if="novel.updatedAt"> · Updated {{ relativeTime(novel.updatedAt) }}</template>
-                </p>
-              </div>
-            </AppCard>
-          </li>
-        </ul>
+          <!-- Narrow screens: cards -->
+          <ul class="space-y-3 md:hidden">
+            <li v-for="novel in result.items" :key="novel.id">
+              <AppCard :to="detailLink(novel)" :padded="false" class="flex gap-3 p-3">
+                <div class="w-14 shrink-0"><NovelCover :novel="novel" /></div>
+                <div class="min-w-0 flex-1">
+                  <p class="break-words font-medium text-gray-1">{{ novel.title }}</p>
+                  <p class="text-sm text-gray-2">{{ authorLabel(novel) }}</p>
+                  <ModerationBadge :state="novel.moderation.state" class="mt-2" />
+                  <p class="mt-2 text-xs text-gray-2">
+                    {{ pluralize(novel.publishedChapterCount ?? 0, 'chapter') }} · {{ pluralize(novel.favoriteCount ?? 0, 'favorite') }}
+                    <template v-if="novel.updatedAt"> · Updated {{ relativeTime(novel.updatedAt) }}</template>
+                  </p>
+                </div>
+              </AppCard>
+            </li>
+          </ul>
 
-        <nav v-if="totalPages > 1" aria-label="Pagination" class="flex items-center justify-between gap-3">
-          <AppButton variant="secondary" size="sm" :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">
-            Previous
-          </AppButton>
-          <span class="text-sm text-gray-2">Page {{ filters.page }} of {{ totalPages }}</span>
-          <AppButton variant="secondary" size="sm" :disabled="filters.page >= lastPage" @click="goToPage(filters.page + 1)">
-            Next
-          </AppButton>
-        </nav>
+          <nav v-if="totalPages > 1" aria-label="Pagination" class="flex items-center justify-between gap-3">
+            <AppButton variant="secondary" size="sm" :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">
+              Previous
+            </AppButton>
+            <span class="text-sm text-gray-2">Page {{ filters.page }} of {{ totalPages }}</span>
+            <AppButton variant="secondary" size="sm" :disabled="filters.page >= lastPage" @click="goToPage(filters.page + 1)">
+              Next
+            </AppButton>
+          </nav>
+        </template>
       </template>
-    </template>
+    </div>
   </div>
 </template>
 
@@ -137,6 +139,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import NovelCover from '@/components/NovelCover.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { listStatus } from '@/domain/listState'
 import { errorStatus } from '@/api/adminUsers'
 import { listModeratedNovels, ModeratedNovel, ModeratedNovelPage } from '@/api/moderation'
 import { getApiErrorMessage } from '@/api/roleRequests'
@@ -165,6 +168,8 @@ const searchText = ref(filters.value.query)
 const result = ref<ModeratedNovelPage | null>(null)
 const isLoading = ref(false)
 const errorMessage = ref('')
+const region = ref<HTMLElement | null>(null)
+const status = computed(() => listStatus({ loading: isLoading.value, error: errorMessage.value, items: result.value?.items }))
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let latestRequest = 0
@@ -229,6 +234,12 @@ function clearFilters (): void {
   clearTimeout(searchTimer)
   searchText.value = ''
   router.push({ query: novelFiltersToQuery(DEFAULT_NOVEL_FILTERS) })
+}
+
+/** Keeps focus on the results while they load again. */
+function retry (): void {
+  region.value?.focus()
+  loadNovels()
 }
 
 async function loadNovels (): Promise<void> {

@@ -1,39 +1,65 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  asList,
-  asPage,
   emptyListCopy,
   genreChoiceState,
+  listField,
   listStatus,
+  MalformedResponseError,
   pendingFirst,
-  pendingSummary
+  pendingSummary,
+  readList,
+  readObject,
+  readPage
 } from './listState'
 
-describe('asList', () => {
-  it('keeps arrays and turns anything else into an empty list', () => {
-    expect(asList([1, 2])).toEqual([1, 2])
-    expect(asList(null)).toEqual([])
-    expect(asList(undefined)).toEqual([])
-    expect(asList('')).toEqual([])
-    expect(asList({ items: [] })).toEqual([])
+describe('readList', () => {
+  it('reads an array, and no body as an empty list', () => {
+    expect(readList({ status: 200, data: [1, 2] })).toEqual([1, 2])
+    expect(readList({ status: 200, data: [] })).toEqual([])
+    expect(readList({ status: 200, data: null })).toEqual([])
+    expect(readList({ status: 204, data: '' })).toEqual([])
+  })
+
+  it.each(['', '<!doctype html><html></html>', { items: [] }, 5, true])('rejects the malformed body %j', (data) => {
+    expect(() => readList({ status: 200, data })).toThrow(MalformedResponseError)
   })
 })
 
-describe('asPage', () => {
-  it('fills in missing items', () => {
-    expect(asPage<{ items: number[] }>(null)).toEqual({ items: [] })
-    expect(asPage({ items: null } as unknown as { items: number[] })).toEqual({ items: [] })
+describe('readPage', () => {
+  const counted = (items: unknown[]) => ({ total: items.length, offset: 0 })
+
+  it('reads no body as an empty page with the defaults', () => {
+    expect(readPage({ status: 200, data: null }, counted)).toEqual({ items: [], total: 0, offset: 0 })
+    expect(readPage({ status: 204, data: '' }, () => ({}))).toEqual({ items: [] })
   })
 
-  it('keeps the other fields and a valid total', () => {
-    expect(asPage({ items: [1], total: 9, limit: 20 }, 'items')).toEqual({ items: [1], total: 9, limit: 20 })
+  it('keeps valid fields and fills in missing or invalid ones', () => {
+    expect(readPage({ data: { items: [1], total: 9, offset: 20, extra: 'x' } }, counted))
+      .toEqual({ items: [1], total: 9, offset: 20, extra: 'x' })
+    expect(readPage({ data: { items: [1, 2], total: null, offset: '3' } }, counted))
+      .toEqual({ items: [1, 2], total: 2, offset: 0 })
+    expect(readPage({ data: { items: [], total: -1 } }, counted).total).toBe(0)
   })
 
-  it('counts the items when a paged list has no usable total', () => {
-    expect(asPage({ items: [1, 2] } as { items: number[], total?: number }, 'items').total).toBe(2)
-    expect(asPage({ items: [], total: null } as unknown as { items: number[], total: number }, 'items').total).toBe(0)
-    expect(asPage({ items: [] } as { items: number[], total?: number }).total).toBeUndefined()
+  it.each(['', '<html></html>', [], {}, { items: null }, { items: 'x' }, 7])('rejects the malformed body %j', (data) => {
+    expect(() => readPage({ status: 200, data }, counted)).toThrow(MalformedResponseError)
+  })
+})
+
+describe('readObject and listField', () => {
+  it('requires an object', () => {
+    expect(readObject({ data: { id: 1 } })).toEqual({ id: 1 })
+    for (const data of [null, '', [], 'x']) {
+      expect(() => readObject({ data }, 'novel')).toThrow('unexpected novel')
+    }
+  })
+
+  it('reads a missing array field as empty and rejects any other non-array', () => {
+    expect(listField(undefined)).toEqual([])
+    expect(listField(null)).toEqual([])
+    expect(listField(['a'])).toEqual(['a'])
+    expect(() => listField('a')).toThrow(MalformedResponseError)
   })
 })
 
@@ -78,8 +104,15 @@ describe('emptyListCopy', () => {
       title: 'No users on this page',
       description: 'There are 3 matching users; this page is past the end of the list.'
     })
-    expect(emptyListCopy({ total: 1, filtered: false, noun: 'users', none }).description)
+    expect(emptyListCopy({ total: 1, filtered: true, noun: 'users', none }).description)
       .toBe('There is 1 matching user; this page is past the end of the list.')
+  })
+
+  it('does not speak of matches when no filters are set', () => {
+    expect(emptyListCopy({ total: 41, filtered: false, noun: 'novels', none }).description)
+      .toBe('There are 41 novels; this page is past the end of the list.')
+    expect(emptyListCopy({ total: 1, filtered: false, noun: 'novels', none }).description)
+      .toBe('There is 1 novel; this page is past the end of the list.')
   })
 })
 

@@ -305,6 +305,7 @@ import NovelCover from '@/components/NovelCover.vue'
 import NovelMetadataForm from '@/components/NovelMetadataForm.vue'
 import TakedownNotice from '@/components/TakedownNotice.vue'
 import {
+  chaptersAfterReorder,
   emptyNovelForm,
   isPublishedNovel,
   moveItem,
@@ -437,7 +438,7 @@ async function move (from: number, to: number): Promise<void> {
 
   try {
     const result = await reorderManuscriptChapters(novelId.value, next.map((chapter) => chapter.chapterId))
-    chapters.value = sortByDisplayOrder(result.items || next)
+    chapters.value = chaptersAfterReorder(result, next)
     announcement.value = `Moved “${moved.title}” to position ${to + 1}.`
   } catch (error) {
     chapters.value = previous

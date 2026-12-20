@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios'
 
 import { getNovelsApiUrl } from '../config/runtime'
-import { asPage } from '../domain/listState'
+import { readPage } from '../domain/listState'
 
 export type CompletionStatus = 'ongoing' | 'completed' | 'hiatus'
 
@@ -243,7 +243,7 @@ export async function listNovelChapters (novelId: string | number): Promise<Chap
   const response = await axios.get<ChapterList>(
     endpoint(`/novels/${encoded(novelId)}/chapters`)
   )
-  return asPage(response.data)
+  return readPage<PublishedChapter, object>(response, () => ({}))
 }
 
 export async function getNovelChapterContent (
@@ -296,17 +296,17 @@ export async function saveReadingProgress (
 
 export async function listNovels (params: CatalogParams = {}): Promise<NovelsPage> {
   const response = await axios.get<NovelsPage>(endpoint('/novels'), { params })
-  return asPage(response.data)
+  return readPage<Novel, { total: number }>(response, (items) => ({ total: items.length }))
 }
 
 export async function listGenres (): Promise<GenreList> {
   const response = await axios.get<GenreList>(endpoint('/genres'))
-  return asPage(response.data)
+  return readPage<Genre, object>(response, () => ({}))
 }
 
 export async function listManuscripts (params: ListNovelsParams = {}): Promise<NovelsPage> {
   const response = await axios.get<NovelsPage>(endpoint('/manuscripts'), { params })
-  return asPage(response.data)
+  return readPage<Novel, { total: number }>(response, (items) => ({ total: items.length }))
 }
 
 export async function createManuscript (input: CreateNovelInput): Promise<Novel> {
@@ -397,7 +397,7 @@ function chapterPath (novelId: string | number, chapterId?: string, suffix = '')
 
 export async function listManuscriptChapters (novelId: string | number): Promise<ManuscriptChapterList> {
   const response = await axios.get<ManuscriptChapterList>(chapterPath(novelId))
-  return asPage(response.data)
+  return readPage<ManuscriptChapter, object>(response, () => ({}))
 }
 
 /** Appends a chapter; without a title the service names it "Untitled chapter". */
@@ -415,7 +415,7 @@ export async function reorderManuscriptChapters (
   chapterIds: string[]
 ): Promise<ManuscriptChapterList> {
   const response = await axios.put<ManuscriptChapterList>(chapterPath(novelId, undefined, '/order'), { chapterIds })
-  return asPage(response.data)
+  return response.data
 }
 
 export async function getManuscriptChapter (
@@ -473,7 +473,7 @@ export async function listManuscriptChapterVersions (
   chapterId: string
 ): Promise<{ items: ChapterVersion[] }> {
   const response = await axios.get<{ items: ChapterVersion[] }>(chapterPath(novelId, chapterId, '/versions'))
-  return asPage(response.data)
+  return readPage<ChapterVersion, object>(response, () => ({}))
 }
 
 function getApiErrorMessage (error: unknown): string | undefined {

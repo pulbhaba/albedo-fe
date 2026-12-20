@@ -45,93 +45,96 @@
       </div>
     </form>
 
-    <LoadingState v-if="isLoading && !result?.items.length" label="Loading users…" />
+    <div ref="region" tabindex="-1" class="space-y-6 focus:outline-none">
+      <LoadingState v-if="status === 'loading'" label="Loading users…" />
 
-    <AppAlert v-else-if="errorMessage" tone="error" title="Could not load users">
-      {{ errorMessage }}
-      <template #actions>
-        <AppButton variant="secondary" size="sm" @click="loadUsers">Try again</AppButton>
-      </template>
-    </AppAlert>
-
-    <template v-else-if="result">
-      <EmptyState
-        v-if="result.items.length === 0"
-        :icon="hasFilters ? 'search' : 'users'"
-        :title="emptyTitle"
-        :description="emptyDescription"
-      >
-        <template v-if="pastEnd">
-          <AppButton variant="secondary" @click="goToPage(1)">Go to first page</AppButton>
-          <AppButton variant="secondary" @click="goToPage(totalPages)">Go to last page</AppButton>
+      <AppAlert v-else-if="status === 'error'" tone="error" title="Could not load users">
+        {{ errorMessage }}
+        <template #actions>
+          <AppButton variant="secondary" size="sm" @click="retry">Try again</AppButton>
         </template>
-        <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">Clear filters</AppButton>
-      </EmptyState>
+      </AppAlert>
 
-      <template v-else>
-        <p class="text-sm text-gray-2" aria-live="polite">
-          Showing {{ range.from }}–{{ range.to }} of {{ result.total }}
-          <AppSpinner v-if="isLoading" size="sm" label="Updating…" class="ml-2 align-middle" />
-        </p>
-
-        <!-- Wide screens: table -->
-        <div class="hidden overflow-x-auto rounded-lg border border-black-4 bg-black-2 shadow-sm md:block">
-          <table class="min-w-full divide-y divide-black-4">
-            <thead class="bg-black-3">
-              <tr>
-                <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">User</th>
-                <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Email</th>
-                <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Roles and state</th>
-                <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2"><span class="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-black-4">
-              <tr v-for="user in result.items" :key="user.id" class="hover:bg-black-3/60">
-                <td class="px-5 py-4 align-top">
-                  <router-link :to="detailLink(user)" class="font-medium text-gray-1 hover:text-blue-3">
-                    {{ user.username }}
-                  </router-link>
-                  <p v-if="userDisplayName(user)" class="mt-1 text-sm text-gray-2">{{ userDisplayName(user) }}</p>
-                </td>
-                <td class="px-5 py-4 align-top text-sm text-gray-2">{{ user.emailAddress || '—' }}</td>
-                <td class="px-5 py-4 align-top"><UserBadges :user="user" /></td>
-                <td class="px-5 py-4 text-right align-top">
-                  <AppButton :to="detailLink(user)" variant="secondary" size="sm">
-                    Manage<span class="sr-only"> {{ user.username }}</span>
-                  </AppButton>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Narrow screens: cards -->
-        <ul class="space-y-3 md:hidden">
-          <li v-for="user in result.items" :key="user.id">
-            <AppCard :to="detailLink(user)" :padded="false" class="p-4">
-              <p class="font-medium text-gray-1">{{ user.username }}</p>
-              <p v-if="userDisplayName(user)" class="text-sm text-gray-2">{{ userDisplayName(user) }}</p>
-              <p v-if="user.emailAddress" class="mt-1 break-all text-sm text-gray-2">{{ user.emailAddress }}</p>
-              <UserBadges :user="user" class="mt-3" />
-            </AppCard>
-          </li>
-        </ul>
-
-        <nav
-          v-if="totalPages > 1"
-          aria-label="Pagination"
-          class="flex items-center justify-between gap-3"
+      <template v-else-if="result">
+        <EmptyState
+          v-if="status === 'empty'"
+          role="status"
+          :icon="hasFilters ? 'search' : 'users'"
+          :title="emptyTitle"
+          :description="emptyDescription"
         >
-          <AppButton variant="secondary" size="sm" :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">
-            Previous
-          </AppButton>
-          <span class="text-sm text-gray-2">Page {{ filters.page }} of {{ totalPages }}</span>
-          <AppButton variant="secondary" size="sm" :disabled="filters.page >= totalPages" @click="goToPage(filters.page + 1)">
-            Next
-          </AppButton>
-        </nav>
+          <template v-if="pastEnd">
+            <AppButton variant="secondary" @click="goToPage(1)">Go to first page</AppButton>
+            <AppButton variant="secondary" @click="goToPage(totalPages)">Go to last page</AppButton>
+          </template>
+          <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">Clear filters</AppButton>
+        </EmptyState>
+
+        <template v-else>
+          <p class="text-sm text-gray-2" aria-live="polite">
+            Showing {{ range.from }}–{{ range.to }} of {{ result.total }}
+            <AppSpinner v-if="isLoading" size="sm" label="Updating…" class="ml-2 align-middle" />
+          </p>
+
+          <!-- Wide screens: table -->
+          <div class="hidden overflow-x-auto rounded-lg border border-black-4 bg-black-2 shadow-sm md:block">
+            <table class="min-w-full divide-y divide-black-4">
+              <thead class="bg-black-3">
+                <tr>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">User</th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Email</th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Roles and state</th>
+                  <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-black-4">
+                <tr v-for="user in result.items" :key="user.id" class="hover:bg-black-3/60">
+                  <td class="px-5 py-4 align-top">
+                    <router-link :to="detailLink(user)" class="font-medium text-gray-1 hover:text-blue-3">
+                      {{ user.username }}
+                    </router-link>
+                    <p v-if="userDisplayName(user)" class="mt-1 text-sm text-gray-2">{{ userDisplayName(user) }}</p>
+                  </td>
+                  <td class="px-5 py-4 align-top text-sm text-gray-2">{{ user.emailAddress || '—' }}</td>
+                  <td class="px-5 py-4 align-top"><UserBadges :user="user" /></td>
+                  <td class="px-5 py-4 text-right align-top">
+                    <AppButton :to="detailLink(user)" variant="secondary" size="sm">
+                      Manage<span class="sr-only"> {{ user.username }}</span>
+                    </AppButton>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Narrow screens: cards -->
+          <ul class="space-y-3 md:hidden">
+            <li v-for="user in result.items" :key="user.id">
+              <AppCard :to="detailLink(user)" :padded="false" class="p-4">
+                <p class="font-medium text-gray-1">{{ user.username }}</p>
+                <p v-if="userDisplayName(user)" class="text-sm text-gray-2">{{ userDisplayName(user) }}</p>
+                <p v-if="user.emailAddress" class="mt-1 break-all text-sm text-gray-2">{{ user.emailAddress }}</p>
+                <UserBadges :user="user" class="mt-3" />
+              </AppCard>
+            </li>
+          </ul>
+
+          <nav
+            v-if="totalPages > 1"
+            aria-label="Pagination"
+            class="flex items-center justify-between gap-3"
+          >
+            <AppButton variant="secondary" size="sm" :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">
+              Previous
+            </AppButton>
+            <span class="text-sm text-gray-2">Page {{ filters.page }} of {{ totalPages }}</span>
+            <AppButton variant="secondary" size="sm" :disabled="filters.page >= totalPages" @click="goToPage(filters.page + 1)">
+              Next
+            </AppButton>
+          </nav>
+        </template>
       </template>
-    </template>
+    </div>
   </div>
 </template>
 
@@ -146,6 +149,7 @@ import AppSpinner from '@/components/AppSpinner.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { listStatus } from '@/domain/listState'
 import { AdminUser, AdminUserPage, errorStatus, listAdminUsers } from '@/api/adminUsers'
 import { getApiErrorMessage } from '@/api/roleRequests'
 import {
@@ -173,6 +177,8 @@ const searchText = ref(filters.value.query)
 const result = ref<AdminUserPage | null>(null)
 const isLoading = ref(false)
 const errorMessage = ref('')
+const region = ref<HTMLElement | null>(null)
+const status = computed(() => listStatus({ loading: isLoading.value, error: errorMessage.value, items: result.value?.items }))
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let latestRequest = 0
@@ -234,6 +240,12 @@ function clearFilters (): void {
   clearTimeout(searchTimer)
   searchText.value = ''
   router.push({ query: filtersToQuery(DEFAULT_FILTERS) })
+}
+
+/** Keeps focus on the results while they load again. */
+function retry (): void {
+  region.value?.focus()
+  loadUsers()
 }
 
 async function loadUsers (): Promise<void> {

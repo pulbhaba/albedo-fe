@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 import { getAuthApiUrl } from '../config/runtime'
-import { asList } from '../domain/listState'
+import { readList } from '../domain/listState'
 
 export type RoleRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
@@ -66,7 +66,7 @@ export async function createEditorRoleRequest (evidence: string): Promise<RoleRe
 
 export async function listMyRoleRequests (): Promise<RoleRequest[]> {
   const response = await axios.get<RoleRequest[]>(endpoint('/user/role-requests/me'))
-  return asList(response.data)
+  return readList<RoleRequest>(response)
 }
 
 export async function listPromotionRequests (status?: RoleRequestStatus): Promise<RoleRequest[]> {
@@ -74,7 +74,7 @@ export async function listPromotionRequests (status?: RoleRequestStatus): Promis
     params: status ? { status } : undefined
   })
 
-  return asList(response.data)
+  return readList<RoleRequest>(response)
 }
 
 export async function approvePromotionRequest (requestId: string | number, reason: string): Promise<RoleRequest> {
