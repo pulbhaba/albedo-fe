@@ -13,43 +13,43 @@
             :to="{ name: 'Novel', params: { novelId } }"
             class="min-w-0 flex-1 truncate rounded text-sm font-medium hover:underline"
           >
-            <span aria-hidden="true">← </span>{{ novel?.title || content?.novelTitle || 'Back to novel' }}
+            <span aria-hidden="true">← </span>{{ novel?.title || content?.novelTitle || $t('reader.backToNovel') }}
           </router-link>
           <button type="button" :class="toolbarButton" :aria-expanded="drawer === 'toc' ? 'true' : 'false'" aria-controls="reader-drawer" @click="openDrawer('toc')">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>
-            <span class="hidden sm:inline">Contents</span><span class="sr-only sm:hidden">Contents</span>
+            <span class="hidden sm:inline">{{ $t('reader.contents') }}</span><span class="sr-only sm:hidden">{{ $t('reader.contents') }}</span>
           </button>
           <button type="button" :class="toolbarButton" :aria-expanded="drawer === 'settings' ? 'true' : 'false'" aria-controls="reader-drawer" @click="openDrawer('settings')">
-            <span class="font-serif text-base leading-none" aria-hidden="true">Aa</span>
-            <span class="hidden sm:inline">Reader settings</span><span class="sr-only sm:hidden">Reader settings</span>
+            <span class="font-serif text-base leading-none" aria-hidden="true">{{ $t('reader.settingsIcon') }}</span>
+            <span class="hidden sm:inline">{{ $t('reader.settings') }}</span><span class="sr-only sm:hidden">{{ $t('reader.settings') }}</span>
           </button>
         </div>
       </div>
 
       <div class="px-4 pb-16 pt-8">
         <div v-if="chapterLoading && !content" class="mx-auto animate-pulse space-y-4" :style="{ maxWidth: columnWidth }" aria-busy="true">
-          <span class="sr-only" role="status">Loading chapter…</span>
+          <span class="sr-only" role="status">{{ $t('reader.loadingChapter') }}</span>
           <div class="h-4 w-24 rounded" :style="{ background: 'var(--reader-surface)' }" />
           <div class="h-8 w-2/3 rounded" :style="{ background: 'var(--reader-surface)' }" />
           <div v-for="line in 8" :key="line" class="h-4 rounded" :style="{ background: 'var(--reader-surface)', width: `${70 + (line * 37) % 30}%` }" />
         </div>
 
         <div v-else-if="notFound" class="mx-auto max-w-xl space-y-4 py-10 text-center">
-          <h1 class="text-2xl font-semibold">Chapter not available</h1>
+          <h1 class="text-2xl font-semibold">{{ $t('reader.notFoundTitle') }}</h1>
           <p :style="{ color: 'var(--reader-muted)' }">
-            This chapter does not exist or is not published. It may have been unpublished by its author.
+            {{ $t('reader.notFoundDescription') }}
           </p>
           <div class="flex flex-wrap justify-center gap-2">
-            <AppButton v-if="novel" :to="{ name: 'Novel', params: { novelId } }">Open the table of contents</AppButton>
-            <AppButton v-else :to="{ name: 'Novels' }">Browse novels</AppButton>
+            <AppButton v-if="novel" :to="{ name: 'Novel', params: { novelId } }">{{ $t('reader.openContents') }}</AppButton>
+            <AppButton v-else :to="{ name: 'Novels' }">{{ $t('common.browseNovels') }}</AppButton>
           </div>
         </div>
 
         <div v-else-if="errorMessage" class="mx-auto" :style="{ maxWidth: columnWidth }">
-          <AppAlert tone="error" title="Unable to load this chapter">
+          <AppAlert tone="error" :title="$t('reader.loadFailedTitle')">
             {{ errorMessage }}
             <template #actions>
-              <AppButton variant="danger" size="sm" @click="retry">Try again</AppButton>
+              <AppButton variant="danger" size="sm" @click="retry">{{ $t('common.tryAgain') }}</AppButton>
             </template>
           </AppAlert>
         </div>
@@ -62,21 +62,21 @@
         >
           <header class="mb-8">
             <p class="text-sm font-medium uppercase tracking-wider" :style="{ color: 'var(--reader-muted)' }">
-              Chapter {{ position.number }}<span class="normal-case tracking-normal"> of {{ position.total }}</span>
+              {{ $t('reader.chapterOf', { number: position.number, total: position.total }) }}
             </p>
             <h1 ref="heading" tabindex="-1" class="mt-1 text-2xl font-semibold leading-tight outline-none sm:text-3xl" :style="{ fontFamily: fontCss }">
               {{ chapterTitle }}
             </h1>
           </header>
 
-          <ChapterNav class="mb-10" :novel-id="novelId" :position="position" label="Chapter navigation, top" />
+          <ChapterNav class="mb-10" :novel-id="novelId" :position="position" :label="$t('reader.navTop')" />
 
           <div
             class="chapter-body"
             :style="{ fontFamily: fontCss, fontSize: `${settings.fontSize}px`, lineHeight: String(lineHeight) }"
           >
             <p v-for="(paragraph, index) in paragraphs" :key="index" class="mb-[1em] whitespace-pre-line">{{ paragraph }}</p>
-            <p v-if="!paragraphs.length" :style="{ color: 'var(--reader-muted)' }">This chapter has no text.</p>
+            <p v-if="!paragraphs.length" :style="{ color: 'var(--reader-muted)' }">{{ $t('reader.noText') }}</p>
           </div>
 
           <div
@@ -85,17 +85,17 @@
             :style="{ borderColor: 'var(--reader-border)', background: 'var(--reader-surface)' }"
             role="status"
           >
-            <p class="font-semibold">End of published chapters — check back soon</p>
+            <p class="font-semibold">{{ $t('reader.endTitle') }}</p>
             <p class="mt-1 text-sm" :style="{ color: 'var(--reader-muted)' }">
-              You are caught up with chapter {{ position.number }}.
-              <template v-if="novel?.completionStatus === 'completed'">This novel is complete.</template>
+              {{ $t('reader.caughtUp', { number: position.number }) }}
+              <template v-if="novel?.completionStatus === 'completed'">{{ $t('reader.complete') }}</template>
             </p>
           </div>
 
-          <ChapterNav class="mt-10" :novel-id="novelId" :position="position" label="Chapter navigation, bottom" />
+          <ChapterNav class="mt-10" :novel-id="novelId" :position="position" :label="$t('reader.navBottom')" />
 
           <p class="mt-6 hidden text-center text-xs sm:block" :style="{ color: 'var(--reader-muted)' }">
-            Tip: use the ← and → keys to move between chapters.
+            {{ $t('reader.keyboardTip') }}
           </p>
         </article>
       </div>
@@ -110,28 +110,28 @@
       :style="{ ...themeVars, background: 'var(--reader-bg)', color: 'var(--reader-text)', borderColor: 'var(--reader-border)' }"
       role="dialog"
       aria-modal="true"
-      :aria-label="drawer === 'toc' ? 'Table of contents' : 'Reader settings'"
+      :aria-label="drawer === 'toc' ? $t('novelPage.tableOfContents') : $t('reader.settings')"
       tabindex="-1"
       @keydown.esc.stop="closeDrawer"
       @keydown.tab="keepFocusInDrawer"
     >
       <div class="flex items-center justify-between border-b px-4 py-3" :style="{ borderColor: 'var(--reader-border)' }">
-        <h2 class="font-semibold">{{ drawer === 'toc' ? 'Table of contents' : 'Reader settings' }}</h2>
+        <h2 class="font-semibold">{{ drawer === 'toc' ? $t('novelPage.tableOfContents') : $t('reader.settings') }}</h2>
         <button type="button" :class="toolbarButton" @click="closeDrawer">
-          <span class="sr-only">Close</span>
+          <span class="sr-only">{{ $t('common.close') }}</span>
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
       <div class="flex-1 overflow-y-auto p-3">
         <div v-if="drawer === 'toc' && !chapters.length" ref="tocStatus" tabindex="-1" class="px-3 py-2 text-sm focus:outline-none" :style="{ color: 'var(--reader-muted)' }">
-          <p v-if="novelLoading" role="status">Loading the table of contents…</p>
+          <p v-if="novelLoading" role="status">{{ $t('reader.loadingContents') }}</p>
           <template v-else-if="tocFailed">
-            <p role="alert">The table of contents could not be loaded.</p>
+            <p role="alert">{{ $t('reader.contentsFailed') }}</p>
             <button type="button" class="mt-3 rounded-md border px-3 py-1.5 font-medium hover:bg-[color:var(--reader-surface)]" :style="{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }" @click="retryContents">
-              Try again
+              {{ $t('common.tryAgain') }}
             </button>
           </template>
-          <p v-else>No chapters are published yet.</p>
+          <p v-else>{{ $t('reader.noChapters') }}</p>
         </div>
         <ChapterList
           v-else-if="drawer === 'toc'"
@@ -151,6 +151,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
@@ -188,11 +189,13 @@ import {
   scrollTopFor,
   splitParagraphs
 } from '@/domain/reader'
+import { pageTitle } from '@/i18n'
 
 type Drawer = 'toc' | 'settings' | null
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const novel = ref<Novel | null>(null)
 const chapters = ref<PublishedChapter[]>([])
@@ -226,7 +229,7 @@ let userActive = false
 const novelId = computed(() => String(route.params.novelId || ''))
 const chapterId = computed(() => String(route.params.chapterId || ''))
 const position = computed(() => content.value ? chapterNavigation(content.value) : null)
-const chapterTitle = computed(() => content.value?.title || 'Untitled chapter')
+const chapterTitle = computed(() => content.value?.title || t('reader.untitledChapter'))
 const paragraphs = computed(() => splitParagraphs(content.value?.body))
 const themeVars = computed(() => readerThemeVars(settings.value.theme))
 const fontCss = computed(() => READER_FONTS[settings.value.fontFamily].css)
@@ -318,7 +321,10 @@ async function loadChapter (): Promise<void> {
     }
 
     content.value = loadedContent
-    document.title = `${loadedContent.title || 'Untitled chapter'} · ${loadedContent.novelTitle || 'Novel'} · Siththara`
+    pageTitle.value = t('reader.pageTitle', {
+      chapter: loadedContent.title || t('reader.untitledChapter'),
+      novel: loadedContent.novelTitle || t('routes.novel')
+    })
     const plan = openingPlan(saved, loadedContent.chapterId)
 
     await nextTick()

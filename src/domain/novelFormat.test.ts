@@ -6,10 +6,11 @@ import {
   coverFallback,
   formatDate,
   genreName,
-  pluralize,
+  countLabel,
   relativeTime,
   safeCoverUrl
 } from './novelFormat'
+import { setLocale } from '@/i18n'
 
 const NOW = new Date('2026-12-20T12:00:00Z')
 
@@ -27,9 +28,22 @@ describe('novel formatting', () => {
     expect(genreName('slice-of-life')).toBe('Slice of life')
   })
 
-  it('pluralizes counts', () => {
-    expect(pluralize(1, 'chapter')).toBe('1 chapter')
-    expect(pluralize(3, 'library', 'libraries')).toBe('3 libraries')
+  it('counts with plural forms and grouped digits', () => {
+    expect(countLabel('chapters', 1)).toBe('1 chapter')
+    expect(countLabel('chapters', 0)).toBe('0 chapters')
+    expect(countLabel('chapters', 1234)).toBe('1,234 chapters')
+  })
+
+  it('follows the selected language', () => {
+    setLocale('si')
+    try {
+      expect(countLabel('chapters', 3)).toBe('පරිච්ඡේද 3')
+      expect(completionStatusLabel('completed')).toBe('සම්පූර්ණයි')
+      expect(relativeTime('2026-12-20T11:59:30Z', NOW)).toBe('දැන්')
+      expect(formatDate('2026-12-20T12:00:00Z')).not.toMatch(/Dec/)
+    } finally {
+      setLocale('en')
+    }
   })
 
   it('describes times relative to now', () => {

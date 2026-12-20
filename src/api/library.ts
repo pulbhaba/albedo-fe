@@ -2,6 +2,8 @@ import axios, { AxiosError } from 'axios'
 
 import { getNovelsApiUrl } from '../config/runtime'
 import { readPage } from '../domain/listState'
+import { t } from '../i18n'
+import { errorMessageFor } from '../i18n/serverErrors'
 import type { Novel, ReadingProgress } from './novels'
 
 /** The last published chapter of a novel; its `number` is the published chapter count. */
@@ -53,29 +55,23 @@ export async function removeFromLibrary (novelId: string | number): Promise<void
   await axios.delete(favoritePath(novelId))
 }
 
-export function getLibraryApiError (error: unknown, fallbackMessage = 'Could not load your library.'): string {
+export function getLibraryApiError (error: unknown, fallbackKey = 'library.errors.load'): string {
   if ((error as AxiosError | undefined)?.response?.status === 403) {
-    return 'You do not have permission to view your library.'
+    return t('library.errors.forbidden')
   }
 
-  return getErrorMessage(error, fallbackMessage)
+  return getErrorMessage(error, fallbackKey)
 }
 
-export function getLibraryRemovalError (error: unknown, fallbackMessage = 'Could not remove this novel from your library.'): string {
-  return getErrorMessage(error, fallbackMessage)
+export function getLibraryRemovalError (error: unknown, fallbackKey = 'library.errors.remove'): string {
+  return getErrorMessage(error, fallbackKey)
 }
 
-export function getLibraryAddError (error: unknown, fallbackMessage = 'Could not add this novel to your library.'): string {
-  return getErrorMessage(error, fallbackMessage)
+export function getLibraryAddError (error: unknown, fallbackKey = 'library.errors.add'): string {
+  return getErrorMessage(error, fallbackKey)
 }
 
-function getErrorMessage (error: unknown, fallbackMessage: string): string {
-  if (!axios.isAxiosError(error)) {
-    return error instanceof Error ? error.message : fallbackMessage
-  }
-
-  const responseData = error.response?.data
-  return typeof responseData === 'object' && responseData !== null && 'message' in responseData
-    ? String(responseData.message)
-    : error.message || fallbackMessage
+/** A localised message for a failed library request; the service text is not shown. */
+function getErrorMessage (error: unknown, fallbackKey: string): string {
+  return errorMessageFor(error, fallbackKey)
 }

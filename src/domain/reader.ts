@@ -119,7 +119,6 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
 }
 
 export interface ReaderThemeColors {
-  label: string
   background: string
   text: string
   muted: string
@@ -129,9 +128,9 @@ export interface ReaderThemeColors {
 }
 
 export const READER_THEMES: Record<ReaderTheme, ReaderThemeColors> = {
-  dark: { label: 'Dark', background: '#1A1A1C', text: '#E5E7EB', muted: '#9CA3AF', border: '#2E2E33', surface: '#222224' },
-  light: { label: 'Light', background: '#FBFBF9', text: '#1F2328', muted: '#5B6169', border: '#E2E2DE', surface: '#F1F1EE' },
-  sepia: { label: 'Sepia', background: '#F4ECD8', text: '#3B2F1E', muted: '#6E5C43', border: '#DCCDAA', surface: '#EBE0C5' }
+  dark: { background: '#1A1A1C', text: '#E5E7EB', muted: '#9CA3AF', border: '#2E2E33', surface: '#222224' },
+  light: { background: '#FBFBF9', text: '#1F2328', muted: '#5B6169', border: '#E2E2DE', surface: '#F1F1EE' },
+  sepia: { background: '#F4ECD8', text: '#3B2F1E', muted: '#6E5C43', border: '#DCCDAA', surface: '#EBE0C5' }
 }
 
 /** CSS custom properties for a theme, used by the reader and its panels. */
@@ -146,22 +145,22 @@ export function readerThemeVars (theme: ReaderTheme): Record<string, string> {
   }
 }
 
-export const READER_FONTS: Record<ReaderFontFamily, { label: string, css: string }> = {
-  serif: { label: 'Serif', css: 'Georgia, Cambria, "Times New Roman", Times, serif' },
-  sans: { label: 'Sans', css: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif' }
+export const READER_FONTS: Record<ReaderFontFamily, { css: string }> = {
+  serif: { css: 'Georgia, Cambria, "Times New Roman", Times, serif' },
+  sans: { css: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif' }
 }
 
-export const READER_LINE_SPACING: Record<ReaderLineSpacing, { label: string, value: number }> = {
-  compact: { label: 'Compact', value: 1.5 },
-  normal: { label: 'Normal', value: 1.75 },
-  relaxed: { label: 'Relaxed', value: 2 }
+export const READER_LINE_SPACING: Record<ReaderLineSpacing, { value: number }> = {
+  compact: { value: 1.5 },
+  normal: { value: 1.75 },
+  relaxed: { value: 2 }
 }
 
 /** Text column widths; all within a comfortable 60–80 characters per line. */
-export const READER_WIDTHS: Record<ReaderWidth, { label: string, value: string }> = {
-  narrow: { label: 'Narrow', value: '60ch' },
-  medium: { label: 'Medium', value: '70ch' },
-  wide: { label: 'Wide', value: '80ch' }
+export const READER_WIDTHS: Record<ReaderWidth, { value: string }> = {
+  narrow: { value: '60ch' },
+  medium: { value: '70ch' },
+  wide: { value: '80ch' }
 }
 
 function oneOf<T extends string> (value: unknown, options: Record<T, unknown>, fallback: T): T {

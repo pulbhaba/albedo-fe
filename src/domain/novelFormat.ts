@@ -1,17 +1,16 @@
 import type { CompletionStatus, Genre, Novel } from '@/api/novels'
+import { intlLocale, t } from '@/i18n'
+import { formatNumber, formatRelativeTime } from '@/i18n/format'
 
-const STATUS_LABELS: Record<CompletionStatus, string> = {
-  ongoing: 'Ongoing',
-  completed: 'Completed',
-  hiatus: 'On hiatus'
-}
+export const COMPLETION_STATUSES: readonly CompletionStatus[] = ['ongoing', 'completed', 'hiatus']
 
 export function completionStatusLabel (status?: string | null): string {
-  return STATUS_LABELS[status as CompletionStatus] || STATUS_LABELS.ongoing
+  const known = COMPLETION_STATUSES.includes(status as CompletionStatus) ? status : 'ongoing'
+  return t(`novel.status.${known}`)
 }
 
 export function authorLabel (novel: Pick<Novel, 'authorName' | 'authorId'>): string {
-  return novel.authorName?.trim() || novel.authorId || 'Unknown author'
+  return novel.authorName?.trim() || novel.authorId || t('novel.unknownAuthor')
 }
 
 /** Genre name from the genre list, else the slug in words ("slice-of-life" → "Slice of life"). */
@@ -26,8 +25,17 @@ export function genreName (slug: string, genres: readonly Genre[] = []): string 
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : slug
 }
 
+/** English-only count; being replaced by `countLabel` as pages are localised. */
 export function pluralize (count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`
+}
+
+/**
+ * A count with its noun in the current language, such as "3 chapters", from a
+ * plural message under `counts.<key>` ("{count} chapter | {count} chapters").
+ */
+export function countLabel (key: string, count: number): string {
+  return t(`counts.${key}`, { count: formatNumber(count) }, count)
 }
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -54,21 +62,19 @@ export function relativeTime (value?: string | null, now: Date = new Date()): st
   const seconds = Math.round((time - now.getTime()) / 1000)
 
   if (Math.abs(seconds) < 60) {
-    return 'just now'
+    return t('time.justNow')
   }
-
-  const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 
   for (const [unit, size] of UNITS) {
     if (Math.abs(seconds) >= size) {
-      return format.format(Math.round(seconds / size), unit)
+      return formatRelativeTime(Math.round(seconds / size), unit)
     }
   }
 
-  return 'just now'
+  return t('time.justNow')
 }
 
-/** Calendar date such as "Dec 20, 2026"; "" for missing or invalid input. */
+/** Calendar date such as "Dec 20, 2026" in the current language; "" for missing or invalid input. */
 export function formatDate (value?: string | null): string {
   if (!value) {
     return ''
@@ -77,7 +83,7 @@ export function formatDate (value?: string | null): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? ''
-    : date.toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' })
+    : date.toLocaleDateString(intlLocale(), { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 /** Stable small hash of a string, for picking fallback cover colours. */

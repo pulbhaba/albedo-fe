@@ -1,61 +1,61 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      eyebrow="Catalog"
-      title="Novels"
-      description="Serial fiction from Siththara writers. New chapters appear as soon as they are published."
+      :eyebrow="$t('catalog.eyebrow')"
+      :title="$t('catalog.title')"
+      :description="$t('catalog.description')"
     />
 
     <form class="grid gap-3 rounded-lg border border-black-4 bg-black-2 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]" role="search" @submit.prevent="applySearchNow">
       <div class="sm:col-span-2 lg:col-span-1">
-        <label for="catalog-search" class="block text-sm font-medium text-gray-2">Search</label>
+        <label for="catalog-search" class="block text-sm font-medium text-gray-2">{{ $t('catalog.search') }}</label>
         <input
           id="catalog-search"
           v-model="searchText"
           type="search"
           :maxlength="MAX_SEARCH_LENGTH"
-          placeholder="Title, author, or tag"
+          :placeholder="$t('catalog.searchPlaceholder')"
           class="mt-1 w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1 placeholder:text-gray-2/70"
           @keydown.enter.prevent="applySearchNow"
         >
       </div>
 
       <div v-if="showGenreFilter">
-        <label for="catalog-genre" class="block text-sm font-medium text-gray-2">Genre</label>
+        <label for="catalog-genre" class="block text-sm font-medium text-gray-2">{{ $t('catalog.genre') }}</label>
         <select
           id="catalog-genre"
           :value="filters.genre"
           class="mt-1 w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1"
           @change="updateFilters({ genre: ($event.target as HTMLSelectElement).value })"
         >
-          <option value="">All genres</option>
+          <option value="">{{ $t('catalog.allGenres') }}</option>
           <option v-if="filters.genre && !genreKnown" :value="filters.genre">{{ genres.nameFor(filters.genre) }}</option>
           <option v-for="genre in genres.items" :key="genre.slug" :value="genre.slug">{{ genre.name }}</option>
         </select>
       </div>
 
       <div>
-        <label for="catalog-status" class="block text-sm font-medium text-gray-2">Status</label>
+        <label for="catalog-status" class="block text-sm font-medium text-gray-2">{{ $t('catalog.status') }}</label>
         <select
           id="catalog-status"
           :value="filters.status"
           class="mt-1 w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1"
           @change="updateFilters({ status: ($event.target as HTMLSelectElement).value as CatalogFilters['status'] })"
         >
-          <option value="">Any status</option>
-          <option v-for="option in STATUS_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+          <option value="">{{ $t('catalog.anyStatus') }}</option>
+          <option v-for="status in STATUS_OPTIONS" :key="status" :value="status">{{ completionStatusLabel(status) }}</option>
         </select>
       </div>
 
       <div>
-        <label for="catalog-sort" class="block text-sm font-medium text-gray-2">Sort by</label>
+        <label for="catalog-sort" class="block text-sm font-medium text-gray-2">{{ $t('catalog.sortBy') }}</label>
         <select
           id="catalog-sort"
           :value="filters.sort"
           class="mt-1 w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1"
           @change="updateFilters({ sort: ($event.target as HTMLSelectElement).value as CatalogSort })"
         >
-          <option v-for="option in SORT_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+          <option v-for="sort in SORT_OPTIONS" :key="sort" :value="sort">{{ $t(`catalog.sort.${sort}`) }}</option>
         </select>
       </div>
     </form>
@@ -64,17 +64,17 @@
       <p aria-live="polite">
         <template v-if="result && !isLoading">{{ resultSummary }}</template>
       </p>
-      <AppButton v-if="hasActiveFilters(filters) && !isEmptyResult" variant="ghost" size="sm" @click="clearFilters">Clear filters</AppButton>
+      <AppButton v-if="hasActiveFilters(filters) && !isEmptyResult" variant="ghost" size="sm" @click="clearFilters">{{ $t('catalog.clearFilters') }}</AppButton>
     </div>
 
-    <ul v-if="isLoading" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Loading novels" aria-busy="true">
+    <ul v-if="isLoading" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" :aria-label="$t('catalog.loading')" aria-busy="true">
       <li v-for="index in 12" :key="index"><NovelCardSkeleton /></li>
     </ul>
 
-    <AppAlert v-else-if="errorMessage" tone="error" title="Unable to load novels">
+    <AppAlert v-else-if="errorMessage" tone="error" :title="$t('catalog.loadFailedTitle')">
       {{ errorMessage }}
       <template #actions>
-        <AppButton variant="danger" size="sm" @click="loadNovels">Try again</AppButton>
+        <AppButton variant="danger" size="sm" @click="loadNovels">{{ $t('common.tryAgain') }}</AppButton>
       </template>
     </AppAlert>
 
@@ -84,24 +84,24 @@
       :title="emptyCopy.title"
       :description="emptyCopy.description"
     >
-      <AppButton v-if="total > 0 || (filters.page > 1 && !hasActiveFilters(filters))" variant="secondary" @click="goToPage(1)">Back to the first page</AppButton>
-      <AppButton v-else-if="hasActiveFilters(filters)" variant="secondary" @click="clearFilters">Clear filters</AppButton>
+      <AppButton v-if="total > 0 || (filters.page > 1 && !hasActiveFilters(filters))" variant="secondary" @click="goToPage(1)">{{ $t('catalog.firstPage') }}</AppButton>
+      <AppButton v-else-if="hasActiveFilters(filters)" variant="secondary" @click="clearFilters">{{ $t('catalog.clearFilters') }}</AppButton>
     </EmptyState>
 
     <template v-else-if="result">
-      <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Novels">
+      <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" :aria-label="$t('catalog.title')">
         <li v-for="novel in result.items" :key="novel.id">
           <NovelCard :novel="novel" />
         </li>
       </ul>
 
-      <nav v-if="totalPages > 1" class="flex items-center justify-center gap-3" aria-label="Catalog pages">
+      <nav v-if="totalPages > 1" class="flex items-center justify-center gap-3" :aria-label="$t('catalog.pages')">
         <AppButton variant="secondary" size="sm" :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">
-          Previous
+          {{ $t('common.previous') }}
         </AppButton>
-        <span class="text-sm text-gray-2">Page {{ filters.page }} of {{ totalPages }}</span>
+        <span class="text-sm text-gray-2">{{ $t('common.pageOf', { page: formatNumber(filters.page), total: formatNumber(totalPages) }) }}</span>
         <AppButton variant="secondary" size="sm" :disabled="filters.page >= totalPages" @click="goToPage(filters.page + 1)">
-          Next
+          {{ $t('common.next') }}
         </AppButton>
       </nav>
     </template>
@@ -133,7 +133,10 @@ import {
   STATUS_OPTIONS
 } from '@/domain/catalog'
 import { emptyListCopy } from '@/domain/listState'
-import { pluralize } from '@/domain/novelFormat'
+import { completionStatusLabel, countLabel } from '@/domain/novelFormat'
+import { t } from '@/i18n'
+import { formatNumber } from '@/i18n/format'
+import { httpStatus, serverField } from '@/i18n/serverErrors'
 import { useGenresStore } from '@/store/genres'
 
 const SEARCH_DELAY_MS = 300
@@ -157,7 +160,7 @@ let writtenSearch: string | null = null
 const genreKnown = computed(() => genres.items.some((genre) => genre.slug === filters.value.genre))
 const total = computed(() => result.value?.total ?? result.value?.items.length ?? 0)
 const totalPages = computed(() => catalogPageCount(total.value))
-const resultSummary = computed(() => pluralize(total.value, 'novel'))
+const resultSummary = computed(() => countLabel('novels', total.value))
 
 const isEmptyResult = computed(() => Boolean(result.value && !result.value.items.length))
 // An empty genre list leaves nothing to choose; keep the filter while a genre
@@ -168,10 +171,10 @@ const emptyCopy = computed(() => emptyListCopy({
   total: total.value,
   filtered: hasActiveFilters(filters.value),
   noun: 'novels',
-  filteredHint: 'Try other search text, another genre or status, or clear the filters.',
+  filteredHint: t('catalog.filteredHint'),
   none: {
-    title: 'No novels yet',
-    description: 'Published novels appear here as soon as writers release their first chapter.'
+    title: t('catalog.emptyTitle'),
+    description: t('catalog.emptyDescription')
   }
 }))
 
@@ -207,15 +210,6 @@ function clearFilters (): void {
   router.push({ query: catalogFiltersToQuery({ ...DEFAULT_CATALOG_FILTERS, sort: filters.value.sort }) })
 }
 
-function responseStatus (error: unknown): number | undefined {
-  return (error as { response?: { status?: number } } | undefined)?.response?.status
-}
-
-function responseField (error: unknown): string | undefined {
-  const data = (error as { response?: { data?: { field?: unknown } } } | undefined)?.response?.data
-  return typeof data?.field === 'string' ? data.field : undefined
-}
-
 async function loadNovels (): Promise<void> {
   const request = ++latestRequest
   isLoading.value = true
@@ -234,8 +228,8 @@ async function loadNovels (): Promise<void> {
 
     // A filter the service rejects (an unknown genre from an old link, a page
     // past its range) is dropped instead of retrying the same request.
-    const field = responseField(error)
-    if (responseStatus(error) === 400 && (field === 'genre' || field === 'offset')) {
+    const field = serverField(error)
+    if (httpStatus(error) === 400 && (field === 'genre' || field === 'offset')) {
       router.replace({ query: catalogFiltersToQuery({ ...filters.value, page: 1, ...(field === 'genre' ? { genre: '' } : {}) }) })
       return
     }

@@ -51,6 +51,7 @@ describe('library API', () => {
   })
 
   it('falls back to a library message when adding fails without details', () => {
-    expect(getLibraryAddError({})).toBe('Could not add this novel to your library.')
+    expect(getLibraryAddError({ response: { status: 400, data: { message: 'novelId is invalid' } } })).toBe('Could not add this novel to your library.')
+    expect(getLibraryAddError({ response: { status: 502 } })).toBe('Could not add this novel to your library.')
   })
 })

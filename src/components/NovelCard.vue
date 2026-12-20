@@ -12,9 +12,9 @@
       <p v-if="genreNames.length" class="truncate text-xs text-gray-2">{{ genreNames.join(' · ') }}</p>
       <div class="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-2">
         <CompletionBadge :status="novel.completionStatus" />
-        <span>{{ pluralize(novel.publishedChapterCount || 0, 'chapter') }}</span>
+        <span>{{ countLabel('chapters', novel.publishedChapterCount || 0) }}</span>
       </div>
-      <p v-if="updated" class="text-xs text-gray-2">Updated {{ updated }}</p>
+      <p v-if="updated" class="text-xs text-gray-2">{{ $t('novel.updatedAgo', { time: updated }) }}</p>
     </div>
   </router-link>
 </template>
@@ -25,7 +25,7 @@ import { computed } from 'vue'
 import type { Novel } from '@/api/novels'
 import CompletionBadge from '@/components/CompletionBadge.vue'
 import NovelCover from '@/components/NovelCover.vue'
-import { authorLabel, pluralize, relativeTime } from '@/domain/novelFormat'
+import { authorLabel, countLabel, relativeTime } from '@/domain/novelFormat'
 import { useGenresStore } from '@/store/genres'
 
 /** A catalog card. The whole card is one link, so it is reachable with Tab. */

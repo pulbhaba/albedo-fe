@@ -60,13 +60,15 @@ describe('novel API error handling', () => {
   })
 
   it('uses the supplied fallback when a books request has no useful error message', () => {
-    expect(getNovelsApiError({}, 'Could not load books.')).toBe('Could not load books.')
+    expect(getNovelsApiError({ response: { status: 400 } }, 'Could not load books.')).toBe('Could not load books.')
+    expect(getNovelsApiError({ response: { status: 400, data: { message: 'limit must be positive' } } })).toBe('Could not load the novels.')
+    expect(getNovelsApiError({})).toBe('Could not reach the server. Check your connection and try again.')
   })
 
-  it('uses the service message for chapter conflicts and explains missing chapters', () => {
+  it('explains chapter conflicts and missing chapters without the service text', () => {
     const error = { response: { status: 409, data: { message: 'The chapter changed since it was loaded.' } } }
 
-    expect(getChapterApiError(error)).toBe('The chapter changed since it was loaded.')
+    expect(getChapterApiError(error)).toBe('This chapter changed somewhere else. Reload it and try again.')
     expect(getChapterApiError({ response: { status: 404 } })).toMatch(/could not be found/)
     expect(getChapterApiError({ response: { status: 403 } })).toMatch(/your own novels/)
   })
@@ -74,7 +76,11 @@ describe('novel API error handling', () => {
   it('reads the field of a validation error', () => {
     const error = { response: { status: 400, data: { error: 'validation_error', message: 'title must not be blank.', field: 'title' } } }
 
-    expect(getFieldError(error)).toEqual({ field: 'title', message: 'title must not be blank.' })
+    expect(getFieldError(error)).toEqual({ field: 'title', message: 'Enter a value.' })
+    expect(getFieldError({ response: { status: 400, data: { field: 'synopsis', message: 'synopsis must be at most 4000 characters.' } } }))
+      .toEqual({ field: 'synopsis', message: 'Use at most 4,000 characters.' })
+    expect(getFieldError({ response: { status: 400, data: { field: 'slug', message: 'slug is odd.' } } }))
+      .toEqual({ field: 'slug', message: 'Check this value.' })
     expect(getFieldError({ response: { status: 400, data: { message: 'x' } } })).toBeNull()
     expect(getFieldError({ response: { status: 409, data: { field: 'title' } } })).toBeNull()
   })
@@ -331,7 +337,7 @@ describe('cover API', () => {
     expect(getCoverApiError({ response: { status: 413, data: { field: 'body' } } }))
       .toBe('This image is larger than 2 MB. Choose a smaller one.')
     expect(getCoverApiError({ response: { status: 400, data: { field: 'body', message: 'The image could not be decoded.' } } }))
-      .toBe('The image could not be decoded.')
+      .toBe('This image cannot be used. Choose another JPEG, PNG, or WebP file.')
     expect(getCoverApiError({ response: { status: 400, data: '<html>' } }))
       .toBe('This image cannot be used. Choose another JPEG, PNG, or WebP file.')
     expect(getCoverApiError({ response: { status: 403 } })).toBe('You need writer access to change covers.')

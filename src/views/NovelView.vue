@@ -1,24 +1,24 @@
 <template>
   <div class="space-y-6">
     <router-link :to="{ name: 'Novels' }" class="inline-flex rounded text-sm font-medium text-blue-3 hover:text-blue-2">
-      ← All novels
+      ← {{ $t('novelPage.allNovels') }}
     </router-link>
 
-    <LoadingState v-if="loading" label="Loading novel…" />
+    <LoadingState v-if="loading" :label="$t('novelPage.loading')" />
 
     <EmptyState
       v-else-if="notFound"
-      title="Novel not found"
-      description="This novel does not exist or is not published yet. It may have been unpublished by its author."
+      :title="$t('novelPage.notFoundTitle')"
+      :description="$t('novelPage.notFoundDescription')"
     >
-      <AppButton :to="{ name: 'Novels' }">Browse novels</AppButton>
-      <AppButton variant="secondary" :to="{ name: 'Library' }">Your library</AppButton>
+      <AppButton :to="{ name: 'Novels' }">{{ $t('common.browseNovels') }}</AppButton>
+      <AppButton variant="secondary" :to="{ name: 'Library' }">{{ $t('library.title') }}</AppButton>
     </EmptyState>
 
-    <AppAlert v-else-if="errorMessage" tone="error" title="Unable to open this novel">
+    <AppAlert v-else-if="errorMessage" tone="error" :title="$t('novelPage.loadFailedTitle')">
       {{ errorMessage }}
       <template #actions>
-        <AppButton variant="danger" size="sm" @click="loadNovel">Try again</AppButton>
+        <AppButton variant="danger" size="sm" @click="loadNovel">{{ $t('common.tryAgain') }}</AppButton>
       </template>
     </AppAlert>
 
@@ -41,20 +41,24 @@
               </span>
             </div>
             <h1 class="mt-3 text-3xl font-semibold tracking-normal text-gray-1 sm:text-4xl">{{ novel.title }}</h1>
-            <p class="mt-2 text-gray-2">by <span class="text-gray-1">{{ authorLabel(novel) }}</span></p>
+            <i18n-t keypath="novel.byAuthor" tag="p" class="mt-2 text-gray-2">
+              <template #author>
+                <span class="text-gray-1">{{ authorLabel(novel) }}</span>
+              </template>
+            </i18n-t>
           </header>
 
           <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <div>
-              <dt class="text-gray-2">Chapters</dt>
-              <dd class="font-semibold text-gray-1">{{ chapters.length || novel.publishedChapterCount || 0 }}</dd>
+              <dt class="text-gray-2">{{ $t('novelPage.chapters') }}</dt>
+              <dd class="font-semibold text-gray-1">{{ formatNumber(chapters.length || novel.publishedChapterCount || 0) }}</dd>
             </div>
             <div>
-              <dt class="text-gray-2">In libraries</dt>
-              <dd class="font-semibold text-gray-1">{{ novel.favoriteCount ?? 0 }}</dd>
+              <dt class="text-gray-2">{{ $t('novelPage.inLibraries') }}</dt>
+              <dd class="font-semibold text-gray-1">{{ formatNumber(novel.favoriteCount ?? 0) }}</dd>
             </div>
             <div v-if="lastUpdated">
-              <dt class="text-gray-2">Updated</dt>
+              <dt class="text-gray-2">{{ $t('novelPage.updated') }}</dt>
               <dd class="font-semibold text-gray-1">
                 <time :datetime="novel.latestChapterPublishedAt || novel.updatedAt">{{ lastUpdated }}</time>
               </dd>
@@ -67,7 +71,7 @@
               size="lg"
               :to="{ name: 'NovelChapter', params: { novelId: novel.id, chapterId: target.chapter.chapterId } }"
             >
-              {{ target.resume ? `Continue reading · Chapter ${target.chapter.number}` : 'Start reading' }}
+              {{ target.resume ? $t('novelPage.continueReading', { number: target.chapter.number }) : $t('novelPage.startReading') }}
             </AppButton>
             <AppButton
               size="lg"
@@ -75,19 +79,19 @@
               :loading="libraryBusy"
               @click="toggleLibrary"
             >
-              {{ inLibrary ? '✓ In library' : 'Add to library' }}
+              {{ inLibrary ? $t('novelPage.inLibrary') : $t('novelPage.addToLibrary') }}
             </AppButton>
           </div>
-          <p v-if="inLibrary && !libraryBusy" class="text-xs text-gray-2">Select “In library” again to remove it from your library.</p>
+          <p v-if="inLibrary && !libraryBusy" class="text-xs text-gray-2">{{ $t('novelPage.removeHint') }}</p>
           <AppAlert v-if="libraryError" tone="error">{{ libraryError }}</AppAlert>
 
           <section aria-labelledby="synopsis-heading">
-            <h2 id="synopsis-heading" class="sr-only">Synopsis</h2>
+            <h2 id="synopsis-heading" class="sr-only">{{ $t('novelPage.synopsis') }}</h2>
             <p v-if="novel.synopsis" class="whitespace-pre-line text-base leading-7 text-gray-1">{{ novel.synopsis }}</p>
-            <p v-else class="text-gray-2">The author has not written a synopsis yet.</p>
+            <p v-else class="text-gray-2">{{ $t('novelPage.noSynopsis') }}</p>
           </section>
 
-          <ul v-if="novel.tags?.length" class="flex flex-wrap gap-2" aria-label="Tags">
+          <ul v-if="novel.tags?.length" class="flex flex-wrap gap-2" :aria-label="$t('novelPage.tags')">
             <li v-for="tag in novel.tags" :key="tag">
               <router-link
                 :to="{ name: 'Novels', query: { q: tag } }"
@@ -102,8 +106,8 @@
 
       <AppCard as="section" :padded="false" aria-labelledby="toc-heading">
         <div class="flex items-center justify-between border-b border-black-4 px-5 py-4">
-          <h2 id="toc-heading" class="text-lg font-semibold text-gray-1">Table of contents</h2>
-          <span class="text-sm text-gray-2">{{ pluralize(chapters.length, 'chapter') }}</span>
+          <h2 id="toc-heading" class="text-lg font-semibold text-gray-1">{{ $t('novelPage.tableOfContents') }}</h2>
+          <span class="text-sm text-gray-2">{{ countLabel('chapters', chapters.length) }}</span>
         </div>
         <EmptyState
           v-if="!chapters.length"
@@ -111,8 +115,8 @@
           compact
           :level="3"
           icon="list"
-          title="No chapters published yet"
-          :description="inLibrary ? 'This novel is in your library, so you can find it again when chapters arrive.' : 'Add the novel to your library to find it again when chapters arrive.'"
+          :title="$t('novelPage.noChaptersTitle')"
+          :description="inLibrary ? $t('novelPage.noChaptersInLibrary') : $t('novelPage.noChaptersAdd')"
         />
         <ChapterList
           v-else
@@ -154,7 +158,9 @@ import CompletionBadge from '@/components/CompletionBadge.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import NovelCover from '@/components/NovelCover.vue'
-import { authorLabel, pluralize, relativeTime } from '@/domain/novelFormat'
+import { authorLabel, countLabel, relativeTime } from '@/domain/novelFormat'
+import { pageTitle } from '@/i18n'
+import { formatNumber } from '@/i18n/format'
 import { migrateLegacyLastRead, readingTarget } from '@/domain/reader'
 import { useAuthStore } from '@/store/auth'
 import { useGenresStore } from '@/store/genres'
@@ -203,7 +209,7 @@ async function loadNovel (): Promise<void> {
     chapters.value = chapterList.items || []
     inLibrary.value = loadedNovel.inLibrary === true
     progress.value = loadedNovel.progress ?? null
-    document.title = `${loadedNovel.title} · Siththara`
+    pageTitle.value = loadedNovel.title
   } catch (error) {
     if (version !== requestVersion) {
       return

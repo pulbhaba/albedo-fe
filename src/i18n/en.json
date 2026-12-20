@@ -28,7 +28,13 @@
         "tryAgain": "Try again",
         "saving": "Saving…",
         "discardChanges": "Discard changes",
-        "goHome": "Go to your home page"
+        "goHome": "Go to your home page",
+        "browseNovels": "Browse novels",
+        "close": "Close",
+        "next": "Next",
+        "previous": "Previous",
+        "pageOf": "Page {page} of {total}",
+        "undo": "Undo"
     },
     "nav": {
         "main": "Main",
@@ -82,7 +88,8 @@
         "rateLimited": "Too many requests. Wait a moment and try again.",
         "server": "Something went wrong on the server. Try again in a moment.",
         "invalidRequest": "The request was not accepted. Check the details and try again.",
-        "generic": "Something went wrong. Try again."
+        "generic": "Something went wrong. Try again.",
+        "unexpectedResponse": "The service sent an unexpected answer. Try again in a moment."
     },
     "validation": {
         "maxLength": "Use at most {max} characters.",
@@ -98,7 +105,8 @@
         "accountConflict": "An account with this username or email address already exists.",
         "passwordRule": "Use at least {min} characters with an uppercase letter, a lowercase letter, a digit, and a symbol.",
         "passwordAgain": "Enter your password again.",
-        "passwordMismatch": "The passwords do not match."
+        "passwordMismatch": "The passwords do not match.",
+        "required": "Enter a value."
     },
     "signUp": {
         "title": "Create your account",
@@ -168,5 +176,229 @@
     "notFound": {
         "title": "Page not found",
         "description": "There is nothing at {path}. Check the address, or go back to a page you know."
+    },
+    "time": {
+        "justNow": "just now"
+    },
+    "counts": {
+        "chapters": "{count} chapter | {count} chapters",
+        "novels": "{count} novel | {count} novels",
+        "unreadChapters": "{count} unread chapter | {count} unread chapters"
+    },
+    "lists": {
+        "noMatchHint": "Try other search text, or clear the filters.",
+        "nonePending": "None pending",
+        "pending": "{count} pending | {count} pending",
+        "novels": {
+            "pastEndTitle": "No novels on this page",
+            "pastEnd": "There is {count} novel; this page is past the end of the list. | There are {count} novels; this page is past the end of the list.",
+            "pastEndFiltered": "There is {count} matching novel; this page is past the end of the list. | There are {count} matching novels; this page is past the end of the list.",
+            "noMatchTitle": "No novels match these filters"
+        },
+        "users": {
+            "pastEndTitle": "No users on this page",
+            "pastEnd": "There is {count} user; this page is past the end of the list. | There are {count} users; this page is past the end of the list.",
+            "pastEndFiltered": "There is {count} matching user; this page is past the end of the list. | There are {count} matching users; this page is past the end of the list.",
+            "noMatchTitle": "No users match these filters"
+        }
+    },
+    "novel": {
+        "status": {
+            "ongoing": "Ongoing",
+            "completed": "Completed",
+            "hiatus": "On hiatus"
+        },
+        "unknownAuthor": "Unknown author",
+        "byAuthor": "by {author}",
+        "coverOf": "Cover of {title}",
+        "updatedAgo": "Updated {time}"
+    },
+    "novelErrors": {
+        "loadNovel": "Could not load this novel.",
+        "loadNovels": "Could not load the novels.",
+        "loadChapter": "Could not load this chapter.",
+        "novelForbidden": "You do not have permission to access this novel.",
+        "novelsForbidden": "You do not have permission to view these novels.",
+        "novelNotFound": "This novel could not be found.",
+        "chapterForbidden": "You do not have permission to read this chapter.",
+        "chapterNotFound": "This chapter could not be found.",
+        "manuscriptForbidden": "You do not have permission to edit this novel.",
+        "chapterAction": "Could not complete this chapter action.",
+        "chapterOwnNovelsOnly": "You can change chapters only in your own novels.",
+        "chapterDeleted": "This chapter could not be found. It may have been deleted.",
+        "chapterConflict": "This chapter changed somewhere else. Reload it and try again.",
+        "coverUpload": "Could not upload the cover.",
+        "coverCancelled": "Upload cancelled.",
+        "coverType": "Covers must be JPEG, PNG, or WebP images.",
+        "coverTooLarge": "This image is larger than {size} MB. Choose a smaller one.",
+        "coverUnusable": "This image cannot be used. Choose another JPEG, PNG, or WebP file.",
+        "coverForbidden": "You need writer access to change covers."
+    },
+    "catalog": {
+        "eyebrow": "Catalog",
+        "title": "Novels",
+        "description": "Serial fiction from Siththara writers. New chapters appear as soon as they are published.",
+        "search": "Search",
+        "searchPlaceholder": "Title, author, or tag",
+        "genre": "Genre",
+        "allGenres": "All genres",
+        "status": "Status",
+        "anyStatus": "Any status",
+        "sortBy": "Sort by",
+        "sort": {
+            "updated": "Recently updated",
+            "popular": "Most popular",
+            "new": "Newest",
+            "title": "Title (A–Z)"
+        },
+        "clearFilters": "Clear filters",
+        "loading": "Loading novels",
+        "loadFailedTitle": "Unable to load novels",
+        "firstPage": "Back to the first page",
+        "pages": "Catalog pages",
+        "filteredHint": "Try other search text, another genre or status, or clear the filters.",
+        "emptyTitle": "No novels yet",
+        "emptyDescription": "Published novels appear here as soon as writers release their first chapter."
+    },
+    "novelPage": {
+        "allNovels": "All novels",
+        "loading": "Loading novel…",
+        "notFoundTitle": "Novel not found",
+        "notFoundDescription": "This novel does not exist or is not published yet. It may have been unpublished by its author.",
+        "loadFailedTitle": "Unable to open this novel",
+        "chapters": "Chapters",
+        "inLibraries": "In libraries",
+        "updated": "Updated",
+        "continueReading": "Continue reading · Chapter {number}",
+        "startReading": "Start reading",
+        "inLibrary": "✓ In library",
+        "addToLibrary": "Add to library",
+        "removeHint": "Select “In library” again to remove it from your library.",
+        "synopsis": "Synopsis",
+        "noSynopsis": "The author has not written a synopsis yet.",
+        "tags": "Tags",
+        "tableOfContents": "Table of contents",
+        "noChaptersTitle": "No chapters published yet",
+        "noChaptersInLibrary": "This novel is in your library, so you can find it again when chapters arrive.",
+        "noChaptersAdd": "Add the novel to your library to find it again when chapters arrive."
+    },
+    "reader": {
+        "backToNovel": "Back to novel",
+        "contents": "Contents",
+        "settings": "Reader settings",
+        "settingsIcon": "Aa",
+        "loadingChapter": "Loading chapter…",
+        "notFoundTitle": "Chapter not available",
+        "notFoundDescription": "This chapter does not exist or is not published. It may have been unpublished by its author.",
+        "openContents": "Open the table of contents",
+        "loadFailedTitle": "Unable to load this chapter",
+        "chapterOf": "Chapter {number} of {total}",
+        "chapterNumber": "Chapter {number}",
+        "untitledChapter": "Untitled chapter",
+        "pageTitle": "{chapter} · {novel}",
+        "navTop": "Chapter navigation, top",
+        "navBottom": "Chapter navigation, bottom",
+        "noText": "This chapter has no text.",
+        "endTitle": "End of published chapters — check back soon",
+        "caughtUp": "You are caught up with chapter {number}.",
+        "complete": "This novel is complete.",
+        "keyboardTip": "Tip: use the ← and → keys to move between chapters.",
+        "loadingContents": "Loading the table of contents…",
+        "contentsFailed": "The table of contents could not be loaded.",
+        "noChapters": "No chapters are published yet.",
+        "lastRead": "Last read",
+        "previous": "Previous",
+        "next": "Next"
+    },
+    "readerSettings": {
+        "theme": "Theme",
+        "themes": {
+            "dark": "Dark",
+            "light": "Light",
+            "sepia": "Sepia"
+        },
+        "textSize": "Text size",
+        "smaller": "Smaller text",
+        "larger": "Larger text",
+        "smallerShort": "A−",
+        "largerShort": "A+",
+        "pixels": "{size} px",
+        "font": "Font",
+        "fonts": {
+            "serif": "Serif",
+            "sans": "Sans"
+        },
+        "lineSpacing": "Line spacing",
+        "spacings": {
+            "compact": "Compact",
+            "normal": "Normal",
+            "relaxed": "Relaxed"
+        },
+        "width": "Width",
+        "widths": {
+            "narrow": "Narrow",
+            "medium": "Medium",
+            "wide": "Wide"
+        },
+        "reset": "Reset to defaults"
+    },
+    "library": {
+        "eyebrow": "Library",
+        "title": "Your library",
+        "description": "Novels you added to your library, where you are in each, and what is new.",
+        "removed": "Removed “{title}” from your library.",
+        "loading": "Loading your library",
+        "loadFailedTitle": "Unable to load your library",
+        "emptyTitle": "Your library is empty",
+        "emptyDescription": "Open a novel and choose “Add to library” to keep it here.",
+        "listLabel": "Novels in your library",
+        "newChapter": "New chapter",
+        "readUpTo": "Read up to chapter {number}",
+        "readUpToOf": "Read up to chapter {number} of {total}",
+        "caughtUp": "Caught up",
+        "notStarted": "Not started",
+        "latest": "Latest: Chapter {number} · {title}",
+        "continueReading": "Continue reading",
+        "viewNovel": "View novel",
+        "remove": "Remove from library",
+        "errors": {
+            "load": "Could not load your library.",
+            "forbidden": "You do not have permission to view your library.",
+            "add": "Could not add this novel to your library.",
+            "remove": "Could not remove this novel from your library."
+        }
+    },
+    "becomeWriter": {
+        "eyebrow": "Writing",
+        "title": "Become a writer",
+        "description": "Writers create novels and publish them chapter by chapter. An administrator reviews each request.",
+        "alreadyWriterTitle": "You are already a writer",
+        "alreadyWriter": "Your novels and chapters are in the writing area.",
+        "goToMyNovels": "Go to my novels",
+        "checking": "Checking your request…",
+        "statusFailedTitle": "Could not check your writer request",
+        "statusFailed": "The status of your request could not be loaded, so a new request cannot be sent yet. Try again in a moment.",
+        "requestTitle": "Request writer access",
+        "onceApproved": "Once approved, sign in again and {myNovels} appears in the menu.",
+        "pendingTitle": "Request pending",
+        "pending": "An administrator will review your request.",
+        "approvedTitle": "Your request was approved",
+        "approved": "Refresh your access, or sign out and sign in again, to start writing.",
+        "declinedTitle": "Your last request was declined",
+        "declined": "You can send a new request.",
+        "refresh": "Refresh access",
+        "refreshing": "Refreshing access…",
+        "request": "Request writer access",
+        "sending": "Sending request…",
+        "sent": "Request sent. An administrator will review it.",
+        "requestFailed": "Could not request writer access.",
+        "notActive": "Writer access is not active yet. Sign out and sign in again.",
+        "refreshFailed": "Could not refresh your access. Sign out and sign in again."
+    },
+    "takedown": {
+        "title": "An administrator took this novel down",
+        "description": "Readers cannot open it right now. You can keep editing, but publishing is disabled until an administrator restores it.",
+        "reason": "Reason",
+        "takenDownAt": "Taken down {time}"
     }
 }

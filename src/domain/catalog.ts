@@ -11,18 +11,11 @@ export const MAX_CATALOG_PAGE = Math.floor(MAX_CATALOG_OFFSET / CATALOG_PAGE_SIZ
 /** The service accepts search text up to 100 characters. */
 export const MAX_SEARCH_LENGTH = 100
 
-export const SORT_OPTIONS: readonly { value: CatalogSort, label: string }[] = [
-  { value: 'updated', label: 'Recently updated' },
-  { value: 'popular', label: 'Most popular' },
-  { value: 'new', label: 'Newest' },
-  { value: 'title', label: 'Title (A–Z)' }
-]
+/** Sort orders; each is labelled by `catalog.sort.<value>`. */
+export const SORT_OPTIONS: readonly CatalogSort[] = ['updated', 'popular', 'new', 'title']
 
-export const STATUS_OPTIONS: readonly { value: CompletionStatus, label: string }[] = [
-  { value: 'ongoing', label: 'Ongoing' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'hiatus', label: 'On hiatus' }
-]
+/** Completion filters; each is labelled by `novel.status.<value>`. */
+export const STATUS_OPTIONS: readonly CompletionStatus[] = ['ongoing', 'completed', 'hiatus']
 
 /** Catalog filters as they appear in the page URL. `page` is one-based. */
 export interface CatalogFilters {
@@ -49,11 +42,11 @@ function first (value: LocationQuery[string] | undefined): string {
 }
 
 function isSort (value: string): value is CatalogSort {
-  return SORT_OPTIONS.some((option) => option.value === value)
+  return (SORT_OPTIONS as readonly string[]).includes(value)
 }
 
 function isStatus (value: string): value is CompletionStatus {
-  return STATUS_OPTIONS.some((option) => option.value === value)
+  return (STATUS_OPTIONS as readonly string[]).includes(value)
 }
 
 /** Reads catalog filters from the route query, ignoring malformed values. */

@@ -2,6 +2,7 @@ import axios from 'axios'
 
 import { getAuthApiUrl } from '../config/runtime'
 import { readList } from '../domain/listState'
+import { errorMessageFor } from '../i18n/serverErrors'
 
 export type RoleRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
@@ -33,26 +34,13 @@ function endpoint (path: string): string {
   return `${getAuthApiUrl()}${path}`
 }
 
-export function getApiErrorMessage (error: unknown, fallbackMessage = 'Request failed.'): string {
-  if (!axios.isAxiosError(error)) {
-    return error instanceof Error ? error.message : fallbackMessage
-  }
-
-  const responseData = error?.response?.data
-
-  if (typeof responseData === 'string' && responseData) {
-    return responseData
-  }
-
-  if (responseData?.message) {
-    return responseData.message
-  }
-
-  if (responseData?.data?.error) {
-    return responseData.data.error
-  }
-
-  return error?.message || fallbackMessage
+/**
+ * A localised message for a failed role request call. The auth service's text
+ * is not shown; `fallbackKey` names the message for failures without a more
+ * specific meaning.
+ */
+export function getApiErrorMessage (error: unknown, fallbackKey = 'errors.generic'): string {
+  return errorMessageFor(error, fallbackKey)
 }
 
 export async function createEditorRoleRequest (evidence: string): Promise<RoleRequest> {
