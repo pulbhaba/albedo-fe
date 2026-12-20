@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   isAccessTokenExpired,
   setupAuthInterceptors,
+  TOKEN_SCOPE,
   TOKEN_STORAGE_KEY,
   useAuthStore
 } from './auth'
@@ -271,5 +272,25 @@ describe('token refresh', () => {
     expect(urls).toEqual(['/api/oauth2/token'])
     expect(store.isAuthenticated).toBe(true)
     expect(axios.defaults.headers.common.Authorization).toBe(`Bearer ${store.accessToken}`)
+  })
+
+  it('asks only for the API scopes at sign-in and none on refresh', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useAuthStore(pinia)
+    const bodies: URLSearchParams[] = []
+    useAdapter((config) => {
+      bodies.push(new URLSearchParams(String(config.data)))
+      return { status: 200, data: { access_token: validToken('dora'), refresh_token: 'refresh-1' } }
+    })
+
+    await store.login({ username: 'dora', password: 'Correct-horse-1' })
+    await store.refreshToken()
+
+    expect(bodies[0].get('grant_type')).toBe('password')
+    expect(bodies[0].get('scope')).toBe(TOKEN_SCOPE)
+    expect(bodies[0].get('scope')?.split(' ')).not.toContain('openid')
+    expect(bodies[1].get('grant_type')).toBe('refresh_token')
+    expect(bodies[1].has('scope')).toBe(false)
   })
 })
