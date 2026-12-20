@@ -53,6 +53,11 @@ export function serverField (error: unknown): string | undefined {
 export function errorMessageFor (error: unknown, fallbackKey = 'errors.generic'): Message {
   const response = responseOf(error)
 
+  // A response the client could not read (see `MalformedResponseError`).
+  if ((error as { name?: unknown } | null | undefined)?.name === 'MalformedResponseError') {
+    return msg('errors.unexpectedResponse')
+  }
+
   if (!response) {
     return msg('errors.network')
   }
@@ -70,7 +75,9 @@ export function errorMessageFor (error: unknown, fallbackKey = 'errors.generic')
     return msg('errors.rateLimited')
   }
 
-  if (response.status !== undefined && response.status >= 500) {
+  // A server failure gets the caller's own message when it has one ("Could
+  // not remove the cover."), which says more than a generic server error.
+  if (response.status !== undefined && response.status >= 500 && fallbackKey === 'errors.generic') {
     return msg('errors.server')
   }
 

@@ -2,6 +2,8 @@ import axios, { AxiosError } from 'axios'
 
 import { getNovelsApiUrl } from '../config/runtime'
 import { readPage } from '../domain/listState'
+import { Message, msg } from '../i18n/message'
+import { errorMessageFor, serverMessage } from '../i18n/serverErrors'
 
 export type CompletionStatus = 'ongoing' | 'completed' | 'hiatus'
 
@@ -476,88 +478,88 @@ export async function listManuscriptChapterVersions (
   return readPage<ChapterVersion, object>(response, () => ({}))
 }
 
-function getApiErrorMessage (error: unknown): string | undefined {
-  const responseMessage = (error as { response?: { data?: unknown } } | undefined)?.response?.data
-  if (typeof responseMessage === 'object' && responseMessage !== null && 'message' in responseMessage) {
-    return String(responseMessage.message)
-  }
-
-  if (axios.isAxiosError(error)) {
-    return error.message
-  }
-
-  return error instanceof Error ? error.message : undefined
-}
-
 function responseStatus (error: unknown): number | undefined {
   return (error as AxiosError | undefined)?.response?.status
 }
 
-export function getNovelApiError (error: unknown, fallbackMessage = 'Could not load this novel.'): string {
+/*
+ * Error messages for the novels service. Its text is English and never shown:
+ * each helper maps the status to a `Message`, translated when shown, and `fallbackKey` names
+ * the message for any other failure. A fallback that is not a locale key is
+ * shown as given.
+ */
+
+export function getNovelApiError (error: unknown, fallbackKey = 'novelErrors.loadNovel'): Message {
   const status = responseStatus(error)
 
   if (status === 403) {
-    return 'You do not have permission to access this novel.'
+    return msg('novelErrors.novelForbidden')
   }
 
   if (status === 404) {
-    return 'This novel could not be found.'
+    return msg('novelErrors.novelNotFound')
   }
 
-  return getApiErrorMessage(error) || fallbackMessage
+  return errorMessageFor(error, fallbackKey)
 }
 
-export function getNovelsApiError (error: unknown, fallbackMessage = 'Could not load the novels.'): string {
+export function getNovelsApiError (error: unknown, fallbackKey = 'novelErrors.loadNovels'): Message {
   if (responseStatus(error) === 403) {
-    return 'You do not have permission to view these novels.'
+    return msg('novelErrors.novelsForbidden')
   }
 
-  return getApiErrorMessage(error) || fallbackMessage
+  return errorMessageFor(error, fallbackKey)
 }
 
-export function getNovelChapterApiError (
-  error: unknown,
-  fallbackMessage = 'Could not load this chapter.'
-): string {
+export function getNovelChapterApiError (error: unknown, fallbackKey = 'novelErrors.loadChapter'): Message {
   const status = responseStatus(error)
 
   if (status === 403) {
-    return 'You do not have permission to read this chapter.'
+    return msg('novelErrors.chapterForbidden')
   }
 
   if (status === 404) {
-    return 'This chapter could not be found.'
+    return msg('novelErrors.chapterNotFound')
   }
 
-  return getApiErrorMessage(error) || fallbackMessage
+  return errorMessageFor(error, fallbackKey)
 }
 
-export function getManuscriptApiError (error: unknown, fallbackMessage = 'Could not load this novel.'): string {
+/** Create or update refused because another novel has the same ISBN (`DuplicateIsbnError`). */
+export function isDuplicateIsbnError (error: unknown): boolean {
+  return responseStatus(error) === 409
+}
+
+export function getManuscriptApiError (error: unknown, fallbackKey = 'novelErrors.loadNovel'): Message {
+  if (isDuplicateIsbnError(error)) {
+    return msg('novelErrors.duplicateIsbn')
+  }
+
   if (responseStatus(error) === 403) {
-    return 'You do not have permission to edit this novel.'
+    return msg('novelErrors.manuscriptForbidden')
   }
 
   if (responseStatus(error) === 404) {
-    return 'This novel could not be found.'
+    return msg('novelErrors.novelNotFound')
   }
 
-  return getApiErrorMessage(error) || fallbackMessage
+  return errorMessageFor(error, fallbackKey)
 }
 
-export function getChapterApiError (error: unknown, fallbackMessage = 'Could not complete this chapter action.'): string {
+export function getChapterApiError (error: unknown, fallbackKey = 'novelErrors.chapterAction'): Message {
   if (responseStatus(error) === 403) {
-    return 'You can change chapters only in your own novels.'
+    return msg('novelErrors.chapterOwnNovelsOnly')
   }
 
   if (responseStatus(error) === 404) {
-    return 'This chapter could not be found. It may have been deleted.'
+    return msg('novelErrors.chapterDeleted')
   }
 
   if (responseStatus(error) === 409) {
-    return getApiErrorMessage(error) || 'This chapter changed somewhere else. Reload it and try again.'
+    return msg('novelErrors.chapterConflict')
   }
 
-  return getApiErrorMessage(error) || fallbackMessage
+  return errorMessageFor(error, fallbackKey)
 }
 
 /** The request was aborted on purpose (for example "Cancel upload"). */
@@ -566,46 +568,67 @@ export function isCancelledRequest (error: unknown): boolean {
 }
 
 /** A message for a failed cover upload, removal, or preview. */
-export function getCoverApiError (error: unknown, fallbackMessage = 'Could not upload the cover.'): string {
+export function getCoverApiError (error: unknown, fallbackKey = 'novelErrors.coverUpload'): Message {
   const status = responseStatus(error)
 
   if (isCancelledRequest(error)) {
-    return 'Upload cancelled.'
+    return msg('novelErrors.coverCancelled')
   }
 
   if (status === 415) {
-    return 'Covers must be JPEG, PNG, or WebP images.'
+    return msg('novelErrors.coverType')
   }
 
   if (status === 413) {
-    return 'This image is larger than 2 MB. Choose a smaller one.'
+    return msg('novelErrors.coverTooLarge', { size: 2 })
   }
 
   if (status === 400) {
-    const data = (error as { response?: { data?: { message?: unknown } } }).response?.data
-    const message = typeof data?.message === 'string' ? data.message.trim() : ''
-    return message || 'This image cannot be used. Choose another JPEG, PNG, or WebP file.'
+    return msg('novelErrors.coverUnusable')
   }
 
   if (status === 403) {
-    return 'You need writer access to change covers.'
+    return msg('novelErrors.coverForbidden')
   }
 
   if (status === 404) {
-    return 'This novel could not be found.'
+    return msg('novelErrors.novelNotFound')
   }
 
-  if (status === undefined) {
-    return 'Could not reach the server. Check your connection and try again.'
+  return errorMessageFor(error, fallbackKey)
+}
+
+/**
+ * A message for a field the novels service refused, from the shape of its
+ * English message (`albedo_novels_core/domain/metadata.py`,
+ * `http/strategies.py`): a length limit ("title must be 200 characters or
+ * fewer."), a count limit ("genres must contain at most 5 genres."), a
+ * missing value, or anything else.
+ */
+export function fieldErrorMessage (message: string): Message {
+  const length = /(\d+) characters or fewer/i.exec(message)
+
+  if (length) {
+    return msg('validation.maxLength', { max: Number(length[1]) })
   }
 
-  return getApiErrorMessage(error) || fallbackMessage
+  const count = /contain at most (\d+) (genres|tags)/i.exec(message)
+
+  if (count) {
+    return msg(count[2].toLowerCase() === 'genres' ? 'validation.tooManyGenres' : 'validation.tooManyTags', { max: Number(count[1]) })
+  }
+
+  if (/blank|required|empty|missing/i.test(message)) {
+    return msg('validation.required')
+  }
+
+  return msg('validation.invalidValue')
 }
 
 /** A `400 validation_error` with the request field it concerns. */
 export interface FieldError {
   field: string
-  message: string
+  message: Message
 }
 
 export function getFieldError (error: unknown): FieldError | null {
@@ -620,7 +643,7 @@ export function getFieldError (error: unknown): FieldError | null {
     return null
   }
 
-  return { field: data.field, message: typeof data.message === 'string' ? data.message : 'This value is not valid.' }
+  return { field: data.field, message: fieldErrorMessage(serverMessage(error)) }
 }
 
 /** The chapter changed since it was loaded (stale `baseUpdatedAt`). */

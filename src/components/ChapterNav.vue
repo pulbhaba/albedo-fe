@@ -7,10 +7,10 @@
       :class="[linkClass, 'justify-self-start']"
     >
       <span aria-hidden="true">←</span>
-      <span>Previous<span class="hidden sm:inline"> · Chapter {{ position.previous.number }}</span></span>
+      <span>{{ $t('reader.previous') }}<span class="hidden sm:inline"> · {{ $t('reader.chapterNumber', { number: position.previous.number }) }}</span></span>
     </router-link>
     <span v-else :class="[linkClass, disabledClass, 'justify-self-start']" aria-disabled="true">
-      <span aria-hidden="true">←</span> Previous
+      <span aria-hidden="true">←</span> {{ $t('reader.previous') }}
     </span>
 
     <router-link
@@ -19,11 +19,11 @@
       rel="next"
       :class="[linkClass, 'justify-self-end']"
     >
-      <span>Next<span class="hidden sm:inline"> · Chapter {{ position.next.number }}</span></span>
+      <span>{{ $t('reader.next') }}<span class="hidden sm:inline"> · {{ $t('reader.chapterNumber', { number: position.next.number }) }}</span></span>
       <span aria-hidden="true">→</span>
     </router-link>
     <span v-else :class="[linkClass, disabledClass, 'justify-self-end']" aria-disabled="true">
-      Next <span aria-hidden="true">→</span>
+      {{ $t('reader.next') }} <span aria-hidden="true">→</span>
     </span>
   </nav>
 </template>

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-5 text-sm">
     <fieldset>
-      <legend class="mb-2 font-medium">Theme</legend>
+      <legend class="mb-2 font-medium">{{ $t('readerSettings.theme') }}</legend>
       <div class="grid grid-cols-3 gap-2">
         <button
           v-for="(theme, key) in READER_THEMES"
@@ -12,38 +12,38 @@
           :aria-pressed="modelValue.theme === key ? 'true' : 'false'"
           @click="update({ theme: key })"
         >
-          {{ theme.label }}
+          {{ $t(`readerSettings.themes.${key}`) }}
         </button>
       </div>
     </fieldset>
 
     <fieldset>
-      <legend class="mb-2 font-medium">Text size</legend>
+      <legend class="mb-2 font-medium">{{ $t('readerSettings.textSize') }}</legend>
       <div class="flex items-center gap-2">
         <button
           type="button"
           :class="optionClass(false)"
           :aria-disabled="atSmallest ? 'true' : undefined"
-          aria-label="Smaller text"
+          :aria-label="$t('readerSettings.smaller')"
           @click="stepSize(-1)"
         >
-          A−
+          {{ $t('readerSettings.smallerShort') }}
         </button>
-        <span class="w-16 text-center tabular-nums" aria-live="polite">{{ modelValue.fontSize }} px</span>
+        <span class="w-16 text-center tabular-nums" aria-live="polite">{{ $t('readerSettings.pixels', { size: formatNumber(modelValue.fontSize) }) }}</span>
         <button
           type="button"
           :class="optionClass(false)"
           :aria-disabled="atLargest ? 'true' : undefined"
-          aria-label="Larger text"
+          :aria-label="$t('readerSettings.larger')"
           @click="stepSize(1)"
         >
-          A+
+          {{ $t('readerSettings.largerShort') }}
         </button>
       </div>
     </fieldset>
 
     <fieldset>
-      <legend class="mb-2 font-medium">Font</legend>
+      <legend class="mb-2 font-medium">{{ $t('readerSettings.font') }}</legend>
       <div class="grid grid-cols-2 gap-2">
         <button
           v-for="(font, key) in READER_FONTS"
@@ -54,45 +54,45 @@
           :aria-pressed="modelValue.fontFamily === key ? 'true' : 'false'"
           @click="update({ fontFamily: key })"
         >
-          {{ font.label }}
+          {{ $t(`readerSettings.fonts.${key}`) }}
         </button>
       </div>
     </fieldset>
 
     <fieldset>
-      <legend class="mb-2 font-medium">Line spacing</legend>
+      <legend class="mb-2 font-medium">{{ $t('readerSettings.lineSpacing') }}</legend>
       <div class="grid grid-cols-3 gap-2">
         <button
-          v-for="(spacing, key) in READER_LINE_SPACING"
+          v-for="(_spacing, key) in READER_LINE_SPACING"
           :key="key"
           type="button"
           :class="optionClass(modelValue.lineSpacing === key)"
           :aria-pressed="modelValue.lineSpacing === key ? 'true' : 'false'"
           @click="update({ lineSpacing: key })"
         >
-          {{ spacing.label }}
+          {{ $t(`readerSettings.spacings.${key}`) }}
         </button>
       </div>
     </fieldset>
 
     <fieldset>
-      <legend class="mb-2 font-medium">Width</legend>
+      <legend class="mb-2 font-medium">{{ $t('readerSettings.width') }}</legend>
       <div class="grid grid-cols-3 gap-2">
         <button
-          v-for="(width, key) in READER_WIDTHS"
+          v-for="(_width, key) in READER_WIDTHS"
           :key="key"
           type="button"
           :class="optionClass(modelValue.width === key)"
           :aria-pressed="modelValue.width === key ? 'true' : 'false'"
           @click="update({ width: key })"
         >
-          {{ width.label }}
+          {{ $t(`readerSettings.widths.${key}`) }}
         </button>
       </div>
     </fieldset>
 
     <button type="button" class="text-sm underline opacity-80 hover:opacity-100" @click="$emit('update:modelValue', { ...DEFAULT_READER_SETTINGS })">
-      Reset to defaults
+      {{ $t('readerSettings.reset') }}
     </button>
   </div>
 </template>
@@ -110,6 +110,7 @@ import {
   ReaderSettings,
   stepFontSize
 } from '@/domain/reader'
+import { formatNumber } from '@/i18n/format'
 
 const props = defineProps<{ modelValue: ReaderSettings }>()
 const emit = defineEmits<{(event: 'update:modelValue', value: ReaderSettings): void}>()

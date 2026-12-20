@@ -128,17 +128,34 @@ export function t (key: string, params?: TranslateParams | number, count?: numbe
   return params ? translate(key, params) : translate(key)
 }
 
+/** Message parameters for a tab title; a nested message is translated. */
+function ownTitleParams (params: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  const result: Record<string, unknown> = {}
+  Object.keys(params).forEach((name) => {
+    const value = params[name] as { key?: unknown, params?: Readonly<Record<string, unknown>> } | undefined
+    result[name] = value && typeof value === 'object' && typeof value.key === 'string'
+      ? t(value.key, ownTitleParams(value.params))
+      : value
+  })
+  return result
+}
+
 /**
  * A page's own title for the browser tab, such as a novel's name, in place of
  * its route title. The app shell clears it on navigation and keeps it when the
  * language changes.
  */
-export const pageTitle = ref<string | null>(null)
+export const pageTitle = ref<string | { key: string, params?: Readonly<Record<string, unknown>> } | null>(null)
 
-/** The browser tab title: the page's own title, else its route title key. */
-export function documentTitle (titleKey?: string, ownTitle: string | null = null): string {
+/**
+ * The browser tab title: the page's own title, else its route title key. The
+ * own title is plain text or a message (see `Message`), translated here so it
+ * follows the language.
+ */
+export function documentTitle (titleKey?: string, ownTitle: typeof pageTitle.value = null): string {
   const app = t('app.name')
-  const page = ownTitle || (titleKey ? t(titleKey) : '')
+  const own = typeof ownTitle === 'string' ? ownTitle : ownTitle ? t(ownTitle.key, ownTitleParams(ownTitle.params)) : ''
+  const page = own || (titleKey ? t(titleKey) : '')
   return page ? t('app.documentTitle', { page, app }) : app
 }
 

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { getLibraryAddError } from '@/api/library'
+import { getChapterApiError, getFieldError, getNovelApiError } from '@/api/novels'
 import { passwordErrorFromApi, profileErrorFromApi, validateProfile } from '@/domain/account'
 import { registrationErrorFromApi, validateRegistration } from '@/domain/registration'
 import { setLocale } from './index'
@@ -43,6 +45,19 @@ describe('messages translated when shown', () => {
     ]
 
     expect(kept.map(translate).every((text) => /[A-Za-z]/.test(text))).toBe(true)
+
+    setLocale('si')
+
+    expect(kept.map(translate).filter((text) => !SINHALA.test(text))).toEqual([])
+  })
+
+  it('switches request errors from the novels and library services', () => {
+    const kept = [
+      getNovelApiError({ response: { status: 404 } }),
+      getChapterApiError({ response: { status: 409, data: { message: 'changed' } } }),
+      getLibraryAddError({ response: { status: 502 } }),
+      getFieldError({ response: { status: 400, data: { field: 'title', message: 'title must be 200 characters or fewer.' } } })?.message
+    ]
 
     setLocale('si')
 

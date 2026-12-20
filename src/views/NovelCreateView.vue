@@ -32,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
@@ -86,7 +87,7 @@ async function uploadCover (novelId: string | number, file: File): Promise<strin
     })
     return ''
   } catch (error) {
-    return isCancelledRequest(error) ? 'You cancelled the upload.' : getCoverApiError(error)
+    return isCancelledRequest(error) ? 'You cancelled the upload.' : translate(getCoverApiError(error))
   } finally {
     coverProgress.value = null
     coverUpload = null
@@ -121,9 +122,9 @@ async function create (form: NovelForm): Promise<void> {
     const field = fieldError && novelFormField(fieldError.field)
 
     if (fieldError && field) {
-      serverErrors.value = { [field]: fieldError.message }
+      serverErrors.value = { [field]: translate(fieldError.message) }
     } else {
-      generalError.value = getManuscriptApiError(error, 'Could not create this novel.')
+      generalError.value = translate(getManuscriptApiError(error, 'Could not create this novel.'))
     }
   } finally {
     submitting.value = false

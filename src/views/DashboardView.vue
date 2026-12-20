@@ -1,57 +1,59 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      eyebrow="Writing"
-      title="Become a writer"
-      description="Writers create novels and publish them chapter by chapter. An administrator reviews each request."
+      :eyebrow="$t('becomeWriter.eyebrow')"
+      :title="$t('becomeWriter.title')"
+      :description="$t('becomeWriter.description')"
     />
 
     <div ref="region" tabindex="-1" class="space-y-6 focus:outline-none">
       <AppCard v-if="canManageManuscripts" class="space-y-4">
-        <AppAlert tone="success" title="You are already a writer">
-          Your novels and chapters are in the writing area.
+        <AppAlert tone="success" :title="$t('becomeWriter.alreadyWriterTitle')">
+          {{ $t('becomeWriter.alreadyWriter') }}
         </AppAlert>
-        <AppButton :to="{ name: 'Writing' }">Go to my novels</AppButton>
+        <AppButton :to="{ name: 'Writing' }">{{ $t('becomeWriter.goToMyNovels') }}</AppButton>
       </AppCard>
 
-      <LoadingState v-else-if="loading" label="Checking your request…" />
+      <LoadingState v-else-if="loading" :label="$t('becomeWriter.checking')" />
 
-      <AppAlert v-else-if="statusError" tone="error" title="Could not check your writer request">
-        The status of your request could not be loaded, so a new request cannot be sent yet. Try again in a moment.
+      <AppAlert v-else-if="statusError" tone="error" :title="$t('becomeWriter.statusFailedTitle')">
+        {{ $t('becomeWriter.statusFailed') }}
         <template #actions>
-          <AppButton variant="secondary" size="sm" @click="retryStatus">Try again</AppButton>
+          <AppButton variant="secondary" size="sm" @click="retryStatus">{{ $t('common.tryAgain') }}</AppButton>
         </template>
       </AppAlert>
 
       <AppCard v-else class="max-w-2xl space-y-4">
-        <h2 class="text-xl font-semibold text-gray-1">Request writer access</h2>
-        <p class="text-sm leading-6 text-gray-2">
-          Once approved, sign in again and <strong class="text-gray-1">My novels</strong> appears in the menu.
-        </p>
+        <h2 class="text-xl font-semibold text-gray-1">{{ $t('becomeWriter.requestTitle') }}</h2>
+        <i18n-t keypath="becomeWriter.onceApproved" tag="p" class="text-sm leading-6 text-gray-2">
+          <template #myNovels>
+            <strong class="text-gray-1">{{ $t('nav.myNovels') }}</strong>
+          </template>
+        </i18n-t>
 
-        <AppAlert v-if="latestStatus === 'PENDING'" tone="info" title="Request pending">
-          An administrator will review your request.
+        <AppAlert v-if="latestStatus === 'PENDING'" tone="info" :title="$t('becomeWriter.pendingTitle')">
+          {{ $t('becomeWriter.pending') }}
         </AppAlert>
-        <AppAlert v-else-if="latestStatus === 'APPROVED'" tone="success" title="Your request was approved">
-          Refresh your access, or sign out and sign in again, to start writing.
+        <AppAlert v-else-if="latestStatus === 'APPROVED'" tone="success" :title="$t('becomeWriter.approvedTitle')">
+          {{ $t('becomeWriter.approved') }}
         </AppAlert>
-        <AppAlert v-else-if="latestStatus === 'REJECTED'" tone="warning" title="Your last request was declined">
-          You can send a new request.
+        <AppAlert v-else-if="latestStatus === 'REJECTED'" tone="warning" :title="$t('becomeWriter.declinedTitle')">
+          {{ $t('becomeWriter.declined') }}
         </AppAlert>
 
         <AppAlert v-if="roleRequestMessage" :tone="roleRequestError ? 'error' : 'success'">
-          {{ roleRequestMessage }}
+          {{ translate(roleRequestMessage) }}
         </AppAlert>
 
         <AppButton v-if="latestStatus === 'APPROVED'" :loading="refreshingAccess" @click="refreshAccess">
-          {{ refreshingAccess ? 'Refreshing access…' : 'Refresh access' }}
+          {{ refreshingAccess ? $t('becomeWriter.refreshing') : $t('becomeWriter.refresh') }}
         </AppButton>
         <AppButton
           v-else-if="latestStatus !== 'PENDING'"
           :loading="roleRequestSubmitting"
           @click="requestEditorRole"
         >
-          {{ roleRequestSubmitting ? 'Sending request…' : 'Request writer access' }}
+          {{ roleRequestSubmitting ? $t('becomeWriter.sending') : $t('becomeWriter.request') }}
         </AppButton>
       </AppCard>
     </div>
@@ -65,12 +67,14 @@ import { useRouter } from 'vue-router'
 
 import {
   createEditorRoleRequest,
+  duplicateRoleRequestMessage,
   getApiErrorMessage,
   listMyRoleRequests,
   ROLE_REQUEST_STATUS,
   RoleRequest
 } from '@/api/roleRequests'
 import AppAlert from '@/components/AppAlert.vue'
+import { Message, msg, translate } from '@/i18n/message'
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import LoadingState from '@/components/LoadingState.vue'
@@ -84,7 +88,7 @@ const { canManageManuscripts } = storeToRefs(authStore)
 const roleRequests = ref<RoleRequest[]>([])
 const loading = ref(false)
 const roleRequestSubmitting = ref(false)
-const roleRequestMessage = ref('')
+const roleRequestMessage = ref<Message | null>(null)
 const roleRequestError = ref(false)
 
 const refreshingAccess = ref(false)
@@ -125,16 +129,23 @@ async function requestEditorRole (): Promise<void> {
   }
 
   roleRequestSubmitting.value = true
-  roleRequestMessage.value = ''
+  roleRequestMessage.value = null
   roleRequestError.value = false
 
   try {
     const request = await createEditorRoleRequest('Requested writer access from the Become a writer page.')
     roleRequests.value = [request, ...roleRequests.value]
-    roleRequestMessage.value = 'Request sent. An administrator will review it.'
+    roleRequestMessage.value = msg('becomeWriter.sent')
   } catch (error) {
+    const duplicate = duplicateRoleRequestMessage(error)
     roleRequestError.value = true
-    roleRequestMessage.value = getApiErrorMessage(error, 'Could not request writer access.')
+    roleRequestMessage.value = duplicate || getApiErrorMessage(error, 'becomeWriter.requestFailed')
+
+    // The page was out of date: show the request or role the service has.
+    if (duplicate) {
+      roleRequestSubmitting.value = false
+      await loadRoleRequestStatus()
+    }
   } finally {
     roleRequestSubmitting.value = false
   }
@@ -147,7 +158,7 @@ async function refreshAccess (): Promise<void> {
   }
 
   refreshingAccess.value = true
-  roleRequestMessage.value = ''
+  roleRequestMessage.value = null
   roleRequestError.value = false
 
   try {
@@ -158,10 +169,10 @@ async function refreshAccess (): Promise<void> {
     }
 
     roleRequestError.value = true
-    roleRequestMessage.value = 'Writer access is not active yet. Sign out and sign in again.'
+    roleRequestMessage.value = msg('becomeWriter.notActive')
   } catch {
     roleRequestError.value = true
-    roleRequestMessage.value = 'Could not refresh your access. Sign out and sign in again.'
+    roleRequestMessage.value = msg('becomeWriter.refreshFailed')
   } finally {
     refreshingAccess.value = false
   }

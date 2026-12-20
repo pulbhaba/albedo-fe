@@ -83,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -127,7 +128,7 @@ async function load (): Promise<void> {
     novels.value = [...(page.items || [])].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
   } catch (error) {
     novels.value = []
-    errorMessage.value = getManuscriptApiError(error, 'Could not load your novels.')
+    errorMessage.value = translate(getManuscriptApiError(error, 'Could not load your novels.'))
   } finally {
     loading.value = false
   }
@@ -141,7 +142,7 @@ async function newChapter (novel: Novel): Promise<void> {
     const chapter = await createManuscriptChapter(novel.id)
     await router.push({ name: 'WritingChapter', params: { novelId: String(novel.id), chapterId: chapter.chapterId } })
   } catch (error) {
-    actionError[String(novel.id)] = getChapterApiError(error, 'Could not create a chapter.')
+    actionError[String(novel.id)] = translate(getChapterApiError(error, 'Could not create a chapter.'))
   } finally {
     creatingFor.value = null
   }

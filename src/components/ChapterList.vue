@@ -12,7 +12,7 @@
         <span class="min-w-0 flex-1">
           <span class="block truncate">{{ chapter.title }}</span>
           <span v-if="chapter.chapterId === lastReadChapterId && chapter.chapterId !== currentChapterId" class="block text-xs opacity-70">
-            Last read
+            {{ $t('reader.lastRead') }}
           </span>
         </span>
         <span v-if="formatDate(chapter.publishedAt)" class="hidden shrink-0 text-xs opacity-70 sm:inline">

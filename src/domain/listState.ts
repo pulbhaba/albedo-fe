@@ -3,11 +3,18 @@
  * states, empty-state copy, and strict reading of list responses.
  */
 
+import { t } from '@/i18n'
+import { formatNumber } from '@/i18n/format'
+
 /** A list response the client cannot read, such as an HTML page or a non-list body. */
 export class MalformedResponseError extends Error {
+  /** What was expected, such as `list` or `novel`; for logs only. */
+  readonly what: string
+
   constructor (what = 'list') {
-    super(`The service sent an unexpected ${what}. Try again in a moment.`)
+    super(`The service sent an unexpected ${what}.`)
     this.name = 'MalformedResponseError'
+    this.what = what
   }
 }
 
@@ -136,7 +143,8 @@ export interface EmptyCopy {
 
 /**
  * Empty-result copy for a filtered list: past the end of the results, no
- * match for the filters, or nothing at all yet.
+ * match for the filters, or nothing at all yet. `noun` names a set of
+ * plural messages under `lists.<noun>` (for example `novels`).
  */
 export function emptyListCopy (
   options: { total: number, filtered: boolean, noun: string, none: EmptyCopy, filteredHint?: string }
@@ -144,26 +152,23 @@ export function emptyListCopy (
   const { total, filtered, noun, none } = options
 
   if (total > 0) {
-    const matching = filtered ? 'matching ' : ''
-    const count = total === 1 ? `is 1 ${matching}${singular(noun)}` : `are ${total} ${matching}${noun}`
+    const count = formatNumber(total)
     return {
-      title: `No ${noun} on this page`,
-      description: `There ${count}; this page is past the end of the list.`
+      title: t(`lists.${noun}.pastEndTitle`),
+      description: filtered
+        ? t(`lists.${noun}.pastEndFiltered`, { count }, total)
+        : t(`lists.${noun}.pastEnd`, { count }, total)
     }
   }
 
   if (filtered) {
     return {
-      title: `No ${noun} match these filters`,
-      description: options.filteredHint || 'Try other search text, or clear the filters.'
+      title: t(`lists.${noun}.noMatchTitle`),
+      description: options.filteredHint || t('lists.noMatchHint')
     }
   }
 
   return none
-}
-
-function singular (noun: string): string {
-  return noun.endsWith('s') ? noun.slice(0, -1) : noun
 }
 
 /** What the admin writer-request queue says about its pending requests. */
@@ -172,7 +177,7 @@ export function pendingSummary (status: ListStatus, pending: number): string {
     return ''
   }
 
-  return pending === 0 ? 'None pending' : `${pending} pending`
+  return pending === 0 ? t('lists.nonePending') : t('lists.pending', { count: formatNumber(pending) }, pending)
 }
 
 /** Pending requests first, then the rest; each group keeps its order. */

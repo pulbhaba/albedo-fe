@@ -271,6 +271,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { storeToRefs } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
@@ -373,7 +374,7 @@ async function load (): Promise<void> {
   } catch (error) {
     novel.value = null
     forbidden.value = isNovelForbiddenError(error)
-    loadError.value = getManuscriptApiError(error)
+    loadError.value = translate(getManuscriptApiError(error))
   } finally {
     loading.value = false
   }
@@ -411,7 +412,7 @@ async function newChapter (): Promise<void> {
     const chapter = await createManuscriptChapter(novelId.value)
     await router.push(editorLink(chapter))
   } catch (error) {
-    message.value = { tone: 'error', text: getChapterApiError(error, 'Could not create a chapter.') }
+    message.value = { tone: 'error', text: translate(getChapterApiError(error, 'Could not create a chapter.')) }
     selectTab('chapters')
   } finally {
     creating.value = false
@@ -442,7 +443,7 @@ async function move (from: number, to: number): Promise<void> {
     announcement.value = `Moved “${moved.title}” to position ${to + 1}.`
   } catch (error) {
     chapters.value = previous
-    message.value = { tone: 'error', text: `${getChapterApiError(error, 'Could not save the new order.')} The previous order was restored.` }
+    message.value = { tone: 'error', text: `${translate(getChapterApiError(error, 'Could not save the new order.'))} The previous order was restored.` }
     announcement.value = 'The chapter order could not be saved.'
   } finally {
     reordering.value = false
@@ -536,7 +537,7 @@ function publishError (error: unknown): string {
     return 'Give this chapter a title before publishing it.'
   }
 
-  return getChapterApiError(error, 'Could not publish this chapter.')
+  return translate(getChapterApiError(error, 'Could not publish this chapter.'))
 }
 
 async function confirmPending (): Promise<void> {
@@ -567,7 +568,7 @@ async function confirmPending (): Promise<void> {
   } catch (error) {
     rowError[value.chapter.chapterId] = value.kind === 'publish'
       ? publishError(error)
-      : getChapterApiError(error, `Could not ${value.kind} this chapter.`)
+      : translate(getChapterApiError(error, `Could not ${value.kind} this chapter.`))
 
     if (value.kind === 'publish' && isConflictError(error)) {
       // An administrator may have taken the novel down since it was loaded;
@@ -655,9 +656,9 @@ async function saveSettings (form: NovelForm): Promise<void> {
     const field = fieldError && novelFormField(fieldError.field)
 
     if (fieldError && field) {
-      settingsErrors.value = { [field]: fieldError.message }
+      settingsErrors.value = { [field]: translate(fieldError.message) }
     } else {
-      settingsError.value = getManuscriptApiError(error, 'Could not save the novel details.')
+      settingsError.value = translate(getManuscriptApiError(error, 'Could not save the novel details.'))
     }
   } finally {
     settingsSaving.value = false
@@ -690,7 +691,7 @@ async function deleteNovel (): Promise<void> {
     deleteNovelOpen.value = false
     await router.push({ name: 'Writing' })
   } catch (error) {
-    deleteNovelError.value = getManuscriptApiError(error, 'Could not delete this novel.')
+    deleteNovelError.value = translate(getManuscriptApiError(error, 'Could not delete this novel.'))
   } finally {
     deletingNovel.value = false
   }

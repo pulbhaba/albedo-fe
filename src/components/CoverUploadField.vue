@@ -99,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
@@ -306,7 +307,7 @@ async function upload (): Promise<void> {
     emit('uploaded', novel)
   } catch (error) {
     uploadCancelled.value = isCancelledRequest(error)
-    uploadError.value = getCoverApiError(error)
+    uploadError.value = translate(getCoverApiError(error))
   } finally {
     uploading.value = false
     uploadController = null
@@ -337,7 +338,7 @@ async function remove (): Promise<void> {
     message.value = 'Uploaded cover removed.'
     emit('removed')
   } catch (error) {
-    removeError.value = getCoverApiError(error, 'Could not remove the cover.')
+    removeError.value = translate(getCoverApiError(error, 'Could not remove the cover.'))
   } finally {
     removing.value = false
   }

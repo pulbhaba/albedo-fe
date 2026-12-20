@@ -6,7 +6,7 @@
     <img
       v-if="imageUrl && !failed"
       :src="imageUrl"
-      :alt="decorative ? '' : `Cover of ${novel.title}`"
+      :alt="decorative ? '' : $t('novel.coverOf', { title: novel.title })"
       width="400"
       height="600"
       class="h-full w-full object-cover"
@@ -20,7 +20,7 @@
       class="flex h-full w-full flex-col justify-between p-3 text-white"
       :style="{ background: fallback.background }"
       :role="decorative ? undefined : 'img'"
-      :aria-label="decorative ? undefined : `Cover of ${novel.title}`"
+      :aria-label="decorative ? undefined : $t('novel.coverOf', { title: novel.title })"
       :aria-hidden="decorative ? 'true' : undefined"
     >
       <span class="font-serif text-3xl font-semibold tracking-wide opacity-90" :class="large ? 'sm:text-5xl' : ''">

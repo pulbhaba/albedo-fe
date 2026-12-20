@@ -69,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -137,7 +138,7 @@ async function loadChapter (): Promise<void> {
     if (errorStatus(error) === 404) {
       notFound.value = true
     } else {
-      loadError.value = getApiErrorMessage(error, 'The chapter is unavailable right now.')
+      loadError.value = translate(getApiErrorMessage(error, 'The chapter is unavailable right now.'))
     }
   } finally {
     if (request === latestRequest) {

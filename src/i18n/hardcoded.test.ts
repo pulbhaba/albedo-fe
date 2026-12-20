@@ -25,7 +25,7 @@ const TEXT_ATTRIBUTE = /^(title|alt|placeholder|label|description|hint|eyebrow|h
 const LETTERS = new RegExp('\\p{L}{2,}', 'u')
 const INITIAL_CAPITAL = new RegExp('^\\p{Lu}', 'u')
 /* eslint-enable prefer-regex-literals */
-const LOCALE_KEY = /^[a-z][\w-]*(\.[\w-]+)+$/
+const LOCALE_KEY = /^[a-z][\w-]*(\.[\w-]+)+\.?$/
 const STRING_LITERAL = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.|\$(?!\{))*)(?:`|\$\{)/g
 
 // Text that is the same in every language.
@@ -36,14 +36,8 @@ const ALLOWED_TEXT = new Set<string>([])
  * removes the files it converts; the list must end empty.
  */
 const PENDING = new Set<string>([
-  'components/ChapterList.vue',
-  'components/ChapterNav.vue',
   'components/CoverUploadField.vue',
-  'components/NovelCard.vue',
-  'components/NovelCover.vue',
   'components/NovelMetadataForm.vue',
-  'components/ReaderSettingsPanel.vue',
-  'components/TakedownNotice.vue',
   'views/admin/AdminChapterView.vue',
   'views/admin/AdminGenresView.vue',
   'views/admin/AdminLayout.vue',
@@ -52,14 +46,9 @@ const PENDING = new Set<string>([
   'views/admin/AdminUserDetailView.vue',
   'views/admin/AdminUsersView.vue',
   'views/admin/UserBadges.vue',
-  'views/BooksView.vue',
   'views/ChapterEditorView.vue',
-  'views/ChapterReaderView.vue',
-  'views/DashboardView.vue',
-  'views/LibraryView.vue',
   'views/NovelCreateView.vue',
   'views/NovelDashboardView.vue',
-  'views/NovelView.vue',
   'views/PromotionApprovalsView.vue',
   'views/WriterHomeView.vue'
 ])

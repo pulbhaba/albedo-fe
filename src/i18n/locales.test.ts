@@ -75,10 +75,12 @@ describe('locale files', () => {
       expect(translated['signUp.displayName']).toBe('පෙන්වන නාමය')
     })
 
-    it('uses the shared terms for pen name, entering a value, and readers', () => {
+    it('uses the shared terms for pen name, enter, writers, readers, search text, and publish', () => {
       expect(translated['account.penName']).toBe('කතෘ නාමය')
       expect(translated['login.usernamePrompt']).toContain('ඇතුළත් කරන්න')
+      expect(translated['becomeWriter.description']).toContain('ලේඛකයින්')
       expect(translated['signUp.displayNameHint']).toContain('පාඨකයන්')
+      expect(translated['catalog.filteredHint']).toContain('සෙවුම් පාඨ')
     })
   })
 

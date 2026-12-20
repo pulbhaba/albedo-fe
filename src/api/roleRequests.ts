@@ -2,6 +2,8 @@ import axios from 'axios'
 
 import { getAuthApiUrl } from '../config/runtime'
 import { readList } from '../domain/listState'
+import { Message, msg } from '../i18n/message'
+import { errorMessageFor, httpStatus, serverMessage } from '../i18n/serverErrors'
 
 export type RoleRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
@@ -33,26 +35,36 @@ function endpoint (path: string): string {
   return `${getAuthApiUrl()}${path}`
 }
 
-export function getApiErrorMessage (error: unknown, fallbackMessage = 'Request failed.'): string {
-  if (!axios.isAxiosError(error)) {
-    return error instanceof Error ? error.message : fallbackMessage
+/**
+ * A localised message for a failed role request call. The auth service's text
+ * is not shown; `fallbackKey` names the message for failures without a more
+ * specific meaning.
+ */
+export function getApiErrorMessage (error: unknown, fallbackKey = 'errors.generic'): Message {
+  return errorMessageFor(error, fallbackKey)
+}
+
+/**
+ * Why the auth service refused a writer request that the page thought it
+ * could send (for example from a stale second tab): a request is already
+ * pending, or the account already has the role. `null` for anything else.
+ */
+export function duplicateRoleRequestMessage (error: unknown): Message | null {
+  if (httpStatus(error) !== 400) {
+    return null
   }
 
-  const responseData = error?.response?.data
+  const text = serverMessage(error)
 
-  if (typeof responseData === 'string' && responseData) {
-    return responseData
+  if (/pending .*request already exists/i.test(text)) {
+    return msg('becomeWriter.alreadyPending')
   }
 
-  if (responseData?.message) {
-    return responseData.message
+  if (/already has the requested role/i.test(text)) {
+    return msg('becomeWriter.alreadyHasRole')
   }
 
-  if (responseData?.data?.error) {
-    return responseData.data.error
-  }
-
-  return error?.message || fallbackMessage
+  return null
 }
 
 export async function createEditorRoleRequest (evidence: string): Promise<RoleRequest> {

@@ -2,6 +2,7 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
 import type { ModerationState, ModeratedNovelListParams, NovelModeration } from '@/api/moderation'
 import type { Novel } from '@/api/novels'
+import { intlLocale } from '@/i18n'
 import { codePointLength } from './account'
 
 export const ADMIN_NOVELS_PAGE_SIZE = 20
@@ -108,12 +109,12 @@ export function moderationStateLabel (state: ModerationState): string {
   return state === 'taken_down' ? 'Taken down' : 'Published'
 }
 
-/** Date and time such as "Dec 20, 2026, 10:00 AM"; the input for invalid values. */
+/** Date and time such as "Dec 20, 2026, 10:00 AM" in the current language; the input for invalid values. */
 export function formatDateTime (value: string): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })
+    : date.toLocaleString(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 /**

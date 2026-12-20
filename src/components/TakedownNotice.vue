@@ -1,12 +1,16 @@
 <template>
-  <AppAlert tone="error" title="An administrator took this novel down" data-testid="takedown-notice">
-    <p>Readers cannot open it right now. You can keep editing, but publishing is disabled until an administrator restores it.</p>
+  <AppAlert tone="error" :title="$t('takedown.title')" data-testid="takedown-notice">
+    <p>{{ $t('takedown.description') }}</p>
     <div v-if="moderation.reason" class="mt-2">
-      <p class="font-medium">Reason</p>
+      <p class="font-medium">{{ $t('takedown.reason') }}</p>
       <p class="whitespace-pre-line break-words">{{ moderation.reason }}</p>
     </div>
     <p v-if="moderation.at" class="mt-2 text-xs opacity-80">
-      Taken down <time :datetime="moderation.at">{{ formatDateTime(moderation.at) }}</time>
+      <i18n-t keypath="takedown.takenDownAt">
+        <template #time>
+          <time :datetime="moderation.at">{{ formatDateTime(moderation.at) }}</time>
+        </template>
+      </i18n-t>
     </p>
   </AppAlert>
 </template>

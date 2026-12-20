@@ -117,6 +117,12 @@ describe('language switch', () => {
 
     expect(documentTitle('routes.library')).toBe('පුස්තකාලය · සිත්තරා')
     expect(documentTitle('routes.novel', 'The Long Tide')).toBe('The Long Tide · සිත්තරා')
+
+    // A title kept as a message follows the language.
+    const chapterTitle = { key: 'reader.pageTitle', params: { chapter: { key: 'reader.untitledChapter' }, novel: 'The Long Tide' } }
+    expect(documentTitle('routes.chapter', chapterTitle)).toBe('නම් නොකළ පරිච්ඡේදය · The Long Tide · සිත්තරා')
+    setLocale('en')
+    expect(documentTitle('routes.chapter', chapterTitle)).toBe('Untitled chapter · The Long Tide · Siththara')
   })
 })
 
