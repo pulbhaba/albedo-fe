@@ -36,17 +36,34 @@
         <p v-if="errors.synopsis" id="novel-synopsis-error" class="mt-1 text-sm text-red-1">{{ errors.synopsis }}</p>
       </div>
 
-      <FormField
-        id="novel-cover"
-        v-model="form.coverUrl"
-        type="url"
-        label="Cover image URL"
-        placeholder="https://…"
-        hint="A portrait image (2:3) works best. Without one, readers see a generated cover."
-        :maxlength="MAX_COVER_URL_LENGTH"
-        :error="errors.coverUrl"
-        optional
-      />
+      <fieldset class="space-y-4">
+        <legend class="text-sm font-medium text-gray-2">Cover <span class="font-normal text-gray-2/80">(optional)</span></legend>
+        <p class="text-xs text-gray-2">
+          Upload an image, or link to one. An uploaded image is shown instead of the image URL;
+          remove the upload to use the URL again. Without either, readers see a generated cover.
+        </p>
+        <CoverUploadField
+          :novel-id="coverNovelId"
+          :cover-image-url="coverImageUrl"
+          :has-cover-url="Boolean(previewUrl)"
+          :disabled="busy"
+          @uploaded="emit('coverUploaded', $event)"
+          @removed="emit('coverRemoved')"
+          @file="onCoverFile"
+          @preview="uploadPreview = $event"
+        />
+        <FormField
+          id="novel-cover"
+          v-model="form.coverUrl"
+          type="url"
+          label="Cover image URL"
+          placeholder="https://…"
+          :hint="coverImageUrl || coverFile ? 'Not shown while an uploaded image is set.' : 'A full http:// or https:// address of an image hosted elsewhere.'"
+          :maxlength="MAX_COVER_URL_LENGTH"
+          :error="errors.coverUrl"
+          optional
+        />
+      </fieldset>
 
       <fieldset>
         <legend class="text-sm font-medium text-gray-2">
@@ -156,11 +173,21 @@
     <aside class="order-first lg:order-none" aria-label="Cover preview">
       <p class="mb-2 text-sm font-medium text-gray-2">Cover preview</p>
       <div class="w-36 lg:w-full">
-        <NovelCover :novel="{ id: previewId, title: form.title.trim() || 'Untitled novel', coverUrl: previewUrl }" />
+        <div
+          v-if="uploadPreview.loading"
+          class="aspect-[2/3] w-full animate-pulse rounded-md bg-black-3"
+          role="img"
+          aria-label="Loading the uploaded cover"
+          data-testid="cover-preview-loading"
+        />
+        <NovelCover
+          v-else
+          :novel="{ id: previewId, title: form.title.trim() || 'Untitled novel' }"
+          :src="previewImage"
+          :decorative="false"
+        />
       </div>
-      <p v-if="form.coverUrl.trim() && !previewUrl" class="mt-2 text-xs text-gray-2">
-        Showing the generated cover until the address is a valid image URL.
-      </p>
+      <p v-if="previewSource" class="mt-2 text-xs text-gray-2">{{ previewSource }}</p>
     </aside>
   </form>
 </template>
@@ -168,8 +195,10 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 
+import type { Novel } from '@/api/novels'
 import AppAlert from '@/components/AppAlert.vue'
 import AppButton from '@/components/AppButton.vue'
+import CoverUploadField from '@/components/CoverUploadField.vue'
 import FormField from '@/components/FormField.vue'
 import NovelCover from '@/components/NovelCover.vue'
 import {
@@ -187,6 +216,7 @@ import {
   updateNovelPayload,
   validateNovelForm
 } from '@/domain/manuscripts'
+import type { CoverPreview } from '@/domain/covers'
 import { completionStatusLabel, safeCoverUrl } from '@/domain/novelFormat'
 import { useGenresStore } from '@/store/genres'
 
@@ -205,18 +235,30 @@ const props = withDefaults(defineProps<{
   /** Disable submit until something changed (edit mode). */
   requireChanges?: boolean
   previewId?: string | number
+  /**
+   * The saved novel's id: uploads and removals then happen at once. Leave it
+   * out while creating; a chosen file is emitted as `coverFile` instead.
+   */
+  coverNovelId?: string | number
+  /** The novel's current uploaded cover path, if any. */
+  coverImageUrl?: string | null
 }>(), {
   busyLabel: 'Saving…',
   busy: false,
   serverErrors: () => ({}),
   generalError: '',
   requireChanges: false,
-  previewId: 'new'
+  previewId: 'new',
+  coverNovelId: undefined,
+  coverImageUrl: null
 })
 
 const emit = defineEmits<{
   submit: [form: NovelForm]
   dirty: [dirty: boolean]
+  coverUploaded: [novel: Novel]
+  coverRemoved: []
+  coverFile: [file: File | null]
 }>()
 
 const genresStore = useGenresStore()
@@ -231,7 +273,49 @@ const clientErrors = ref<NovelFormErrors>({})
 
 const errors = computed<NovelFormErrors>(() => ({ ...props.serverErrors, ...clientErrors.value }))
 const previewUrl = computed(() => safeCoverUrl(form.coverUrl.trim()))
-const changed = computed(() => Object.keys(updateNovelPayload(form, props.initial)).length > 0 || tagInput.value.trim() !== '')
+const coverFile = ref<File | null>(null)
+const uploadPreview = ref<CoverPreview>({ url: null, chosen: false, loading: false })
+
+/**
+ * An uploaded cover wins over the URL, so while one exists the preview never
+ * shows `coverUrl`: the owner's copy, or the generated cover if it fails.
+ */
+const previewImage = computed(() => (uploadPreview.value.url || props.coverImageUrl
+  ? uploadPreview.value.url
+  : previewUrl.value))
+const changed = computed(() => Object.keys(updateNovelPayload(form, props.initial)).length > 0 ||
+  tagInput.value.trim() !== '' || coverFile.value !== null)
+
+const previewSource = computed(() => {
+  if (uploadPreview.value.chosen) {
+    return props.coverNovelId === undefined
+      ? 'Showing the chosen image. It is uploaded when you create the novel.'
+      : 'Showing the chosen image. Upload it to use it.'
+  }
+
+  if (uploadPreview.value.loading) {
+    return 'Loading the uploaded cover…'
+  }
+
+  if (uploadPreview.value.url) {
+    return 'Showing the uploaded cover.'
+  }
+
+  if (props.coverImageUrl) {
+    return 'The uploaded cover could not be loaded, so the generated cover is shown.'
+  }
+
+  if (form.coverUrl.trim() && !previewUrl.value) {
+    return 'Showing the generated cover until the address is a valid image URL.'
+  }
+
+  return previewUrl.value ? 'Showing the image from the URL.' : ''
+})
+
+function onCoverFile (file: File | null): void {
+  coverFile.value = file
+  emit('coverFile', file)
+}
 
 watch(changed, (value) => emit('dirty', value), { immediate: true })
 

@@ -49,7 +49,13 @@ export interface Novel {
   updatedAt?: string
   /** Plain text; `""` when unset. */
   synopsis?: string
+  /** External cover the author pasted (`http`/`https`). */
   coverUrl?: string | null
+  /**
+   * Uploaded cover, `/covers/{novelId}/{sha256}.{ext}` relative to the novels
+   * service, or `null`. It wins over `coverUrl`; see `resolveCoverSource`.
+   */
+  coverImageUrl?: string | null
   /** Genre slugs from `GET /genres`. */
   genres?: string[]
   tags?: string[]
@@ -322,6 +328,64 @@ export async function deleteManuscript (novelId: string | number): Promise<void>
   await axios.delete(endpoint(`/manuscripts/${encoded(novelId)}`))
 }
 
+export interface CoverUploadOptions {
+  /** Upload progress from 0 to 1, when the browser knows the total. */
+  onProgress?: (fraction: number) => void
+  /** Aborts the upload ("Cancel upload"). */
+  signal?: AbortSignal
+}
+
+function coverPath (novelId: string | number): string {
+  return endpoint(`/manuscripts/${encoded(novelId)}/cover`)
+}
+
+/**
+ * Uploads a cover as the raw request body with the file's own `Content-Type`
+ * (JPEG, PNG, or WebP, at most 2 MiB). The service re-encodes it and returns
+ * the manuscript with its new `coverImageUrl`.
+ */
+export async function uploadManuscriptCover (
+  novelId: string | number,
+  file: Blob,
+  options: CoverUploadOptions = {}
+): Promise<Novel> {
+  const response = await axios.put<Novel>(coverPath(novelId), file, {
+    headers: { 'Content-Type': file.type },
+    signal: options.signal,
+    onUploadProgress: (event) => {
+      if (options.onProgress && event.total) {
+        options.onProgress(Math.min(1, event.loaded / event.total))
+      }
+    }
+  })
+  return response.data
+}
+
+/** Removes the uploaded cover; the novel falls back to `coverUrl`. Idempotent. */
+export async function deleteManuscriptCover (novelId: string | number): Promise<void> {
+  await axios.delete(coverPath(novelId))
+}
+
+/**
+ * The author's current uploaded cover as image bytes, or `null` without one.
+ * Public cover URLs return `404` until the novel is publicly visible, so
+ * authors preview through this authenticated route.
+ */
+export async function getManuscriptCover (
+  novelId: string | number,
+  signal?: AbortSignal
+): Promise<Blob | null> {
+  try {
+    const response = await axios.get<Blob>(coverPath(novelId), { responseType: 'blob', signal })
+    return response.data
+  } catch (error) {
+    if (responseStatus(error) === 404) {
+      return null
+    }
+    throw error
+  }
+}
+
 function chapterPath (novelId: string | number, chapterId?: string, suffix = ''): string {
   const base = `/manuscripts/${encoded(novelId)}/chapters`
   return endpoint(chapterId === undefined ? `${base}${suffix}` : `${base}/${encoded(chapterId)}${suffix}`)
@@ -487,6 +551,48 @@ export function getChapterApiError (error: unknown, fallbackMessage = 'Could not
 
   if (responseStatus(error) === 409) {
     return getApiErrorMessage(error) || 'This chapter changed somewhere else. Reload it and try again.'
+  }
+
+  return getApiErrorMessage(error) || fallbackMessage
+}
+
+/** The request was aborted on purpose (for example "Cancel upload"). */
+export function isCancelledRequest (error: unknown): boolean {
+  return axios.isCancel(error) || (error as { name?: unknown } | undefined)?.name === 'CanceledError'
+}
+
+/** A message for a failed cover upload, removal, or preview. */
+export function getCoverApiError (error: unknown, fallbackMessage = 'Could not upload the cover.'): string {
+  const status = responseStatus(error)
+
+  if (isCancelledRequest(error)) {
+    return 'Upload cancelled.'
+  }
+
+  if (status === 415) {
+    return 'Covers must be JPEG, PNG, or WebP images.'
+  }
+
+  if (status === 413) {
+    return 'This image is larger than 2 MB. Choose a smaller one.'
+  }
+
+  if (status === 400) {
+    const data = (error as { response?: { data?: { message?: unknown } } }).response?.data
+    const message = typeof data?.message === 'string' ? data.message.trim() : ''
+    return message || 'This image cannot be used. Choose another JPEG, PNG, or WebP file.'
+  }
+
+  if (status === 403) {
+    return 'You need writer access to change covers.'
+  }
+
+  if (status === 404) {
+    return 'This novel could not be found.'
+  }
+
+  if (status === undefined) {
+    return 'Could not reach the server. Check your connection and try again.'
   }
 
   return getApiErrorMessage(error) || fallbackMessage

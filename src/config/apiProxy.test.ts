@@ -15,7 +15,8 @@ describe('development API proxy', () => {
     ['/api/library', 'http://novels:8000', '/library'],
     ['/api/manuscripts/1/chapters', 'http://novels:8000', '/manuscripts/1/chapters'],
     ['/api/genres', 'http://novels:8000', '/genres'],
-    ['/api/moderation/reports', 'http://novels:8000', '/moderation/reports']
+    ['/api/moderation/reports', 'http://novels:8000', '/moderation/reports'],
+    ['/api/covers/7/abc.webp', 'http://novels:8000', '/covers/7/abc.webp']
   ])('forwards %s to the owning service without the prefix', (path, target, upstreamPath) => {
     expect(resolveApiRequest(path, targets)).toEqual({ target, path: upstreamPath })
   })
@@ -28,6 +29,8 @@ describe('development API proxy', () => {
     '/login',
     '/api',
     '/api/novelsx',
+    '/api/coversx/1',
+    '/covers/1/abc.png',
     '/api/unknown/path'
   ])('leaves %s to the app', (path) => {
     expect(resolveApiRequest(path, targets)).toBeNull()

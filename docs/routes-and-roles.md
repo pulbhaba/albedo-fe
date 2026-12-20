@@ -110,9 +110,13 @@ relation a favorite (`/library/{novelId}/favorite`).
   Typing in the search box updates the URL after a short pause and replaces the
   history entry; other changes add one. A genre or page the service rejects
   (`400` with `field` `genre` or `offset`) is dropped from the URL. If the
-  genre list cannot be loaded, the genre filter is hidden. Covers use
-  `coverUrl` (absolute `http`/`https` only); without one, or when the image
-  fails, a generated cover with the title's initials is shown.
+  genre list cannot be loaded, the genre filter is hidden. Covers (here and on
+  every other page) show the uploaded image (`coverImageUrl`, loaded from
+  `/api/covers/...` without a token), else `coverUrl` (absolute `http`/`https`
+  only); without either, or when the image fails, a generated cover with the
+  title's initials is shown. Public cover URLs return `404` until the novel is
+  publicly visible, so the writer pages load an author's unpublished cover
+  through `GET /api/manuscripts/{id}/cover` as a blob instead.
 - **Novel page** (`/novels/:novelId`): cover, title, author, synopsis (plain
   text with its line breaks), genres, tags (each a catalog search), status,
   chapter count, library count, and the table of contents (chapter `number`
@@ -177,13 +181,27 @@ Writing needs only `ROLE_EDITOR`; writers see and change only their own novels
   actions (New chapter, Chapters, Settings). Without novels, an empty state
   explains the flow.
 - **New novel** (`/write/new`) and **Settings** (`/write/:novelId?tab=settings`)
-  share one form: title (required), synopsis (counter, up to 5000), cover URL
-  (`http`/`https`, live preview with the generated fallback), up to 3 genres
+  share one form: title (required), synopsis (counter, up to 5000), a cover
+  image (see below) and cover URL (`http`/`https`, live preview with the
+  generated fallback), up to 3 genres
   from `GET /api/genres`, up to 10 tags (Enter or comma), completion status,
   and ISBN under "More". The form checks the service limits first; a `400`
   with `field` appears under that field. Edits send only changed fields, with
   `null` to clear synopsis, cover, or ISBN. The **Danger zone** deletes the
   novel after its title is typed.
+- **Cover image** (same form): choose a file or drop one. The browser checks
+  the type (JPEG, PNG, WebP), size (at most 2 MB), and that it decodes with
+  each side 200–4000 pixels, then previews it. In **Settings**, **Upload
+  cover** sends it (`PUT /api/manuscripts/{id}/cover`, raw body) with a
+  progress bar and **Cancel upload**; `400`, `413`, and `415` show a message.
+  **Remove uploaded cover** (`DELETE`) asks first. An uploaded image is shown
+  instead of the cover URL; the service re-encodes it and may downscale it. On
+  **New novel**, the chosen file uploads right after the novel is created,
+  with progress and **Cancel cover upload**. If the upload fails or is
+  cancelled, the novel stays and its **Settings** tab opens with the reason;
+  leaving the page during the upload asks first, then stops it. While an
+  uploaded cover exists, the Settings preview shows a loading state, then the
+  author's copy (or the generated cover if it cannot load), never the URL.
 - **Dashboard** (`/write/:novelId`): chapters in order with number, title,
   status (Draft, Published, or Changes not published), word count, and
   dates. Actions: Edit, Publish or Publish changes, Unpublish, and Delete,
@@ -356,6 +374,10 @@ Rendered from the production build with mocked API responses.
 | Novel dashboard | ![Dashboard](screenshots/writer-dashboard-desktop.png) | ![Dashboard, mobile](screenshots/writer-dashboard-mobile.png) |
 | Dashboard: publish, settings, delete | ![Publish dialog](screenshots/writer-dashboard-publish-dialog-desktop.png) | ![Settings](screenshots/writer-settings-desktop.png) |
 | Delete novel | ![Typed-title confirmation](screenshots/writer-delete-dialog-desktop.png) | |
+| Cover: chosen image before upload | ![Cover preview](screenshots/cover-settings-preview-desktop.png) | ![Cover preview, mobile](screenshots/cover-settings-preview-mobile.png) |
+| Cover: uploaded, owner preview | ![Uploaded cover](screenshots/cover-settings-uploaded-desktop.png) | ![Uploaded cover, mobile](screenshots/cover-settings-uploaded-mobile.png) |
+| Cover: too small | ![Dimension error](screenshots/cover-settings-error-desktop.png) | ![Dimension error, mobile](screenshots/cover-settings-error-mobile.png) |
+| Cover: remove confirmation, My novels | ![Remove dialog](screenshots/cover-remove-confirm-desktop.png) | ![My novels with covers](screenshots/writer-covers-home-desktop.png) |
 | Chapter editor, saved | ![Editor](screenshots/writer-editor-desktop.png) | ![Editor, mobile](screenshots/writer-editor-mobile.png) |
 | Editor: history, publish changes | ![History](screenshots/writer-editor-history-desktop.png) | ![Publish changes](screenshots/writer-editor-publish-dialog-desktop.png) |
 | Editor: save conflict | ![Conflict](screenshots/writer-conflict-desktop.png) | ![Conflict, mobile](screenshots/writer-conflict-mobile.png) |

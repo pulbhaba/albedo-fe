@@ -33,7 +33,8 @@ request requirements.
 Frontend code calls same-origin API paths under `/api/...`. The Vue dev server
 strips the prefix and forwards auth paths (`/api/oauth2`, `/api/public`,
 `/api/user`, `/api/admin`) to the auth service and novel paths (`/api/novels`,
-`/api/library`, `/api/manuscripts`) to the novels service. Page routes never
+`/api/genres`, `/api/library`, `/api/manuscripts`, `/api/moderation`,
+`/api/covers`) to the novels service. Page routes never
 start with `/api`, so reloading a page such as `/library` always loads the app.
 See [the API proxy contract](docs/api-proxy.md), which also describes the rules
 the production Nginx configuration must follow.
