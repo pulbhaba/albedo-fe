@@ -39,7 +39,7 @@ describe('moderation API', () => {
   it('loads one novel and one published chapter by encoded id', async () => {
     const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: NOVEL } as never)
 
-    await expect(getModeratedNovel('a/b')).resolves.toEqual(NOVEL)
+    await expect(getModeratedNovel('a/b')).resolves.toEqual({ ...NOVEL, chapters: [] })
     await getModeratedChapter(7, 'c 1')
 
     expect(get).toHaveBeenNthCalledWith(1, '/api/moderation/novels/a%2Fb')

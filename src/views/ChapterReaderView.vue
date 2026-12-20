@@ -123,9 +123,16 @@
         </button>
       </div>
       <div class="flex-1 overflow-y-auto p-3">
-        <p v-if="drawer === 'toc' && !chapters.length" class="px-3 py-2 text-sm" :style="{ color: 'var(--reader-muted)' }">
-          {{ novelLoading ? 'Loading the table of contents…' : 'The table of contents could not be loaded.' }}
-        </p>
+        <div v-if="drawer === 'toc' && !chapters.length" ref="tocStatus" tabindex="-1" class="px-3 py-2 text-sm focus:outline-none" :style="{ color: 'var(--reader-muted)' }">
+          <p v-if="novelLoading" role="status">Loading the table of contents…</p>
+          <template v-else-if="tocFailed">
+            <p role="alert">The table of contents could not be loaded.</p>
+            <button type="button" class="mt-3 rounded-md border px-3 py-1.5 font-medium hover:bg-[color:var(--reader-surface)]" :style="{ borderColor: 'var(--reader-border)', color: 'var(--reader-text)' }" @click="retryContents">
+              Try again
+            </button>
+          </template>
+          <p v-else>No chapters are published yet.</p>
+        </div>
         <ChapterList
           v-else-if="drawer === 'toc'"
           :chapters="chapters"
@@ -191,6 +198,8 @@ const novel = ref<Novel | null>(null)
 const chapters = ref<PublishedChapter[]>([])
 const content = ref<ChapterContent | null>(null)
 const novelLoading = ref(false)
+const tocFailed = ref(false)
+const tocStatus = ref<HTMLElement | null>(null)
 const chapterLoading = ref(false)
 const notFound = ref(false)
 const errorMessage = ref('')
@@ -236,6 +245,7 @@ async function loadNovel (id: string): Promise<void> {
   novel.value = null
   chapters.value = []
   novelLoading.value = true
+  tocFailed.value = false
 
   try {
     const [loadedNovel, chapterList] = await Promise.all([getNovel(id), listNovelChapters(id)])
@@ -246,14 +256,21 @@ async function loadNovel (id: string): Promise<void> {
     }
   } catch {
     if (request === novelRequest) {
-      // Try again with the next chapter.
+      // Try again with the next chapter, or from the drawer.
       loadedNovelId = null
+      tocFailed.value = true
     }
   } finally {
     if (request === novelRequest) {
       novelLoading.value = false
     }
   }
+}
+
+/** Loads the table of contents again, keeping focus in the drawer. */
+function retryContents (): void {
+  tocStatus.value?.focus()
+  loadNovel(novelId.value)
 }
 
 function pageScrollFraction (): number {

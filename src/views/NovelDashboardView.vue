@@ -81,6 +81,7 @@
 
         <EmptyState
           v-if="!chapters.length"
+          icon="pen"
           title="No chapters yet"
           description="A new chapter opens straight in the editor. It stays a private draft until you publish it."
         >
@@ -88,7 +89,7 @@
         </EmptyState>
 
         <template v-else>
-          <p class="text-sm text-gray-2">
+          <p v-if="chapters.length > 1" class="text-sm text-gray-2">
             Drag chapters to reorder them, or use the arrow buttons. Readers see the new order at once.
           </p>
           <ol class="divide-y divide-black-4 overflow-hidden rounded-lg border border-black-4 bg-black-2" aria-label="Chapters">
@@ -304,6 +305,7 @@ import NovelCover from '@/components/NovelCover.vue'
 import NovelMetadataForm from '@/components/NovelMetadataForm.vue'
 import TakedownNotice from '@/components/TakedownNotice.vue'
 import {
+  chaptersAfterReorder,
   emptyNovelForm,
   isPublishedNovel,
   moveItem,
@@ -436,7 +438,7 @@ async function move (from: number, to: number): Promise<void> {
 
   try {
     const result = await reorderManuscriptChapters(novelId.value, next.map((chapter) => chapter.chapterId))
-    chapters.value = sortByDisplayOrder(result.items || next)
+    chapters.value = chaptersAfterReorder(result, next)
     announcement.value = `Moved “${moved.title}” to position ${to + 1}.`
   } catch (error) {
     chapters.value = previous

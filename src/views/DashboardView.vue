@@ -6,46 +6,55 @@
       description="Writers create novels and publish them chapter by chapter. An administrator reviews each request."
     />
 
-    <AppCard v-if="canManageManuscripts" class="space-y-4">
-      <AppAlert tone="success" title="You are already a writer">
-        Your novels and chapters are in the writing area.
-      </AppAlert>
-      <AppButton :to="{ name: 'Writing' }">Go to my novels</AppButton>
-    </AppCard>
+    <div ref="region" tabindex="-1" class="space-y-6 focus:outline-none">
+      <AppCard v-if="canManageManuscripts" class="space-y-4">
+        <AppAlert tone="success" title="You are already a writer">
+          Your novels and chapters are in the writing area.
+        </AppAlert>
+        <AppButton :to="{ name: 'Writing' }">Go to my novels</AppButton>
+      </AppCard>
 
-    <LoadingState v-else-if="loading" label="Checking your request…" />
+      <LoadingState v-else-if="loading" label="Checking your request…" />
 
-    <AppCard v-else class="max-w-2xl space-y-4">
-      <h2 class="text-xl font-semibold text-gray-1">Request writer access</h2>
-      <p class="text-sm leading-6 text-gray-2">
-        Once approved, sign in again and <strong class="text-gray-1">My novels</strong> appears in the menu.
-      </p>
-
-      <AppAlert v-if="latestStatus === 'PENDING'" tone="info" title="Request pending">
-        An administrator will review your request.
-      </AppAlert>
-      <AppAlert v-else-if="latestStatus === 'APPROVED'" tone="success" title="Your request was approved">
-        Refresh your access, or sign out and sign in again, to start writing.
-      </AppAlert>
-      <AppAlert v-else-if="latestStatus === 'REJECTED'" tone="warning" title="Your last request was declined">
-        You can send a new request.
+      <AppAlert v-else-if="statusError" tone="error" title="Could not check your writer request">
+        The status of your request could not be loaded, so a new request cannot be sent yet. Try again in a moment.
+        <template #actions>
+          <AppButton variant="secondary" size="sm" @click="retryStatus">Try again</AppButton>
+        </template>
       </AppAlert>
 
-      <AppAlert v-if="roleRequestMessage" :tone="roleRequestError ? 'error' : 'success'">
-        {{ roleRequestMessage }}
-      </AppAlert>
+      <AppCard v-else class="max-w-2xl space-y-4">
+        <h2 class="text-xl font-semibold text-gray-1">Request writer access</h2>
+        <p class="text-sm leading-6 text-gray-2">
+          Once approved, sign in again and <strong class="text-gray-1">My novels</strong> appears in the menu.
+        </p>
 
-      <AppButton v-if="latestStatus === 'APPROVED'" :loading="refreshingAccess" @click="refreshAccess">
-        {{ refreshingAccess ? 'Refreshing access…' : 'Refresh access' }}
-      </AppButton>
-      <AppButton
-        v-else-if="latestStatus !== 'PENDING'"
-        :loading="roleRequestSubmitting"
-        @click="requestEditorRole"
-      >
-        {{ roleRequestSubmitting ? 'Sending request…' : 'Request writer access' }}
-      </AppButton>
-    </AppCard>
+        <AppAlert v-if="latestStatus === 'PENDING'" tone="info" title="Request pending">
+          An administrator will review your request.
+        </AppAlert>
+        <AppAlert v-else-if="latestStatus === 'APPROVED'" tone="success" title="Your request was approved">
+          Refresh your access, or sign out and sign in again, to start writing.
+        </AppAlert>
+        <AppAlert v-else-if="latestStatus === 'REJECTED'" tone="warning" title="Your last request was declined">
+          You can send a new request.
+        </AppAlert>
+
+        <AppAlert v-if="roleRequestMessage" :tone="roleRequestError ? 'error' : 'success'">
+          {{ roleRequestMessage }}
+        </AppAlert>
+
+        <AppButton v-if="latestStatus === 'APPROVED'" :loading="refreshingAccess" @click="refreshAccess">
+          {{ refreshingAccess ? 'Refreshing access…' : 'Refresh access' }}
+        </AppButton>
+        <AppButton
+          v-else-if="latestStatus !== 'PENDING'"
+          :loading="roleRequestSubmitting"
+          @click="requestEditorRole"
+        >
+          {{ roleRequestSubmitting ? 'Sending request…' : 'Request writer access' }}
+        </AppButton>
+      </AppCard>
+    </div>
   </div>
 </template>
 
@@ -79,6 +88,8 @@ const roleRequestMessage = ref('')
 const roleRequestError = ref(false)
 
 const refreshingAccess = ref(false)
+const statusError = ref(false)
+const region = ref<HTMLElement | null>(null)
 
 // The service lists requests newest first; only the latest one describes the
 // user's current state.
@@ -90,15 +101,22 @@ async function loadRoleRequestStatus (): Promise<void> {
   }
 
   loading.value = true
+  statusError.value = false
 
   try {
     roleRequests.value = await listMyRoleRequests()
   } catch {
-    roleRequestError.value = true
-    roleRequestMessage.value = 'Could not check your writer access request.'
+    roleRequests.value = []
+    statusError.value = true
   } finally {
     loading.value = false
   }
+}
+
+/** Keeps focus on the request area while the status loads again. */
+function retryStatus (): void {
+  region.value?.focus()
+  loadRoleRequestStatus()
 }
 
 async function requestEditorRole (): Promise<void> {
