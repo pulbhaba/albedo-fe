@@ -147,9 +147,10 @@ modal on the native `<dialog>` element). Colour tokens (`black-1`…`black-5`, `
 `tailwind.config.js`; the dark theme is the default. Every focusable element
 shows a visible focus outline.
 
-The default locale is English. The Sinhala sign-in strings in
-`src/i18n/si.json` remain available, and missing Sinhala keys fall back to
-English.
+The default locale is English. `src/i18n/si.json` holds the Sinhala sign-in
+strings, using the same terms as the Android app (for example "ඇතුළු වන්න"
+for sign in and "ඇතුළත් කරන්න" for entering a value). `src/i18n/locales.test.ts`
+checks that every locale file has the keys and placeholders of `en.json`.
 
 ### TypeScript migration
 
