@@ -56,7 +56,7 @@ describe('messages translated when shown', () => {
       getNovelApiError({ response: { status: 404 } }),
       getChapterApiError({ response: { status: 409, data: { message: 'changed' } } }),
       getLibraryAddError({ response: { status: 502 } }),
-      getFieldError({ response: { status: 400, data: { field: 'title', message: 'title must be at most 200 characters.' } } })?.message
+      getFieldError({ response: { status: 400, data: { field: 'title', message: 'title must be 200 characters or fewer.' } } })?.message
     ]
 
     setLocale('si')

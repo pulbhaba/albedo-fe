@@ -29,6 +29,8 @@ import {
   saveReadingProgress,
   getChapterApiError,
   getNovelApiError,
+  getManuscriptApiError,
+  isDuplicateIsbnError,
   getNovelsApiError,
   isNovelForbiddenError,
   isNovelNotFoundError,
@@ -84,8 +86,18 @@ describe('novel API error handling', () => {
 
     expect(translate(getFieldError(error)?.message)).toBe('Enter a value.')
     expect(getFieldError(error)?.field).toBe('title')
-    expect(translate(getFieldError({ response: { status: 400, data: { field: 'synopsis', message: 'synopsis must be at most 4000 characters.' } } })?.message))
-      .toBe('Use at most 4,000 characters.')
+    // The novels service's own wording (metadata.py, strategies.py).
+    const shownField = (field: string, message: string) => translate(getFieldError({ response: { status: 400, data: { field, message } } })?.message)
+
+    expect(shownField('synopsis', 'synopsis must be 4000 characters or fewer.')).toBe('Use at most 4,000 characters.')
+    expect(shownField('title', 'title must be 200 characters or fewer.')).toBe('Use at most 200 characters.')
+    expect(shownField('tags', 'each tag must be 30 characters or fewer.')).toBe('Use at most 30 characters.')
+    expect(shownField('isbn', 'isbn must be null or a string of 20 characters or fewer.')).toBe('Use at most 20 characters.')
+    expect(shownField('body', 'body must be 200000 characters or fewer.')).toBe('Use at most 200,000 characters.')
+    expect(shownField('genres', 'genres must contain at most 5 genres.')).toBe('Choose up to 5 genres.')
+    expect(shownField('tags', 'tags must contain at most 10 tags.')).toBe('Use up to 10 tags.')
+    expect(shownField('title', 'title is required and must be a non-empty string.')).toBe('Enter a value.')
+    expect(shownField('tags', 'tags must not be blank.')).toBe('Enter a value.')
     expect(translate(getFieldError({ response: { status: 400, data: { field: 'slug', message: 'slug is odd.' } } })?.message))
       .toBe('Check this value.')
     expect(getFieldError({ response: { status: 400, data: { message: 'x' } } })).toBeNull()
@@ -99,6 +111,13 @@ describe('novel API error handling', () => {
     expect(isRetryableError({ response: { status: 429 } })).toBe(true)
     expect(isRetryableError({ response: { status: 400 } })).toBe(false)
     expect(isRetryableError({ response: { status: 409 } })).toBe(false)
+  })
+
+  it('names a duplicate ISBN instead of a generic save failure', () => {
+    const error = { response: { status: 409, data: { message: 'Another novel already uses this ISBN.' } } }
+
+    expect(isDuplicateIsbnError(error)).toBe(true)
+    expect(shownError(getManuscriptApiError(error, 'dashboard.errors.saveDetails'))).toBe('Another novel already uses this ISBN.')
   })
 
   it('provides a reader-specific message when chapter content is missing', () => {

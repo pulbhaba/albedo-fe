@@ -106,7 +106,9 @@
         "passwordRule": "Use at least {min} characters with an uppercase letter, a lowercase letter, a digit, and a symbol.",
         "passwordAgain": "Enter your password again.",
         "passwordMismatch": "The passwords do not match.",
-        "required": "Enter a value."
+        "required": "Enter a value.",
+        "tooManyGenres": "Choose up to {max} genres.",
+        "tooManyTags": "Use up to {max} tags."
     },
     "signUp": {
         "title": "Create your account",
@@ -232,7 +234,8 @@
         "coverType": "Covers must be JPEG, PNG, or WebP images.",
         "coverTooLarge": "This image is larger than {size} MB. Choose a smaller one.",
         "coverUnusable": "This image cannot be used. Choose another JPEG, PNG, or WebP file.",
-        "coverForbidden": "You need writer access to change covers."
+        "coverForbidden": "You need writer access to change covers.",
+        "duplicateIsbn": "Another novel already uses this ISBN."
     },
     "catalog": {
         "eyebrow": "Catalog",
@@ -393,12 +396,17 @@
         "sent": "Request sent. An administrator will review it.",
         "requestFailed": "Could not request writer access.",
         "notActive": "Writer access is not active yet. Sign out and sign in again.",
-        "refreshFailed": "Could not refresh your access. Sign out and sign in again."
+        "refreshFailed": "Could not refresh your access. Sign out and sign in again.",
+        "alreadyPending": "You already have a pending writer request. An administrator will review it.",
+        "alreadyHasRole": "Your account already has writer access. Refresh your access, or sign out and sign in again."
     },
     "takedown": {
         "title": "An administrator took this novel down",
         "description": "Readers cannot open it right now. You can keep editing, but publishing is disabled until an administrator restores it.",
         "reason": "Reason",
         "takenDownAt": "Taken down {time}"
+    },
+    "adminErrors": {
+        "lastAdmin": "At least one enabled administrator must remain."
     }
 }

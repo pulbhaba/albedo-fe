@@ -167,7 +167,7 @@ import {
   saveReadingProgress
 } from '@/api/novels'
 import AppAlert from '@/components/AppAlert.vue'
-import { Message, translate } from '@/i18n/message'
+import { Message, msg, translate } from '@/i18n/message'
 import AppButton from '@/components/AppButton.vue'
 import ChapterList from '@/components/ChapterList.vue'
 import ChapterNav from '@/components/ChapterNav.vue'
@@ -322,9 +322,10 @@ async function loadChapter (): Promise<void> {
     }
 
     content.value = loadedContent
-    pageTitle.value = t('reader.pageTitle', {
-      chapter: loadedContent.title || t('reader.untitledChapter'),
-      novel: loadedContent.novelTitle || t('routes.novel')
+    // A message, so the fallback words follow a language switch.
+    pageTitle.value = msg('reader.pageTitle', {
+      chapter: loadedContent.title || msg('reader.untitledChapter'),
+      novel: loadedContent.novelTitle || msg('routes.novel')
     })
     const plan = openingPlan(saved, loadedContent.chapterId)
 

@@ -67,6 +67,7 @@ import { useRouter } from 'vue-router'
 
 import {
   createEditorRoleRequest,
+  duplicateRoleRequestMessage,
   getApiErrorMessage,
   listMyRoleRequests,
   ROLE_REQUEST_STATUS,
@@ -136,8 +137,15 @@ async function requestEditorRole (): Promise<void> {
     roleRequests.value = [request, ...roleRequests.value]
     roleRequestMessage.value = msg('becomeWriter.sent')
   } catch (error) {
+    const duplicate = duplicateRoleRequestMessage(error)
     roleRequestError.value = true
-    roleRequestMessage.value = getApiErrorMessage(error, 'becomeWriter.requestFailed')
+    roleRequestMessage.value = duplicate || getApiErrorMessage(error, 'becomeWriter.requestFailed')
+
+    // The page was out of date: show the request or role the service has.
+    if (duplicate) {
+      roleRequestSubmitting.value = false
+      await loadRoleRequestStatus()
+    }
   } finally {
     roleRequestSubmitting.value = false
   }

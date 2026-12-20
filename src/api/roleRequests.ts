@@ -2,8 +2,8 @@ import axios from 'axios'
 
 import { getAuthApiUrl } from '../config/runtime'
 import { readList } from '../domain/listState'
-import type { Message } from '../i18n/message'
-import { errorMessageFor } from '../i18n/serverErrors'
+import { Message, msg } from '../i18n/message'
+import { errorMessageFor, httpStatus, serverMessage } from '../i18n/serverErrors'
 
 export type RoleRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
@@ -42,6 +42,29 @@ function endpoint (path: string): string {
  */
 export function getApiErrorMessage (error: unknown, fallbackKey = 'errors.generic'): Message {
   return errorMessageFor(error, fallbackKey)
+}
+
+/**
+ * Why the auth service refused a writer request that the page thought it
+ * could send (for example from a stale second tab): a request is already
+ * pending, or the account already has the role. `null` for anything else.
+ */
+export function duplicateRoleRequestMessage (error: unknown): Message | null {
+  if (httpStatus(error) !== 400) {
+    return null
+  }
+
+  const text = serverMessage(error)
+
+  if (/pending .*request already exists/i.test(text)) {
+    return msg('becomeWriter.alreadyPending')
+  }
+
+  if (/already has the requested role/i.test(text)) {
+    return msg('becomeWriter.alreadyHasRole')
+  }
+
+  return null
 }
 
 export async function createEditorRoleRequest (evidence: string): Promise<RoleRequest> {

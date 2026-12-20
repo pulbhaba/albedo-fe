@@ -525,7 +525,16 @@ export function getNovelChapterApiError (error: unknown, fallbackKey = 'novelErr
   return errorMessageFor(error, fallbackKey)
 }
 
+/** Create or update refused because another novel has the same ISBN (`DuplicateIsbnError`). */
+export function isDuplicateIsbnError (error: unknown): boolean {
+  return responseStatus(error) === 409
+}
+
 export function getManuscriptApiError (error: unknown, fallbackKey = 'novelErrors.loadNovel'): Message {
+  if (isDuplicateIsbnError(error)) {
+    return msg('novelErrors.duplicateIsbn')
+  }
+
   if (responseStatus(error) === 403) {
     return msg('novelErrors.manuscriptForbidden')
   }
@@ -590,14 +599,23 @@ export function getCoverApiError (error: unknown, fallbackKey = 'novelErrors.cov
 }
 
 /**
- * A message for a field the service refused, from the shape of its
- * English message: a length limit, a missing value, or anything else.
+ * A message for a field the novels service refused, from the shape of its
+ * English message (`albedo_novels_core/domain/metadata.py`,
+ * `http/strategies.py`): a length limit ("title must be 200 characters or
+ * fewer."), a count limit ("genres must contain at most 5 genres."), a
+ * missing value, or anything else.
  */
 export function fieldErrorMessage (message: string): Message {
-  const limit = /at most (\d+)/i.exec(message)
+  const length = /(\d+) characters or fewer/i.exec(message)
 
-  if (limit) {
-    return msg('validation.maxLength', { max: Number(limit[1]) })
+  if (length) {
+    return msg('validation.maxLength', { max: Number(length[1]) })
+  }
+
+  const count = /contain at most (\d+) (genres|tags)/i.exec(message)
+
+  if (count) {
+    return msg(count[2].toLowerCase() === 'genres' ? 'validation.tooManyGenres' : 'validation.tooManyTags', { max: Number(count[1]) })
   }
 
   if (/blank|required|empty|missing/i.test(message)) {

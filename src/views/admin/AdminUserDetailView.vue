@@ -138,7 +138,7 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
+import { msg, translate } from '@/i18n/message'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -209,8 +209,12 @@ async function loadUser (): Promise<void> {
   }
 }
 
-/** A 409 is the last-administrator guard; the service says which change it refused. */
+/** A 409 is the last-administrator guard. */
 function changeErrorMessage (error: unknown): string {
+  if (errorStatus(error) === 409) {
+    return translate(msg('adminErrors.lastAdmin'))
+  }
+
   return errorStatus(error) === 404
     ? 'This account no longer exists.'
     : translate(getApiErrorMessage(error, 'The change could not be saved.'))
