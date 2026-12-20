@@ -13,7 +13,7 @@
     <LoadingState v-if="loading" :label="$t('writerHome.loading')" />
 
     <AppAlert v-else-if="errorMessage" tone="error" :title="$t('writerHome.loadFailedTitle')">
-      {{ errorMessage }}
+      {{ translate(errorMessage) }}
       <template #actions>
         <AppButton variant="danger" size="sm" @click="load">{{ $t('common.tryAgain') }}</AppButton>
       </template>
@@ -79,7 +79,7 @@
             <AppButton size="sm" variant="secondary" :to="dashboardLink(novel)">{{ $t('novelPage.chapters') }}</AppButton>
             <AppButton size="sm" variant="ghost" :to="{ ...dashboardLink(novel), query: { tab: 'settings' } }">{{ $t('writerHome.settings') }}</AppButton>
           </div>
-          <p v-if="actionError[String(novel.id)]" class="mt-2 text-sm text-red-1" role="alert">{{ actionError[String(novel.id)] }}</p>
+          <p v-if="actionError[String(novel.id)]" class="mt-2 text-sm text-red-1" role="alert">{{ translate(actionError[String(novel.id)]) }}</p>
         </div>
       </li>
     </ul>
@@ -87,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+import { Text, translate } from '@/i18n/message'
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -111,9 +112,9 @@ const STEPS = ['setUp', 'write', 'publish'] as const
 const router = useRouter()
 const novels = ref<Novel[]>([])
 const loading = ref(true)
-const errorMessage = ref('')
+const errorMessage = ref<Text>('')
 const creatingFor = ref<string | number | null>(null)
-const actionError = reactive<Record<string, string>>({})
+const actionError = reactive<Record<string, Text>>({})
 
 function dashboardLink (novel: Novel) {
   return { name: 'WritingNovel', params: { novelId: String(novel.id) } }

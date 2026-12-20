@@ -32,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+import { msg, Text } from '@/i18n/message'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
@@ -63,7 +64,7 @@ const initial = emptyNovelForm()
 const submitting = ref(false)
 const dirty = ref(false)
 const serverErrors = ref<NovelFormErrors>({})
-const generalError = ref('')
+const generalError = ref<Text>('')
 const coverFile = ref<File | null>(null)
 const coverProgress = ref<number | null>(null)
 let created = false
@@ -78,7 +79,7 @@ const busyLabel = computed(() => (coverProgress.value === null
  * Uploads the chosen cover once the novel exists and returns why it failed,
  * or `''`. A failure or cancellation does not undo the novel.
  */
-async function uploadCover (novelId: string | number, file: File): Promise<string> {
+async function uploadCover (novelId: string | number, file: File): Promise<Text> {
   coverProgress.value = 0
   coverUpload = new AbortController()
 
@@ -89,7 +90,7 @@ async function uploadCover (novelId: string | number, file: File): Promise<strin
     })
     return ''
   } catch (error) {
-    return isCancelledRequest(error) ? t('novelCreate.uploadCancelled') : getCoverApiError(error)
+    return isCancelledRequest(error) ? msg('novelCreate.uploadCancelled') : getCoverApiError(error)
   } finally {
     coverProgress.value = null
     coverUpload = null

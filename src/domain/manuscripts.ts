@@ -7,7 +7,7 @@ import type {
 } from '@/api/novels'
 
 import { intlLocale, t } from '../i18n'
-import { formatNumber } from '../i18n/format'
+import { Message, msg, Text } from '../i18n/message'
 import { hasAllRoles, WRITER_ROLES } from '../router/access'
 
 /** Writing needs `ROLE_EDITOR`; administration does not include writing. */
@@ -175,7 +175,7 @@ export interface NovelForm {
 }
 
 export type NovelFormField = keyof NovelForm
-export type NovelFormErrors = Partial<Record<NovelFormField, string>>
+export type NovelFormErrors = Partial<Record<NovelFormField, Message>>
 
 export function emptyNovelForm (): NovelForm {
   return { title: '', synopsis: '', coverUrl: '', genres: [], tags: [], completionStatus: 'ongoing', isbn: '' }
@@ -234,33 +234,33 @@ export function validateNovelForm (form: NovelForm): NovelFormErrors {
   const coverUrl = form.coverUrl.trim()
 
   if (!title) {
-    errors.title = t('novelForm.errors.titleRequired')
+    errors.title = msg('novelForm.errors.titleRequired')
   } else if (title.length > MAX_TITLE_LENGTH) {
-    errors.title = t('validation.maxLength', { max: MAX_TITLE_LENGTH })
+    errors.title = msg('validation.maxLength', { max: MAX_TITLE_LENGTH })
   }
 
   if (form.synopsis.trim().length > MAX_SYNOPSIS_LENGTH) {
-    errors.synopsis = t('validation.maxLength', { max: formatNumber(MAX_SYNOPSIS_LENGTH) })
+    errors.synopsis = msg('validation.maxLength', { max: MAX_SYNOPSIS_LENGTH })
   }
 
   if (coverUrl && !isHttpUrl(coverUrl)) {
-    errors.coverUrl = t('novelForm.errors.coverUrlInvalid')
+    errors.coverUrl = msg('novelForm.errors.coverUrlInvalid')
   } else if (coverUrl.length > MAX_COVER_URL_LENGTH) {
-    errors.coverUrl = t('validation.maxLength', { max: formatNumber(MAX_COVER_URL_LENGTH) })
+    errors.coverUrl = msg('validation.maxLength', { max: MAX_COVER_URL_LENGTH })
   }
 
   if (form.genres.length > MAX_GENRES) {
-    errors.genres = t('novelForm.errors.tooManyGenres', { max: MAX_GENRES })
+    errors.genres = msg('novelForm.errors.tooManyGenres', { max: MAX_GENRES })
   }
 
   if (form.tags.length > MAX_TAGS) {
-    errors.tags = t('novelForm.errors.tooManyTags', { max: MAX_TAGS })
+    errors.tags = msg('novelForm.errors.tooManyTags', { max: MAX_TAGS })
   } else if (form.tags.some((tag) => tag.length > MAX_TAG_LENGTH)) {
-    errors.tags = t('novelForm.errors.tagTooLong', { max: MAX_TAG_LENGTH })
+    errors.tags = msg('novelForm.errors.tagTooLong', { max: MAX_TAG_LENGTH })
   }
 
   if (form.isbn.trim().length > MAX_ISBN_LENGTH) {
-    errors.isbn = t('validation.maxLength', { max: MAX_ISBN_LENGTH })
+    errors.isbn = msg('validation.maxLength', { max: MAX_ISBN_LENGTH })
   }
 
   return errors
@@ -329,7 +329,7 @@ export interface AutosaveState {
   /** Failed attempts in a row while offline. */
   attempts: number
   /** Error text for `error`. */
-  message: string
+  message: Text
 }
 
 export type AutosaveEvent =
@@ -338,7 +338,7 @@ export type AutosaveEvent =
   | { type: 'saved', at: string }
   | { type: 'offline' }
   | { type: 'conflict' }
-  | { type: 'error', message: string }
+  | { type: 'error', message: Text }
   /** The draft was replaced by the server version. */
   | { type: 'reset', at?: string | null }
 

@@ -65,7 +65,7 @@
 
       <div v-else-if="loadError" class="mx-auto max-w-2xl px-4 py-12">
         <AppAlert tone="error" :title="$t('editor.openFailedTitle')">
-          {{ loadError }}
+          {{ translate(loadError) }}
           <template #actions>
             <AppButton variant="danger" size="sm" @click="load">{{ $t('common.tryAgain') }}</AppButton>
             <AppButton variant="secondary" size="sm" :to="{ name: 'WritingNovel', params: { novelId } }">{{ $t('editor.backToChapters') }}</AppButton>
@@ -89,9 +89,9 @@
           </AppAlert>
 
           <TakedownNotice v-if="novel?.moderation && takenDown" :moderation="novel.moderation" class="mb-6" />
-          <AppAlert v-if="actionMessage" :tone="actionMessage.tone" class="mb-6">{{ actionMessage.text }}</AppAlert>
+          <AppAlert v-if="actionMessage" :tone="actionMessage.tone" class="mb-6">{{ translate(actionMessage.text) }}</AppAlert>
           <AppAlert v-if="autosave.status === 'error'" tone="error" class="mb-6" :title="$t('autosave.error')">
-            {{ autosave.message }} {{ $t('editor.keptInBrowser') }}
+            {{ translate(autosave.message) }} {{ $t('editor.keptInBrowser') }}
             <template #actions>
               <AppButton size="sm" variant="danger" @click="saveNow">{{ $t('common.tryAgain') }}</AppButton>
             </template>
@@ -165,7 +165,7 @@
             {{ $t('editor.historyHint') }}
           </p>
           <LoadingState v-if="versionsLoading" :label="$t('editor.loadingVersions')" class="py-6" />
-          <p v-else-if="versionsError" class="mt-3 text-sm text-red-1">{{ versionsError }}</p>
+          <p v-else-if="versionsError" class="mt-3 text-sm text-red-1">{{ translate(versionsError) }}</p>
           <p v-else-if="!versions.length" class="mt-3 text-sm text-gray-2">{{ $t('editor.nothingSaved') }}</p>
           <ol v-else class="mt-3 space-y-2">
             <li v-for="item in versions" :key="item.version" class="rounded-md border border-black-4 bg-black-1 p-3 text-sm">
@@ -228,6 +228,7 @@
 </template>
 
 <script setup lang="ts">
+import { msg, Text, translate } from '@/i18n/message'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -311,11 +312,11 @@ const body = ref('')
 const savedBody = ref('')
 
 const loading = ref(true)
-const loadError = ref('')
+const loadError = ref<Text>('')
 const autosave = ref<AutosaveState>(initialAutosave())
 /** An older unsaved copy offered for restoring. */
 const localCopy = ref<LocalDraft | null>(null)
-const actionMessage = ref<{ tone: 'success' | 'error' | 'info', text: string } | null>(null)
+const actionMessage = ref<{ tone: 'success' | 'error' | 'info', text: Text } | null>(null)
 const busy = ref(false)
 const creating = ref(false)
 const confirmKind = ref<'publish' | 'unpublish' | null>(null)
@@ -602,19 +603,19 @@ async function requestAction (kind: 'publish' | 'unpublish'): Promise<void> {
     }
 
     if (titleBlank.value) {
-      actionMessage.value = { tone: 'error', text: t('dashboard.errors.publishUntitled') }
+      actionMessage.value = { tone: 'error', text: msg('dashboard.errors.publishUntitled') }
       titleInput.value?.focus()
       return
     }
 
     if (!body.value.trim()) {
-      actionMessage.value = { tone: 'error', text: t('dashboard.errors.publishEmpty') }
+      actionMessage.value = { tone: 'error', text: msg('dashboard.errors.publishEmpty') }
       bodyInput.value?.focus()
       return
     }
 
     if (!(await saveNow())) {
-      actionMessage.value = { tone: 'error', text: t('editor.errors.saveBeforePublish') }
+      actionMessage.value = { tone: 'error', text: msg('editor.errors.saveBeforePublish') }
       return
     }
   }
@@ -649,8 +650,8 @@ async function runAction (): Promise<void> {
     server.value = { ...server.value, ...result }
     updateListEntry(result)
     actionMessage.value = kind === 'publish'
-      ? { tone: 'success', text: t('editor.publishedNow') }
-      : { tone: 'success', text: t('editor.unpublishedNow') }
+      ? { tone: 'success', text: msg('editor.publishedNow') }
+      : { tone: 'success', text: msg('editor.unpublishedNow') }
 
     if (novel.value && kind === 'publish' && !isPublishedNovel(novel.value)) {
       getManuscript(novelId.value).then((value) => { novel.value = value }).catch(() => undefined)
@@ -661,7 +662,7 @@ async function runAction (): Promise<void> {
     }
   } catch (error) {
     if (error instanceof UnsavedChangesError) {
-      actionMessage.value = { tone: 'error', text: t('editor.errors.saveBeforePublish') }
+      actionMessage.value = { tone: 'error', text: msg('editor.errors.saveBeforePublish') }
       return
     }
 
@@ -670,7 +671,7 @@ async function runAction (): Promise<void> {
       // reloading shows the notice and disables publishing.
       actionMessage.value = {
         tone: 'error',
-        text: t('editor.errors.publishTakenDown')
+        text: msg('editor.errors.publishTakenDown')
       }
       getManuscript(novelId.value).then((value) => { novel.value = value }).catch(() => undefined)
       return
@@ -680,9 +681,9 @@ async function runAction (): Promise<void> {
     actionMessage.value = {
       tone: 'error',
       text: field === 'body'
-        ? t('dashboard.errors.publishEmpty')
+        ? msg('dashboard.errors.publishEmpty')
         : field === 'title'
-          ? t('dashboard.errors.publishUntitled')
+          ? msg('dashboard.errors.publishUntitled')
           : getChapterApiError(error, `dashboard.errors.${kind}`)
     }
   } finally {
@@ -711,7 +712,7 @@ async function newChapter (): Promise<void> {
 const historyOpen = ref(false)
 const versions = ref<ChapterVersion[]>([])
 const versionsLoading = ref(false)
-const versionsError = ref('')
+const versionsError = ref<Text>('')
 
 async function loadVersions (): Promise<void> {
   versionsLoading.value = true

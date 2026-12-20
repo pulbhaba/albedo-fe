@@ -1,5 +1,6 @@
 import type { ChapterDraft, SaveChapterInput } from '@/api/novels'
 import { t } from '@/i18n'
+import type { Text } from '@/i18n/message'
 
 import {
   AutosaveEvent,
@@ -51,7 +52,7 @@ export interface ChapterSaverOptions {
   /** Local copy key for this user and chapter (`localDraftKey`). */
   storageKey: string
   classify: (error: unknown) => SaveFailure
-  errorMessage: (error: unknown) => string
+  errorMessage: (error: unknown) => Text
   onState?: (state: AutosaveState) => void
   onSaved?: (draft: ChapterDraft) => void
   onConflict?: () => void

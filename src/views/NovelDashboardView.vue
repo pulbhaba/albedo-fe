@@ -73,11 +73,11 @@
         </button>
       </div>
 
-      <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+      <p class="sr-only" aria-live="polite">{{ translate(announcement) }}</p>
 
       <!-- Chapters -->
       <section v-if="tab === 'chapters'" id="panel-chapters" role="tabpanel" aria-labelledby="tab-chapters" class="space-y-4">
-        <AppAlert v-if="message" :tone="message.tone">{{ message.text }}</AppAlert>
+        <AppAlert v-if="message" :tone="message.tone">{{ translate(message.text) }}</AppAlert>
 
         <EmptyState
           v-if="!chapters.length"
@@ -135,7 +135,7 @@
                       </i18n-t>
                     </template>
                   </p>
-                  <p v-if="rowError[chapter.chapterId]" class="mt-1 text-sm text-red-1" role="alert">{{ rowError[chapter.chapterId] }}</p>
+                  <p v-if="rowError[chapter.chapterId]" class="mt-1 text-sm text-red-1" role="alert">{{ translate(rowError[chapter.chapterId]) }}</p>
                 </div>
               </div>
 
@@ -197,7 +197,7 @@
           <h2 class="mb-4 text-lg font-semibold text-gray-1">{{ $t('dashboard.details') }}</h2>
           <AppAlert v-if="settingsSaved" tone="success" class="mb-4">{{ $t('dashboard.detailsSaved') }}</AppAlert>
           <AppAlert v-if="createCoverError" tone="warning" class="mb-4" :title="$t('dashboard.coverNotUploadedTitle')">
-            {{ createCoverError }} {{ $t('dashboard.chooseCoverAgain') }}
+            {{ translate(createCoverError) }} {{ $t('dashboard.chooseCoverAgain') }}
           </AppAlert>
           <NovelMetadataForm
             :initial="settingsInitial"
@@ -269,7 +269,7 @@
           @keydown.enter.prevent="deleteNovel"
         >
       </div>
-      <AppAlert v-if="deleteNovelError" tone="error">{{ deleteNovelError }}</AppAlert>
+      <AppAlert v-if="deleteNovelError" tone="error">{{ translate(deleteNovelError) }}</AppAlert>
       <template #actions>
         <AppButton variant="secondary" :disabled="deletingNovel" @click="deleteNovelOpen = false">{{ $t('common.cancel') }}</AppButton>
         <AppButton variant="danger" :loading="deletingNovel" :disabled="!deleteConfirmed || deletingNovel" @click="deleteNovel">
@@ -281,6 +281,7 @@
 </template>
 
 <script setup lang="ts">
+import { isMessage, msg, Text, translate } from '@/i18n/message'
 import { storeToRefs } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -353,12 +354,12 @@ const tab = computed<Tab>(() => (route.query.tab === 'settings' ? 'settings' : '
 const novel = ref<Novel | null>(null)
 const chapters = ref<ManuscriptChapter[]>([])
 const loading = ref(true)
-const loadError = ref('')
+const loadError = ref<Text>('')
 const forbidden = ref(false)
 const creating = ref(false)
-const message = ref<{ tone: 'success' | 'error', text: string } | null>(null)
-const announcement = ref('')
-const rowError = reactive<Record<string, string>>({})
+const message = ref<{ tone: 'success' | 'error', text: Text } | null>(null)
+const announcement = ref<Text>('')
+const rowError = reactive<Record<string, Text>>({})
 const busyChapter = ref<string | null>(null)
 const pending = ref<{ kind: PendingKind, chapter: ManuscriptChapter } | null>(null)
 
@@ -451,11 +452,11 @@ async function move (from: number, to: number): Promise<void> {
   try {
     const result = await reorderManuscriptChapters(novelId.value, next.map((chapter) => chapter.chapterId))
     chapters.value = chaptersAfterReorder(result, next)
-    announcement.value = t('dashboard.moved', { title: moved.title, position: to + 1 })
+    announcement.value = msg('dashboard.moved', { title: moved.title, position: to + 1 })
   } catch (error) {
     chapters.value = previous
-    message.value = { tone: 'error', text: t('dashboard.reorderFailed', { reason: getChapterApiError(error, 'dashboard.errors.reorder') }) }
-    announcement.value = t('dashboard.reorderFailedShort')
+    message.value = { tone: 'error', text: msg('dashboard.reorderFailed', { reason: getChapterApiError(error, 'dashboard.errors.reorder') }) }
+    announcement.value = msg('dashboard.reorderFailedShort')
   } finally {
     reordering.value = false
   }
@@ -533,19 +534,19 @@ function replaceChapter (updated: ManuscriptChapter): void {
   chapters.value = chapters.value.map((chapter) => (chapter.chapterId === updated.chapterId ? { ...chapter, ...updated } : chapter))
 }
 
-function publishError (error: unknown): string {
+function publishError (error: unknown): Text {
   const field = getFieldError(error)?.field
 
   if (isConflictError(error)) {
-    return t('dashboard.errors.publishTakenDown')
+    return msg('dashboard.errors.publishTakenDown')
   }
 
   if (field === 'body') {
-    return t('dashboard.errors.publishEmpty')
+    return msg('dashboard.errors.publishEmpty')
   }
 
   if (field === 'title') {
-    return t('dashboard.errors.publishUntitled')
+    return msg('dashboard.errors.publishUntitled')
   }
 
   return getChapterApiError(error, 'dashboard.errors.publish')
@@ -565,14 +566,14 @@ async function confirmPending (): Promise<void> {
   try {
     if (value.kind === 'publish') {
       replaceChapter(await publishManuscriptChapter(novelId.value, value.chapter.chapterId))
-      message.value = { tone: 'success', text: t('dashboard.published', { title: value.chapter.title }) }
+      message.value = { tone: 'success', text: msg('dashboard.published', { title: value.chapter.title }) }
     } else if (value.kind === 'unpublish') {
       replaceChapter(await unpublishManuscriptChapter(novelId.value, value.chapter.chapterId))
-      message.value = { tone: 'success', text: t('dashboard.unpublished', { title: value.chapter.title }) }
+      message.value = { tone: 'success', text: msg('dashboard.unpublished', { title: value.chapter.title }) }
     } else {
       await deleteManuscriptChapter(novelId.value, value.chapter.chapterId)
       chapters.value = renumberChapters(chapters.value.filter((chapter) => chapter.chapterId !== value.chapter.chapterId))
-      message.value = { tone: 'success', text: t('dashboard.deleted', { title: value.chapter.title }) }
+      message.value = { tone: 'success', text: msg('dashboard.deleted', { title: value.chapter.title }) }
     }
 
     refreshNovel()
@@ -597,7 +598,7 @@ const settingsInitial = ref<NovelForm>(emptyNovelForm())
 const settingsSaving = ref(false)
 const settingsSaved = ref(false)
 const settingsErrors = ref<NovelFormErrors>({})
-const settingsError = ref('')
+const settingsError = ref<Text>('')
 const settingsDirty = ref(false)
 
 watch(novel, (value) => {
@@ -613,18 +614,20 @@ watch(novel, (value) => {
 })
 
 /** Set by the create page when the novel was created but its cover upload failed. */
-const createCoverError = ref(takeCreateCoverError())
+const createCoverError = ref<Text>(takeCreateCoverError())
 
-function takeCreateCoverError (): string {
+/** The upload failure the create page passed along: a message or plain text. */
+function takeCreateCoverError (): Text {
   const state = typeof window === 'undefined' ? null : window.history.state as Record<string, unknown> | null
+  const coverError = state?.coverError
 
-  if (!state || typeof state.coverError !== 'string') {
+  if (!state || !(typeof coverError === 'string' || isMessage(coverError))) {
     return ''
   }
 
   // Show it once: not again after a reload.
   window.history.replaceState({ ...state, coverError: undefined }, '')
-  return state.coverError
+  return coverError
 }
 
 /** An upload returns the manuscript; a removal returns nothing. */
@@ -679,7 +682,7 @@ async function saveSettings (form: NovelForm): Promise<void> {
 const deleteNovelOpen = ref(false)
 const deleteConfirmText = ref('')
 const deletingNovel = ref(false)
-const deleteNovelError = ref('')
+const deleteNovelError = ref<Text>('')
 const deleteConfirmed = computed(() => Boolean(novel.value) && deleteConfirmText.value.trim() === novel.value!.title.trim())
 
 function openDeleteNovel (): void {

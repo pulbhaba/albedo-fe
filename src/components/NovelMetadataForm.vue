@@ -6,7 +6,7 @@
         v-model="form.title"
         :label="$t('novelForm.title')"
         :maxlength="MAX_TITLE_LENGTH"
-        :error="errors.title"
+        :error="translate(errors.title)"
         required
       />
 
@@ -33,7 +33,7 @@
           :aria-invalid="errors.synopsis ? 'true' : undefined"
           :aria-describedby="errors.synopsis ? 'novel-synopsis-count novel-synopsis-error' : 'novel-synopsis-count'"
         />
-        <p v-if="errors.synopsis" id="novel-synopsis-error" class="mt-1 text-sm text-red-1">{{ errors.synopsis }}</p>
+        <p v-if="errors.synopsis" id="novel-synopsis-error" class="mt-1 text-sm text-red-1">{{ translate(errors.synopsis) }}</p>
       </div>
 
       <fieldset class="space-y-4">
@@ -59,7 +59,7 @@
           placeholder="https://…"
           :hint="coverImageUrl || coverFile ? $t('novelForm.coverUrlHidden') : $t('novelForm.coverUrlHint')"
           :maxlength="MAX_COVER_URL_LENGTH"
-          :error="errors.coverUrl"
+          :error="translate(errors.coverUrl)"
           optional
         />
       </fieldset>
@@ -90,7 +90,7 @@
             {{ genre.name }}
           </button>
         </div>
-        <p v-if="errors.genres" id="novel-genres-error" class="mt-1 text-sm text-red-1">{{ errors.genres }}</p>
+        <p v-if="errors.genres" id="novel-genres-error" class="mt-1 text-sm text-red-1">{{ translate(errors.genres) }}</p>
       </fieldset>
 
       <div>
@@ -132,7 +132,7 @@
         <p id="novel-tags-hint" class="mt-1 text-xs text-gray-2">
           {{ $t('novelForm.tagHint', { max: MAX_TAG_LENGTH }) }}
         </p>
-        <p v-if="errors.tags" class="mt-1 text-sm text-red-1">{{ errors.tags }}</p>
+        <p v-if="errors.tags" class="mt-1 text-sm text-red-1">{{ translate(errors.tags) }}</p>
       </div>
 
       <div>
@@ -146,7 +146,7 @@
             {{ completionStatusLabel(status) }}
           </option>
         </select>
-        <p v-if="errors.completionStatus" class="mt-1 text-sm text-red-1">{{ errors.completionStatus }}</p>
+        <p v-if="errors.completionStatus" class="mt-1 text-sm text-red-1">{{ translate(errors.completionStatus) }}</p>
       </div>
 
       <details class="rounded-md border border-black-4 bg-black-2" :open="Boolean(form.isbn || errors.isbn)">
@@ -158,13 +158,13 @@
             :label="$t('novelForm.isbn')"
             :hint="$t('novelForm.isbnHint')"
             :maxlength="MAX_ISBN_LENGTH"
-            :error="errors.isbn"
+            :error="translate(errors.isbn)"
             optional
           />
         </div>
       </details>
 
-      <AppAlert v-if="generalError" tone="error">{{ generalError }}</AppAlert>
+      <AppAlert v-if="generalError" tone="error">{{ translate(generalError) }}</AppAlert>
 
       <div class="flex flex-wrap gap-2">
         <AppButton type="submit" :loading="busy" :disabled="busy || (requireChanges && !changed)">
@@ -224,6 +224,7 @@ import type { CoverPreview } from '@/domain/covers'
 import { genreChoiceState } from '@/domain/listState'
 import { completionStatusLabel, safeCoverUrl } from '@/domain/novelFormat'
 import { t } from '@/i18n'
+import { Text, translate } from '@/i18n/message'
 import { formatNumber } from '@/i18n/format'
 import { useGenresStore } from '@/store/genres'
 
@@ -238,7 +239,7 @@ const props = withDefaults(defineProps<{
   busyLabel?: string
   busy?: boolean
   serverErrors?: NovelFormErrors
-  generalError?: string
+  generalError?: Text
   /** Disable submit until something changed (edit mode). */
   requireChanges?: boolean
   previewId?: string | number

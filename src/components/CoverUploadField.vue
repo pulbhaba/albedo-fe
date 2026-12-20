@@ -39,7 +39,7 @@
     </div>
 
     <p v-if="checking" class="text-sm text-gray-2" role="status">{{ $t('covers.checking') }}</p>
-    <p v-if="fileError" :id="`${inputId}-error`" class="text-sm text-red-1" role="alert">{{ fileError }}</p>
+    <p v-if="fileError" :id="`${inputId}-error`" class="text-sm text-red-1" role="alert">{{ translate(fileError) }}</p>
 
     <div v-if="selected" class="rounded-md border border-black-4 bg-black-2 p-3 text-sm" data-testid="cover-selected">
       <p class="break-all text-gray-1">{{ selected.file.name || $t('covers.selectedImage') }}</p>
@@ -77,18 +77,18 @@
       </div>
     </div>
 
-    <AppAlert v-if="uploadError" :tone="uploadCancelled ? 'info' : 'error'">{{ uploadError }}</AppAlert>
-    <AppAlert v-if="message" tone="success">{{ message }}</AppAlert>
+    <AppAlert v-if="uploadError" :tone="uploadCancelled ? 'info' : 'error'">{{ translate(uploadError) }}</AppAlert>
+    <AppAlert v-if="message" tone="success">{{ translate(message) }}</AppAlert>
 
     <div v-if="coverImageUrl && !selected" class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-2">
       <span>{{ $t('covers.uploadedSet') }}</span>
       <AppButton size="sm" variant="ghost" :disabled="busy" @click="openRemove">{{ $t('covers.removeUploaded') }}</AppButton>
     </div>
-    <p v-if="ownerError" class="text-xs text-amber-1">{{ ownerError }}</p>
+    <p v-if="ownerError" class="text-xs text-amber-1">{{ translate(ownerError) }}</p>
 
     <AppDialog :id="`${inputId}-remove`" :open="removeOpen" :title="$t('covers.removeTitle')" @close="removeOpen = false">
       <p>{{ $t('covers.removeDeleted') }} {{ hasCoverUrl ? $t('covers.removeUsesUrl') : $t('covers.removeUsesGenerated') }}</p>
-      <AppAlert v-if="removeError" tone="error">{{ removeError }}</AppAlert>
+      <AppAlert v-if="removeError" tone="error">{{ translate(removeError) }}</AppAlert>
       <template #actions>
         <AppButton variant="secondary" :disabled="removing" @click="removeOpen = false">{{ $t('covers.keep') }}</AppButton>
         <AppButton variant="danger" :loading="removing" @click="remove">{{ $t('covers.remove') }}</AppButton>
@@ -98,6 +98,7 @@
 </template>
 
 <script setup lang="ts">
+import { msg, Text, translate } from '@/i18n/message'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
@@ -169,17 +170,17 @@ const input = ref<HTMLInputElement | null>(null)
 const selected = ref<SelectedCover | null>(null)
 const dragging = ref(false)
 const checking = ref(false)
-const fileError = ref('')
+const fileError = ref<Text>('')
 const uploading = ref(false)
 const progress = ref(0)
-const uploadError = ref('')
+const uploadError = ref<Text>('')
 const uploadCancelled = ref(false)
-const message = ref('')
+const message = ref<Text>('')
 const removeOpen = ref(false)
 const removing = ref(false)
-const removeError = ref('')
+const removeError = ref<Text>('')
 const ownerUrl = ref<string | null>(null)
-const ownerError = ref('')
+const ownerError = ref<Text>('')
 const ownerLoading = ref(false)
 
 let uploadController: AbortController | null = null
@@ -257,7 +258,7 @@ async function choose (file: File | undefined): Promise<void> {
     URL.revokeObjectURL(url)
 
     if (token === checkToken) {
-      fileError.value = t('covers.errors.unreadable')
+      fileError.value = msg('covers.errors.unreadable')
     }
   } finally {
     if (token === checkToken) {
@@ -303,7 +304,7 @@ async function upload (): Promise<void> {
       onProgress: (value) => { progress.value = value }
     })
     releaseSelection()
-    message.value = t('covers.uploaded')
+    message.value = msg('covers.uploaded')
     emit('uploaded', novel)
   } catch (error) {
     uploadCancelled.value = isCancelledRequest(error)
@@ -335,7 +336,7 @@ async function remove (): Promise<void> {
     await deleteManuscriptCover(props.novelId)
     removeOpen.value = false
     resetMessages()
-    message.value = t('covers.removed')
+    message.value = msg('covers.removed')
     emit('removed')
   } catch (error) {
     removeError.value = getCoverApiError(error, 'covers.errors.remove')

@@ -5,6 +5,7 @@ import { isTakenDown } from '@/domain/moderation'
 import { safeCoverUrl } from '@/domain/novelFormat'
 import { t } from '@/i18n'
 import { formatNumber } from '@/i18n/format'
+import { Message, msg } from '@/i18n/message'
 
 /** Image types the novels service accepts for `PUT /manuscripts/{id}/cover`. */
 export const COVER_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
@@ -83,6 +84,13 @@ export function isCoverMediaType (type: string): type is CoverMediaType {
  * `1.4 MB`, `820 KB`: binary units, matching the 2 MiB limit shown as "2 MB".
  * Rounded up, so a file just over the limit never reads as "2 MB".
  */
+/** `formatFileSize` as a message, so a kept error shows the size in the current language. */
+export function fileSize (bytes: number): Message {
+  return bytes >= 1024 * 1024
+    ? msg('format.megabytes', { size: Math.ceil(bytes / (1024 * 1024) * 10) / 10 })
+    : msg('format.kilobytes', { size: Math.max(1, Math.ceil(bytes / 1024)) })
+}
+
 export function formatFileSize (bytes: number): string {
   if (bytes >= 1024 * 1024) {
     return t('format.megabytes', { size: formatNumber(Math.ceil(bytes / (1024 * 1024) * 10) / 10, { maximumFractionDigits: 1 }) })
@@ -95,30 +103,30 @@ export function formatFileSize (bytes: number): string {
  * Checks what can be known without decoding: type and size. Returns a message
  * for the writer, or `null` when the file may be uploaded.
  */
-export function validateCoverFile (file: { type: string, size: number }): string | null {
+export function validateCoverFile (file: { type: string, size: number }): Message | null {
   if (!isCoverMediaType(file.type)) {
-    return t('covers.errors.type')
+    return msg('covers.errors.type')
   }
 
   if (file.size === 0) {
-    return t('covers.errors.empty')
+    return msg('covers.errors.empty')
   }
 
   if (file.size > MAX_COVER_BYTES) {
-    return t('covers.errors.tooLarge', { size: formatFileSize(file.size), max: formatFileSize(MAX_COVER_BYTES) })
+    return msg('covers.errors.tooLarge', { size: fileSize(file.size), max: fileSize(MAX_COVER_BYTES) })
   }
 
   return null
 }
 
 /** Checks decoded image dimensions against the service bounds. */
-export function validateCoverDimensions (width: number, height: number): string | null {
+export function validateCoverDimensions (width: number, height: number): Message | null {
   if (width < MIN_COVER_SIDE || height < MIN_COVER_SIDE) {
-    return t('covers.errors.tooSmall', { width: formatNumber(width), height: formatNumber(height), min: formatNumber(MIN_COVER_SIDE) })
+    return msg('covers.errors.tooSmall', { width: width, height: height, min: MIN_COVER_SIDE })
   }
 
   if (width > MAX_COVER_SIDE || height > MAX_COVER_SIDE) {
-    return t('covers.errors.tooBig', { width: formatNumber(width), height: formatNumber(height), max: formatNumber(MAX_COVER_SIDE) })
+    return msg('covers.errors.tooBig', { width: width, height: height, max: MAX_COVER_SIDE })
   }
 
   return null
