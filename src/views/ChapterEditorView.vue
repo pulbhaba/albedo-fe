@@ -229,6 +229,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
@@ -400,7 +401,7 @@ function createSaver (draft: ChapterDraft): ChapterSaver {
     storage,
     storageKey: localDraftKey(username.value || 'anonymous', novelId.value, chapterId.value),
     classify,
-    errorMessage: (error) => getFieldError(error)?.message || getChapterApiError(error, 'The chapter could not be saved.'),
+    errorMessage: (error) => translate(getFieldError(error)?.message) || translate(getChapterApiError(error, 'The chapter could not be saved.')),
     onState: (state) => { autosave.value = state },
     onSaved: (result) => {
       server.value = result
@@ -498,7 +499,7 @@ async function loadServerVersion (): Promise<void> {
     applyDraft(draft)
     localCopy.value = kept
   } catch (error) {
-    actionMessage.value = { tone: 'error', text: getChapterApiError(error, 'Could not load the saved version.') }
+    actionMessage.value = { tone: 'error', text: translate(getChapterApiError(error, 'Could not load the saved version.')) }
   }
 }
 
@@ -583,7 +584,7 @@ async function load (): Promise<void> {
     }
   } catch (error) {
     if (token === loadToken) {
-      loadError.value = getChapterApiError(error, 'Could not load this chapter.')
+      loadError.value = translate(getChapterApiError(error, 'Could not load this chapter.'))
       loading.value = false
     }
   }
@@ -681,7 +682,7 @@ async function runAction (): Promise<void> {
         ? 'Write some text in this chapter before publishing it.'
         : field === 'title'
           ? 'Give this chapter a title before publishing it.'
-          : getChapterApiError(error, `Could not ${kind} this chapter.`)
+          : translate(getChapterApiError(error, `Could not ${kind} this chapter.`))
     }
   } finally {
     busy.value = false
@@ -698,7 +699,7 @@ async function newChapter (): Promise<void> {
     chapters.value = [...chapters.value, chapter]
     await router.push(chapterLink(chapter.chapterId))
   } catch (error) {
-    actionMessage.value = { tone: 'error', text: getChapterApiError(error, 'Could not create a chapter.') }
+    actionMessage.value = { tone: 'error', text: translate(getChapterApiError(error, 'Could not create a chapter.')) }
   } finally {
     creating.value = false
   }
@@ -719,7 +720,7 @@ async function loadVersions (): Promise<void> {
     const result = await listManuscriptChapterVersions(novelId.value, chapterId.value)
     versions.value = result.items || []
   } catch (error) {
-    versionsError.value = getChapterApiError(error, 'Could not load the version history.')
+    versionsError.value = translate(getChapterApiError(error, 'Could not load the version history.'))
   } finally {
     versionsLoading.value = false
   }

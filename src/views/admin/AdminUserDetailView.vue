@@ -138,6 +138,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -201,7 +202,7 @@ async function loadUser (): Promise<void> {
     if (errorStatus(error) === 404) {
       notFound.value = true
     } else {
-      loadError.value = getApiErrorMessage(error, 'The account is unavailable right now.')
+      loadError.value = translate(getApiErrorMessage(error, 'The account is unavailable right now.'))
     }
   } finally {
     isLoading.value = false
@@ -212,7 +213,7 @@ async function loadUser (): Promise<void> {
 function changeErrorMessage (error: unknown): string {
   return errorStatus(error) === 404
     ? 'This account no longer exists.'
-    : getApiErrorMessage(error, 'The change could not be saved.')
+    : translate(getApiErrorMessage(error, 'The change could not be saved.'))
 }
 
 function switchId (control: Control): string {

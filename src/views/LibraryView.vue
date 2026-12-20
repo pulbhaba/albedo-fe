@@ -9,7 +9,7 @@
       </template>
     </AppAlert>
 
-    <AppAlert v-if="actionError" tone="error">{{ actionError }}</AppAlert>
+    <AppAlert v-if="actionError" tone="error">{{ translate(actionError) }}</AppAlert>
 
     <ul v-if="loading" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" :aria-label="$t('library.loading')" aria-busy="true">
       <li v-for="index in 3" :key="index" class="flex animate-pulse gap-4 rounded-lg border border-black-4 bg-black-2 p-4" aria-hidden="true">
@@ -22,7 +22,7 @@
     </ul>
 
     <AppAlert v-else-if="errorMessage" tone="error" :title="$t('library.loadFailedTitle')">
-      {{ errorMessage }}
+      {{ translate(errorMessage) }}
       <template #actions>
         <AppButton variant="danger" size="sm" @click="loadLibrary">{{ $t('common.tryAgain') }}</AppButton>
       </template>
@@ -119,6 +119,7 @@ import {
   removeFromLibrary
 } from '@/api/library'
 import AppAlert from '@/components/AppAlert.vue'
+import { Message, translate } from '@/i18n/message'
 import AppButton from '@/components/AppButton.vue'
 import CompletionBadge from '@/components/CompletionBadge.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -133,8 +134,8 @@ const auth = useAuthStore()
 
 const items = ref<LibraryItem[]>([])
 const loading = ref(true)
-const errorMessage = ref('')
-const actionError = ref('')
+const errorMessage = ref<Message | null>(null)
+const actionError = ref<Message | null>(null)
 const removingNovelId = ref<string | number | null>(null)
 const removed = ref<{ item: LibraryItem, index: number, novel: LibraryItem['novel'] } | null>(null)
 const undoing = ref(false)
@@ -165,7 +166,7 @@ async function migrateLegacyProgress (list: LibraryItem[]): Promise<boolean> {
 
 async function loadLibrary (): Promise<void> {
   loading.value = true
-  errorMessage.value = ''
+  errorMessage.value = null
 
   try {
     const library = await listLibrary()
@@ -192,7 +193,7 @@ async function remove (item: LibraryItem): Promise<void> {
   }
 
   removingNovelId.value = item.novel.id
-  actionError.value = ''
+  actionError.value = null
 
   try {
     await removeFromLibrary(item.novel.id)
@@ -214,7 +215,7 @@ async function undoRemove (): Promise<void> {
   }
 
   undoing.value = true
-  actionError.value = ''
+  actionError.value = null
 
   try {
     await addToLibrary(last.novel.id)

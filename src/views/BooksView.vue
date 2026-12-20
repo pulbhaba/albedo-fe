@@ -72,7 +72,7 @@
     </ul>
 
     <AppAlert v-else-if="errorMessage" tone="error" :title="$t('catalog.loadFailedTitle')">
-      {{ errorMessage }}
+      {{ translate(errorMessage) }}
       <template #actions>
         <AppButton variant="danger" size="sm" @click="loadNovels">{{ $t('common.tryAgain') }}</AppButton>
       </template>
@@ -114,6 +114,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { CatalogSort, getNovelsApiError, listNovels, NovelsPage } from '@/api/novels'
 import AppAlert from '@/components/AppAlert.vue'
+import { Message, translate } from '@/i18n/message'
 import AppButton from '@/components/AppButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import NovelCard from '@/components/NovelCard.vue'
@@ -149,7 +150,7 @@ const filters = computed(() => catalogFiltersFromQuery(route.query))
 const searchText = ref(filters.value.query)
 const result = ref<NovelsPage | null>(null)
 const isLoading = ref(false)
-const errorMessage = ref('')
+const errorMessage = ref<Message | null>(null)
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let latestRequest = 0
@@ -213,7 +214,7 @@ function clearFilters (): void {
 async function loadNovels (): Promise<void> {
   const request = ++latestRequest
   isLoading.value = true
-  errorMessage.value = ''
+  errorMessage.value = null
 
   try {
     const page = await listNovels(catalogParams(filters.value, CATALOG_PAGE_SIZE))

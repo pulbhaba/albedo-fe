@@ -139,6 +139,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -269,7 +270,7 @@ async function loadUsers (): Promise<void> {
 
     if (request === latestRequest) {
       result.value = null
-      errorMessage.value = getApiErrorMessage(error, 'The user list is unavailable right now.')
+      errorMessage.value = translate(getApiErrorMessage(error, 'The user list is unavailable right now.'))
     }
   } finally {
     if (request === latestRequest) {

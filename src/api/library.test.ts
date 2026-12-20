@@ -2,6 +2,12 @@ import axios from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { addToLibrary, getLibraryAddError, listLibrary, removeFromLibrary } from './library'
+import { translate } from '@/i18n/message'
+
+/** The message as the user sees it. */
+function shownError (message: Parameters<typeof translate>[0]): string {
+  return translate(message)
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -51,7 +57,7 @@ describe('library API', () => {
   })
 
   it('falls back to a library message when adding fails without details', () => {
-    expect(getLibraryAddError({ response: { status: 400, data: { message: 'novelId is invalid' } } })).toBe('Could not add this novel to your library.')
-    expect(getLibraryAddError({ response: { status: 502 } })).toBe('Could not add this novel to your library.')
+    expect(shownError(getLibraryAddError({ response: { status: 400, data: { message: 'novelId is invalid' } } }))).toBe('Could not add this novel to your library.')
+    expect(shownError(getLibraryAddError({ response: { status: 502 } }))).toBe('Could not add this novel to your library.')
   })
 })

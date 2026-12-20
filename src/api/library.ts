@@ -2,7 +2,7 @@ import axios, { AxiosError } from 'axios'
 
 import { getNovelsApiUrl } from '../config/runtime'
 import { readPage } from '../domain/listState'
-import { t } from '../i18n'
+import { Message, msg } from '../i18n/message'
 import { errorMessageFor } from '../i18n/serverErrors'
 import type { Novel, ReadingProgress } from './novels'
 
@@ -55,23 +55,23 @@ export async function removeFromLibrary (novelId: string | number): Promise<void
   await axios.delete(favoritePath(novelId))
 }
 
-export function getLibraryApiError (error: unknown, fallbackKey = 'library.errors.load'): string {
+export function getLibraryApiError (error: unknown, fallbackKey = 'library.errors.load'): Message {
   if ((error as AxiosError | undefined)?.response?.status === 403) {
-    return t('library.errors.forbidden')
+    return msg('library.errors.forbidden')
   }
 
   return getErrorMessage(error, fallbackKey)
 }
 
-export function getLibraryRemovalError (error: unknown, fallbackKey = 'library.errors.remove'): string {
+export function getLibraryRemovalError (error: unknown, fallbackKey = 'library.errors.remove'): Message {
   return getErrorMessage(error, fallbackKey)
 }
 
-export function getLibraryAddError (error: unknown, fallbackKey = 'library.errors.add'): string {
+export function getLibraryAddError (error: unknown, fallbackKey = 'library.errors.add'): Message {
   return getErrorMessage(error, fallbackKey)
 }
 
 /** A localised message for a failed library request; the service text is not shown. */
-function getErrorMessage (error: unknown, fallbackKey: string): string {
+function getErrorMessage (error: unknown, fallbackKey: string): Message {
   return errorMessageFor(error, fallbackKey)
 }

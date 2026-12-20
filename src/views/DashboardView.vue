@@ -42,7 +42,7 @@
         </AppAlert>
 
         <AppAlert v-if="roleRequestMessage" :tone="roleRequestError ? 'error' : 'success'">
-          {{ roleRequestMessage }}
+          {{ translate(roleRequestMessage) }}
         </AppAlert>
 
         <AppButton v-if="latestStatus === 'APPROVED'" :loading="refreshingAccess" @click="refreshAccess">
@@ -63,7 +63,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import {
@@ -74,6 +73,7 @@ import {
   RoleRequest
 } from '@/api/roleRequests'
 import AppAlert from '@/components/AppAlert.vue'
+import { Message, msg, translate } from '@/i18n/message'
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import LoadingState from '@/components/LoadingState.vue'
@@ -82,13 +82,12 @@ import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
 const router = useRouter()
-const { t } = useI18n()
 const { canManageManuscripts } = storeToRefs(authStore)
 
 const roleRequests = ref<RoleRequest[]>([])
 const loading = ref(false)
 const roleRequestSubmitting = ref(false)
-const roleRequestMessage = ref('')
+const roleRequestMessage = ref<Message | null>(null)
 const roleRequestError = ref(false)
 
 const refreshingAccess = ref(false)
@@ -129,13 +128,13 @@ async function requestEditorRole (): Promise<void> {
   }
 
   roleRequestSubmitting.value = true
-  roleRequestMessage.value = ''
+  roleRequestMessage.value = null
   roleRequestError.value = false
 
   try {
     const request = await createEditorRoleRequest('Requested writer access from the Become a writer page.')
     roleRequests.value = [request, ...roleRequests.value]
-    roleRequestMessage.value = t('becomeWriter.sent')
+    roleRequestMessage.value = msg('becomeWriter.sent')
   } catch (error) {
     roleRequestError.value = true
     roleRequestMessage.value = getApiErrorMessage(error, 'becomeWriter.requestFailed')
@@ -151,7 +150,7 @@ async function refreshAccess (): Promise<void> {
   }
 
   refreshingAccess.value = true
-  roleRequestMessage.value = ''
+  roleRequestMessage.value = null
   roleRequestError.value = false
 
   try {
@@ -162,10 +161,10 @@ async function refreshAccess (): Promise<void> {
     }
 
     roleRequestError.value = true
-    roleRequestMessage.value = t('becomeWriter.notActive')
+    roleRequestMessage.value = msg('becomeWriter.notActive')
   } catch {
     roleRequestError.value = true
-    roleRequestMessage.value = t('becomeWriter.refreshFailed')
+    roleRequestMessage.value = msg('becomeWriter.refreshFailed')
   } finally {
     refreshingAccess.value = false
   }

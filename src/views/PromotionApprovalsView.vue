@@ -84,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { computed, onMounted, ref } from 'vue'
 import AppAlert from '@/components/AppAlert.vue'
 import AppButton from '@/components/AppButton.vue'
@@ -124,7 +125,7 @@ async function loadRequests () {
     requests.value = await listPromotionRequests()
   } catch (error) {
     requests.value = null
-    loadError.value = getApiErrorMessage(error, 'Could not load writer requests.')
+    loadError.value = translate(getApiErrorMessage(error, 'Could not load writer requests.'))
   } finally {
     isLoading.value = false
   }
@@ -160,7 +161,7 @@ async function resolveRequest (
     const updatedRequest = await action(request.id, reason)
     replaceRequest(updatedRequest)
   } catch (error) {
-    actionError.value = getApiErrorMessage(error, 'Could not resolve this request.')
+    actionError.value = translate(getApiErrorMessage(error, 'Could not resolve this request.'))
   } finally {
     resolvingRequestId.value = null
   }

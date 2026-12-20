@@ -2,8 +2,7 @@ import axios, { AxiosError } from 'axios'
 
 import { getNovelsApiUrl } from '../config/runtime'
 import { readPage } from '../domain/listState'
-import { t } from '../i18n'
-import { formatNumber } from '../i18n/format'
+import { Message, msg } from '../i18n/message'
 import { errorMessageFor, serverMessage } from '../i18n/serverErrors'
 
 export type CompletionStatus = 'ongoing' | 'completed' | 'hiatus'
@@ -485,70 +484,70 @@ function responseStatus (error: unknown): number | undefined {
 
 /*
  * Error messages for the novels service. Its text is English and never shown:
- * each helper maps the status to a localised message, and `fallbackKey` names
+ * each helper maps the status to a `Message`, translated when shown, and `fallbackKey` names
  * the message for any other failure. A fallback that is not a locale key is
  * shown as given.
  */
 
-export function getNovelApiError (error: unknown, fallbackKey = 'novelErrors.loadNovel'): string {
+export function getNovelApiError (error: unknown, fallbackKey = 'novelErrors.loadNovel'): Message {
   const status = responseStatus(error)
 
   if (status === 403) {
-    return t('novelErrors.novelForbidden')
+    return msg('novelErrors.novelForbidden')
   }
 
   if (status === 404) {
-    return t('novelErrors.novelNotFound')
+    return msg('novelErrors.novelNotFound')
   }
 
   return errorMessageFor(error, fallbackKey)
 }
 
-export function getNovelsApiError (error: unknown, fallbackKey = 'novelErrors.loadNovels'): string {
+export function getNovelsApiError (error: unknown, fallbackKey = 'novelErrors.loadNovels'): Message {
   if (responseStatus(error) === 403) {
-    return t('novelErrors.novelsForbidden')
+    return msg('novelErrors.novelsForbidden')
   }
 
   return errorMessageFor(error, fallbackKey)
 }
 
-export function getNovelChapterApiError (error: unknown, fallbackKey = 'novelErrors.loadChapter'): string {
+export function getNovelChapterApiError (error: unknown, fallbackKey = 'novelErrors.loadChapter'): Message {
   const status = responseStatus(error)
 
   if (status === 403) {
-    return t('novelErrors.chapterForbidden')
+    return msg('novelErrors.chapterForbidden')
   }
 
   if (status === 404) {
-    return t('novelErrors.chapterNotFound')
+    return msg('novelErrors.chapterNotFound')
   }
 
   return errorMessageFor(error, fallbackKey)
 }
 
-export function getManuscriptApiError (error: unknown, fallbackKey = 'novelErrors.loadNovel'): string {
+export function getManuscriptApiError (error: unknown, fallbackKey = 'novelErrors.loadNovel'): Message {
   if (responseStatus(error) === 403) {
-    return t('novelErrors.manuscriptForbidden')
+    return msg('novelErrors.manuscriptForbidden')
   }
 
   if (responseStatus(error) === 404) {
-    return t('novelErrors.novelNotFound')
+    return msg('novelErrors.novelNotFound')
   }
 
   return errorMessageFor(error, fallbackKey)
 }
 
-export function getChapterApiError (error: unknown, fallbackKey = 'novelErrors.chapterAction'): string {
+export function getChapterApiError (error: unknown, fallbackKey = 'novelErrors.chapterAction'): Message {
   if (responseStatus(error) === 403) {
-    return t('novelErrors.chapterOwnNovelsOnly')
+    return msg('novelErrors.chapterOwnNovelsOnly')
   }
 
   if (responseStatus(error) === 404) {
-    return t('novelErrors.chapterDeleted')
+    return msg('novelErrors.chapterDeleted')
   }
 
   if (responseStatus(error) === 409) {
-    return t('novelErrors.chapterConflict')
+    return msg('novelErrors.chapterConflict')
   }
 
   return errorMessageFor(error, fallbackKey)
@@ -560,58 +559,58 @@ export function isCancelledRequest (error: unknown): boolean {
 }
 
 /** A message for a failed cover upload, removal, or preview. */
-export function getCoverApiError (error: unknown, fallbackKey = 'novelErrors.coverUpload'): string {
+export function getCoverApiError (error: unknown, fallbackKey = 'novelErrors.coverUpload'): Message {
   const status = responseStatus(error)
 
   if (isCancelledRequest(error)) {
-    return t('novelErrors.coverCancelled')
+    return msg('novelErrors.coverCancelled')
   }
 
   if (status === 415) {
-    return t('novelErrors.coverType')
+    return msg('novelErrors.coverType')
   }
 
   if (status === 413) {
-    return t('novelErrors.coverTooLarge', { size: formatNumber(2) })
+    return msg('novelErrors.coverTooLarge', { size: 2 })
   }
 
   if (status === 400) {
-    return t('novelErrors.coverUnusable')
+    return msg('novelErrors.coverUnusable')
   }
 
   if (status === 403) {
-    return t('novelErrors.coverForbidden')
+    return msg('novelErrors.coverForbidden')
   }
 
   if (status === 404) {
-    return t('novelErrors.novelNotFound')
+    return msg('novelErrors.novelNotFound')
   }
 
   return errorMessageFor(error, fallbackKey)
 }
 
 /**
- * A localised message for a field the service refused, from the shape of its
+ * A message for a field the service refused, from the shape of its
  * English message: a length limit, a missing value, or anything else.
  */
-export function fieldErrorMessage (message: string): string {
+export function fieldErrorMessage (message: string): Message {
   const limit = /at most (\d+)/i.exec(message)
 
   if (limit) {
-    return t('validation.maxLength', { max: formatNumber(Number(limit[1])) })
+    return msg('validation.maxLength', { max: Number(limit[1]) })
   }
 
   if (/blank|required|empty|missing/i.test(message)) {
-    return t('validation.required')
+    return msg('validation.required')
   }
 
-  return t('validation.invalidValue')
+  return msg('validation.invalidValue')
 }
 
 /** A `400 validation_error` with the request field it concerns. */
 export interface FieldError {
   field: string
-  message: string
+  message: Message
 }
 
 export function getFieldError (error: unknown): FieldError | null {

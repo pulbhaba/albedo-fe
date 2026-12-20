@@ -2,6 +2,7 @@ import axios from 'axios'
 
 import { getAuthApiUrl } from '../config/runtime'
 import { readList } from '../domain/listState'
+import type { Message } from '../i18n/message'
 import { errorMessageFor } from '../i18n/serverErrors'
 
 export type RoleRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
@@ -39,7 +40,7 @@ function endpoint (path: string): string {
  * is not shown; `fallbackKey` names the message for failures without a more
  * specific meaning.
  */
-export function getApiErrorMessage (error: unknown, fallbackKey = 'errors.generic'): string {
+export function getApiErrorMessage (error: unknown, fallbackKey = 'errors.generic'): Message {
   return errorMessageFor(error, fallbackKey)
 }
 

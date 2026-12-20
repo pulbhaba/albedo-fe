@@ -227,6 +227,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -298,7 +299,7 @@ async function loadNovel (): Promise<void> {
     if (errorStatus(error) === 404) {
       notFound.value = true
     } else {
-      loadError.value = getApiErrorMessage(error, 'The novel is unavailable right now.')
+      loadError.value = translate(getApiErrorMessage(error, 'The novel is unavailable right now.'))
     }
   } finally {
     isLoading.value = false
@@ -317,7 +318,7 @@ async function loadGenres (): Promise<void> {
 function actionErrorMessage (error: unknown, fallback: string): string {
   return errorStatus(error) === 404
     ? 'This novel is no longer available to administrators. Reload the list.'
-    : getApiErrorMessage(error, fallback)
+    : translate(getApiErrorMessage(error, fallback))
 }
 
 /** Keeps the loaded chapters and takes everything else from the server. */

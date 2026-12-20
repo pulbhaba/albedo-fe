@@ -16,7 +16,7 @@
     </EmptyState>
 
     <AppAlert v-else-if="errorMessage" tone="error" :title="$t('novelPage.loadFailedTitle')">
-      {{ errorMessage }}
+      {{ translate(errorMessage) }}
       <template #actions>
         <AppButton variant="danger" size="sm" @click="loadNovel">{{ $t('common.tryAgain') }}</AppButton>
       </template>
@@ -83,7 +83,7 @@
             </AppButton>
           </div>
           <p v-if="inLibrary && !libraryBusy" class="text-xs text-gray-2">{{ $t('novelPage.removeHint') }}</p>
-          <AppAlert v-if="libraryError" tone="error">{{ libraryError }}</AppAlert>
+          <AppAlert v-if="libraryError" tone="error">{{ translate(libraryError) }}</AppAlert>
 
           <section aria-labelledby="synopsis-heading">
             <h2 id="synopsis-heading" class="sr-only">{{ $t('novelPage.synopsis') }}</h2>
@@ -151,6 +151,7 @@ import {
   saveReadingProgress
 } from '@/api/novels'
 import AppAlert from '@/components/AppAlert.vue'
+import { Message, translate } from '@/i18n/message'
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import ChapterList from '@/components/ChapterList.vue'
@@ -174,10 +175,10 @@ const chapters = ref<PublishedChapter[]>([])
 const progress = ref<ReadingProgress | null>(null)
 const loading = ref(true)
 const notFound = ref(false)
-const errorMessage = ref('')
+const errorMessage = ref<Message | null>(null)
 const inLibrary = ref(false)
 const libraryBusy = ref(false)
-const libraryError = ref('')
+const libraryError = ref<Message | null>(null)
 let requestVersion = 0
 
 const target = computed(() => readingTarget(chapters.value, progress.value))
@@ -193,8 +194,8 @@ async function loadNovel (): Promise<void> {
 
   loading.value = true
   notFound.value = false
-  errorMessage.value = ''
-  libraryError.value = ''
+  errorMessage.value = null
+  libraryError.value = null
   inLibrary.value = false
   progress.value = null
 
@@ -218,7 +219,7 @@ async function loadNovel (): Promise<void> {
     novel.value = null
     chapters.value = []
     notFound.value = isNovelNotFoundError(error)
-    errorMessage.value = notFound.value ? '' : getNovelApiError(error)
+    errorMessage.value = notFound.value ? null : getNovelApiError(error)
     return
   } finally {
     if (version === requestVersion) {
@@ -241,7 +242,7 @@ async function toggleLibrary (): Promise<void> {
   const current = novel.value
   const adding = !inLibrary.value
   libraryBusy.value = true
-  libraryError.value = ''
+  libraryError.value = null
 
   try {
     if (adding) {

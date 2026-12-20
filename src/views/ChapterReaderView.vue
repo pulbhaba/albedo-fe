@@ -47,7 +47,7 @@
 
         <div v-else-if="errorMessage" class="mx-auto" :style="{ maxWidth: columnWidth }">
           <AppAlert tone="error" :title="$t('reader.loadFailedTitle')">
-            {{ errorMessage }}
+            {{ translate(errorMessage) }}
             <template #actions>
               <AppButton variant="danger" size="sm" @click="retry">{{ $t('common.tryAgain') }}</AppButton>
             </template>
@@ -167,6 +167,7 @@ import {
   saveReadingProgress
 } from '@/api/novels'
 import AppAlert from '@/components/AppAlert.vue'
+import { Message, translate } from '@/i18n/message'
 import AppButton from '@/components/AppButton.vue'
 import ChapterList from '@/components/ChapterList.vue'
 import ChapterNav from '@/components/ChapterNav.vue'
@@ -205,7 +206,7 @@ const tocFailed = ref(false)
 const tocStatus = ref<HTMLElement | null>(null)
 const chapterLoading = ref(false)
 const notFound = ref(false)
-const errorMessage = ref('')
+const errorMessage = ref<Message | null>(null)
 const settings = ref<ReaderSettings>(loadReaderSettings())
 const drawer = ref<Drawer>(null)
 const heading = ref<HTMLElement | null>(null)
@@ -304,7 +305,7 @@ async function loadChapter (): Promise<void> {
   progress.flush()
 
   notFound.value = false
-  errorMessage.value = ''
+  errorMessage.value = null
   chapterLoading.value = true
 
   if (loadedNovelId !== id) {
@@ -345,7 +346,7 @@ async function loadChapter (): Promise<void> {
 
     content.value = null
     notFound.value = isNovelNotFoundError(error)
-    errorMessage.value = notFound.value ? '' : getNovelChapterApiError(error)
+    errorMessage.value = notFound.value ? null : getNovelChapterApiError(error)
   } finally {
     if (request === chapterRequest) {
       chapterLoading.value = false

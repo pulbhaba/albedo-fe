@@ -139,6 +139,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate } from '@/i18n/message'
 import { nextTick, reactive, ref } from 'vue'
 
 import AppAlert from '@/components/AppAlert.vue'
@@ -193,7 +194,7 @@ async function loadGenres (): Promise<void> {
   try {
     genres.value = (await listAdminGenres()).items || []
   } catch (error) {
-    loadError.value = getApiErrorMessage(error, 'The genre list is unavailable right now.')
+    loadError.value = translate(getApiErrorMessage(error, 'The genre list is unavailable right now.'))
   } finally {
     isLoading.value = false
   }
@@ -256,10 +257,10 @@ async function submitCreate (): Promise<void> {
       createErrors.slug = `A genre with the slug “${createSlug.value}” already exists.`
       focusElement('genre-slug')
     } else if (field && (field.field === 'slug' || field.field === 'name')) {
-      createErrors[field.field] = field.message
+      createErrors[field.field] = translate(field.message)
       focusElement(`genre-${field.field}`)
     } else {
-      createErrors.form = getApiErrorMessage(error, 'The genre could not be added.')
+      createErrors.form = translate(getApiErrorMessage(error, 'The genre could not be added.'))
     }
   } finally {
     creating.value = false
@@ -279,7 +280,7 @@ async function apply (genre: AdminGenre, input: UpdateGenreInput): Promise<boole
   } catch (error) {
     errors[genre.slug] = errorStatus(error) === 404
       ? 'This genre no longer exists. Reload the page.'
-      : getApiErrorMessage(error, 'The change could not be saved.')
+      : translate(getApiErrorMessage(error, 'The change could not be saved.'))
     return false
   } finally {
     busy.value = null

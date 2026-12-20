@@ -38,6 +38,12 @@ import {
   listNovels,
   publishManuscriptChapter
 } from './novels'
+import { translate } from '@/i18n/message'
+
+/** The message as the user sees it. */
+function shownError (message: Parameters<typeof translate>[0]): string {
+  return translate(message)
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -47,7 +53,7 @@ describe('novel API error handling', () => {
   it('provides a permission message for a forbidden novel request', () => {
     const error = { response: { status: 403 } }
 
-    expect(getNovelApiError(error)).toBe('You do not have permission to access this novel.')
+    expect(shownError(getNovelApiError(error))).toBe('You do not have permission to access this novel.')
     expect(isNovelForbiddenError(error)).toBe(true)
     expect(isNovelNotFoundError(error)).toBe(false)
   })
@@ -55,32 +61,33 @@ describe('novel API error handling', () => {
   it('provides a not-found message for a missing novel', () => {
     const error = { response: { status: 404 } }
 
-    expect(getNovelApiError(error)).toBe('This novel could not be found.')
+    expect(shownError(getNovelApiError(error))).toBe('This novel could not be found.')
     expect(isNovelNotFoundError(error)).toBe(true)
   })
 
   it('uses the supplied fallback when a books request has no useful error message', () => {
-    expect(getNovelsApiError({ response: { status: 400 } }, 'Could not load books.')).toBe('Could not load books.')
-    expect(getNovelsApiError({ response: { status: 400, data: { message: 'limit must be positive' } } })).toBe('Could not load the novels.')
-    expect(getNovelsApiError({})).toBe('Could not reach the server. Check your connection and try again.')
+    expect(shownError(getNovelsApiError({ response: { status: 400 } }, 'Could not load books.'))).toBe('Could not load books.')
+    expect(shownError(getNovelsApiError({ response: { status: 400, data: { message: 'limit must be positive' } } }))).toBe('Could not load the novels.')
+    expect(shownError(getNovelsApiError({}))).toBe('Could not reach the server. Check your connection and try again.')
   })
 
   it('explains chapter conflicts and missing chapters without the service text', () => {
     const error = { response: { status: 409, data: { message: 'The chapter changed since it was loaded.' } } }
 
-    expect(getChapterApiError(error)).toBe('This chapter changed somewhere else. Reload it and try again.')
-    expect(getChapterApiError({ response: { status: 404 } })).toMatch(/could not be found/)
-    expect(getChapterApiError({ response: { status: 403 } })).toMatch(/your own novels/)
+    expect(shownError(getChapterApiError(error))).toBe('This chapter changed somewhere else. Reload it and try again.')
+    expect(shownError(getChapterApiError({ response: { status: 404 } }))).toMatch(/could not be found/)
+    expect(shownError(getChapterApiError({ response: { status: 403 } }))).toMatch(/your own novels/)
   })
 
   it('reads the field of a validation error', () => {
     const error = { response: { status: 400, data: { error: 'validation_error', message: 'title must not be blank.', field: 'title' } } }
 
-    expect(getFieldError(error)).toEqual({ field: 'title', message: 'Enter a value.' })
-    expect(getFieldError({ response: { status: 400, data: { field: 'synopsis', message: 'synopsis must be at most 4000 characters.' } } }))
-      .toEqual({ field: 'synopsis', message: 'Use at most 4,000 characters.' })
-    expect(getFieldError({ response: { status: 400, data: { field: 'slug', message: 'slug is odd.' } } }))
-      .toEqual({ field: 'slug', message: 'Check this value.' })
+    expect(translate(getFieldError(error)?.message)).toBe('Enter a value.')
+    expect(getFieldError(error)?.field).toBe('title')
+    expect(translate(getFieldError({ response: { status: 400, data: { field: 'synopsis', message: 'synopsis must be at most 4000 characters.' } } })?.message))
+      .toBe('Use at most 4,000 characters.')
+    expect(translate(getFieldError({ response: { status: 400, data: { field: 'slug', message: 'slug is odd.' } } })?.message))
+      .toBe('Check this value.')
     expect(getFieldError({ response: { status: 400, data: { message: 'x' } } })).toBeNull()
     expect(getFieldError({ response: { status: 409, data: { field: 'title' } } })).toBeNull()
   })
@@ -95,7 +102,7 @@ describe('novel API error handling', () => {
   })
 
   it('provides a reader-specific message when chapter content is missing', () => {
-    expect(getNovelChapterApiError({ response: { status: 404 } })).toBe(
+    expect(shownError(getNovelChapterApiError({ response: { status: 404 } }))).toBe(
       'This chapter could not be found.'
     )
   })
@@ -332,25 +339,25 @@ describe('cover API', () => {
   })
 
   it('maps upload failures to messages', () => {
-    expect(getCoverApiError({ response: { status: 415, data: { field: 'Content-Type' } } }))
+    expect(shownError(getCoverApiError({ response: { status: 415, data: { field: 'Content-Type' } } })))
       .toBe('Covers must be JPEG, PNG, or WebP images.')
-    expect(getCoverApiError({ response: { status: 413, data: { field: 'body' } } }))
+    expect(shownError(getCoverApiError({ response: { status: 413, data: { field: 'body' } } })))
       .toBe('This image is larger than 2 MB. Choose a smaller one.')
-    expect(getCoverApiError({ response: { status: 400, data: { field: 'body', message: 'The image could not be decoded.' } } }))
+    expect(shownError(getCoverApiError({ response: { status: 400, data: { field: 'body', message: 'The image could not be decoded.' } } })))
       .toBe('This image cannot be used. Choose another JPEG, PNG, or WebP file.')
-    expect(getCoverApiError({ response: { status: 400, data: '<html>' } }))
+    expect(shownError(getCoverApiError({ response: { status: 400, data: '<html>' } })))
       .toBe('This image cannot be used. Choose another JPEG, PNG, or WebP file.')
-    expect(getCoverApiError({ response: { status: 403 } })).toBe('You need writer access to change covers.')
-    expect(getCoverApiError({ response: { status: 404 } })).toBe('This novel could not be found.')
-    expect(getCoverApiError({ message: 'Network Error' })).toBe('Could not reach the server. Check your connection and try again.')
-    expect(getCoverApiError({ response: { status: 500 } }, 'Could not remove the cover.')).toBe('Could not remove the cover.')
+    expect(shownError(getCoverApiError({ response: { status: 403 } }))).toBe('You need writer access to change covers.')
+    expect(shownError(getCoverApiError({ response: { status: 404 } }))).toBe('This novel could not be found.')
+    expect(shownError(getCoverApiError({ message: 'Network Error' }))).toBe('Could not reach the server. Check your connection and try again.')
+    expect(shownError(getCoverApiError({ response: { status: 500 } }, 'Could not remove the cover.'))).toBe('Could not remove the cover.')
   })
 
   it('recognizes a cancelled upload', () => {
     const cancelled = new axios.CanceledError()
 
     expect(isCancelledRequest(cancelled)).toBe(true)
-    expect(getCoverApiError(cancelled)).toBe('Upload cancelled.')
+    expect(shownError(getCoverApiError(cancelled))).toBe('Upload cancelled.')
     expect(isCancelledRequest({ response: { status: 400 } })).toBe(false)
   })
 })
