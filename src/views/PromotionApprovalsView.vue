@@ -5,62 +5,79 @@
       title="Writer requests"
       description="Approve a request to give the reader writer access. Their other roles are kept, and the new role applies at their next sign-in or session refresh."
     >
-      <template #actions>
+      <template v-if="pendingLabel" #actions>
         <span class="rounded-md border border-blue-2/30 bg-blue-2/10 px-4 py-2 text-sm font-medium text-blue-3" aria-live="polite">
-          {{ pendingRequests.length }} pending
+          {{ pendingLabel }}
         </span>
       </template>
     </PageHeader>
 
-    <AppAlert v-if="errorMessage" tone="error">{{ errorMessage }}</AppAlert>
+    <AppAlert v-if="actionError" tone="error">{{ actionError }}</AppAlert>
 
-    <LoadingState v-if="isLoading" label="Loading writer requests…" />
+    <LoadingState v-if="status === 'loading'" label="Loading writer requests…" />
+
+    <AppAlert v-else-if="status === 'error'" tone="error" title="Could not load writer requests">
+      {{ loadError }}
+      <template #actions>
+        <AppButton variant="secondary" size="sm" @click="loadRequests">Try again</AppButton>
+      </template>
+    </AppAlert>
 
     <EmptyState
-      v-else-if="requests.length === 0 && !errorMessage"
+      v-else-if="status === 'empty'"
+      icon="inbox"
       title="No writer requests yet"
-      description="Requests from readers who want to write appear here."
+      description="When a reader asks to become a writer, the request appears here for review."
     />
 
-    <ul v-else-if="requests.length" class="space-y-3">
-      <li v-for="request in requests" :key="request.id">
-        <AppCard class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div class="min-w-0 space-y-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <p class="font-medium text-gray-1">{{ displayName(request) }}</p>
-              <span v-if="displayName(request) !== request.username" class="text-sm text-gray-2">{{ request.username }}</span>
-              <span class="rounded-full bg-blue-2/10 px-2.5 py-0.5 text-xs font-medium text-blue-3">
-                {{ request.requestedRole === 'ROLE_EDITOR' ? 'Writer' : request.requestedRole }}
-              </span>
-              <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="statusClass(request.status)">
-                {{ statusLabel(request.status) }}
-              </span>
+    <template v-else>
+      <EmptyState
+        v-if="!pendingRequests.length"
+        compact
+        icon="inbox"
+        title="Nothing waiting for review"
+        description="Every writer request has been answered. Earlier decisions are listed below."
+      />
+      <ul class="space-y-3" aria-label="Writer requests">
+        <li v-for="request in orderedRequests" :key="request.id">
+          <AppCard class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div class="min-w-0 space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <p class="font-medium text-gray-1">{{ displayName(request) }}</p>
+                <span v-if="displayName(request) !== request.username" class="text-sm text-gray-2">{{ request.username }}</span>
+                <span class="rounded-full bg-blue-2/10 px-2.5 py-0.5 text-xs font-medium text-blue-3">
+                  {{ request.requestedRole === 'ROLE_EDITOR' ? 'Writer' : request.requestedRole }}
+                </span>
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="statusClass(request.status)">
+                  {{ statusLabel(request.status) }}
+                </span>
+              </div>
+              <p class="max-w-2xl whitespace-pre-line break-words text-sm leading-6 text-gray-2">{{ request.evidence }}</p>
             </div>
-            <p class="max-w-2xl whitespace-pre-line break-words text-sm leading-6 text-gray-2">{{ request.evidence }}</p>
-          </div>
-          <div class="shrink-0">
-            <div v-if="request.status === 'PENDING'" class="flex gap-2">
-              <AppButton
-                variant="secondary"
-                size="sm"
-                :disabled="resolvingRequestId === request.id"
-                @click="rejectRequest(request)"
-              >
-                Reject
-              </AppButton>
-              <AppButton
-                size="sm"
-                :loading="resolvingRequestId === request.id"
-                @click="approveRequest(request)"
-              >
-                Approve
-              </AppButton>
+            <div class="shrink-0">
+              <div v-if="request.status === 'PENDING'" class="flex gap-2">
+                <AppButton
+                  variant="secondary"
+                  size="sm"
+                  :disabled="resolvingRequestId === request.id"
+                  @click="rejectRequest(request)"
+                >
+                  Reject
+                </AppButton>
+                <AppButton
+                  size="sm"
+                  :loading="resolvingRequestId === request.id"
+                  @click="approveRequest(request)"
+                >
+                  Approve
+                </AppButton>
+              </div>
+              <p v-else class="text-sm text-gray-2">{{ resolvedLabel(request) }}</p>
             </div>
-            <p v-else class="text-sm text-gray-2">{{ resolvedLabel(request) }}</p>
-          </div>
-        </AppCard>
-      </li>
-    </ul>
+          </AppCard>
+        </li>
+      </ul>
+    </template>
   </div>
 </template>
 
@@ -80,24 +97,31 @@ import {
   ROLE_REQUEST_STATUS,
   RoleRequest
 } from '@/api/roleRequests'
+import { listStatus, pendingFirst, pendingSummary } from '@/domain/listState'
 
-const requests = ref<RoleRequest[]>([])
+const requests = ref<RoleRequest[] | null>(null)
 const isLoading = ref(false)
-const errorMessage = ref('')
+const loadError = ref('')
+const actionError = ref('')
 const resolvingRequestId = ref<string | number | null>(null)
 
+const status = computed(() => listStatus({ loading: isLoading.value, error: loadError.value, items: requests.value }))
 const pendingRequests = computed(() => {
-  return requests.value.filter((request) => request.status === ROLE_REQUEST_STATUS.PENDING)
+  return (requests.value || []).filter((request) => request.status === ROLE_REQUEST_STATUS.PENDING)
 })
+const orderedRequests = computed(() => pendingFirst(requests.value || []))
+const pendingLabel = computed(() => pendingSummary(status.value, pendingRequests.value.length))
 
 async function loadRequests () {
   isLoading.value = true
-  errorMessage.value = ''
+  loadError.value = ''
+  actionError.value = ''
 
   try {
     requests.value = await listPromotionRequests()
   } catch (error) {
-    errorMessage.value = getApiErrorMessage(error, 'Could not load writer requests.')
+    requests.value = null
+    loadError.value = getApiErrorMessage(error, 'Could not load writer requests.')
   } finally {
     isLoading.value = false
   }
@@ -121,20 +145,20 @@ async function resolveRequest (
   }
 
   resolvingRequestId.value = request.id
-  errorMessage.value = ''
+  actionError.value = ''
 
   try {
     const updatedRequest = await action(request.id, reason)
     replaceRequest(updatedRequest)
   } catch (error) {
-    errorMessage.value = getApiErrorMessage(error, 'Could not resolve this request.')
+    actionError.value = getApiErrorMessage(error, 'Could not resolve this request.')
   } finally {
     resolvingRequestId.value = null
   }
 }
 
 function replaceRequest (updatedRequest: RoleRequest): void {
-  requests.value = requests.value.map((request) =>
+  requests.value = (requests.value || []).map((request) =>
     request.id === updatedRequest.id ? updatedRequest : request
   )
 }

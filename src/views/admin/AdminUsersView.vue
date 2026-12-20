@@ -45,7 +45,7 @@
       </div>
     </form>
 
-    <LoadingState v-if="isLoading && !result" label="Loading users…" />
+    <LoadingState v-if="isLoading && !result?.items.length" label="Loading users…" />
 
     <AppAlert v-else-if="errorMessage" tone="error" title="Could not load users">
       {{ errorMessage }}
@@ -57,6 +57,7 @@
     <template v-else-if="result">
       <EmptyState
         v-if="result.items.length === 0"
+        :icon="hasFilters ? 'search' : 'users'"
         :title="emptyTitle"
         :description="emptyDescription"
       >

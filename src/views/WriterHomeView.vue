@@ -36,7 +36,7 @@
         </li>
       </ol>
       <div class="mt-6 flex justify-center">
-        <AppButton :to="{ name: 'WritingNewNovel' }" size="lg">New novel</AppButton>
+        <AppButton :to="{ name: 'WritingNewNovel' }" size="lg">Create your first novel</AppButton>
       </div>
     </section>
 

@@ -20,7 +20,7 @@
         >
       </div>
 
-      <div v-if="!genres.failed">
+      <div v-if="showGenreFilter">
         <label for="catalog-genre" class="block text-sm font-medium text-gray-2">Genre</label>
         <select
           id="catalog-genre"
@@ -64,7 +64,7 @@
       <p aria-live="polite">
         <template v-if="result && !isLoading">{{ resultSummary }}</template>
       </p>
-      <AppButton v-if="hasActiveFilters(filters)" variant="ghost" size="sm" @click="clearFilters">Clear filters</AppButton>
+      <AppButton v-if="hasActiveFilters(filters) && !isEmptyResult" variant="ghost" size="sm" @click="clearFilters">Clear filters</AppButton>
     </div>
 
     <ul v-if="isLoading" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Loading novels" aria-busy="true">
@@ -79,12 +79,13 @@
     </AppAlert>
 
     <EmptyState
-      v-else-if="result && !result.items.length"
-      :title="emptyTitle"
-      :description="emptyDescription"
+      v-else-if="isEmptyResult"
+      :icon="hasActiveFilters(filters) ? 'search' : 'book'"
+      :title="emptyCopy.title"
+      :description="emptyCopy.description"
     >
-      <AppButton v-if="hasActiveFilters(filters)" variant="secondary" @click="clearFilters">Clear filters</AppButton>
-      <AppButton v-else-if="filters.page > 1" variant="secondary" @click="goToPage(1)">Back to the first page</AppButton>
+      <AppButton v-if="total > 0 || (filters.page > 1 && !hasActiveFilters(filters))" variant="secondary" @click="goToPage(1)">Back to the first page</AppButton>
+      <AppButton v-else-if="hasActiveFilters(filters)" variant="secondary" @click="clearFilters">Clear filters</AppButton>
     </EmptyState>
 
     <template v-else-if="result">
@@ -131,6 +132,7 @@ import {
   SORT_OPTIONS,
   STATUS_OPTIONS
 } from '@/domain/catalog'
+import { emptyListCopy } from '@/domain/listState'
 import { pluralize } from '@/domain/novelFormat'
 import { useGenresStore } from '@/store/genres'
 
@@ -157,23 +159,21 @@ const total = computed(() => result.value?.total ?? result.value?.items.length ?
 const totalPages = computed(() => catalogPageCount(total.value))
 const resultSummary = computed(() => pluralize(total.value, 'novel'))
 
-const emptyTitle = computed(() => {
-  if (total.value > 0) {
-    return 'No novels on this page'
+const isEmptyResult = computed(() => Boolean(result.value && !result.value.items.length))
+// An empty genre list leaves nothing to choose; keep the filter while a genre
+// from the URL is applied so it can still be cleared.
+const showGenreFilter = computed(() => !genres.failed && (genres.items.length > 0 || !genres.loaded || Boolean(filters.value.genre)))
+
+const emptyCopy = computed(() => emptyListCopy({
+  total: total.value,
+  filtered: hasActiveFilters(filters.value),
+  noun: 'novels',
+  filteredHint: 'Try other search text, another genre or status, or clear the filters.',
+  none: {
+    title: 'No novels yet',
+    description: 'Published novels appear here as soon as writers release their first chapter.'
   }
-
-  return hasActiveFilters(filters.value) ? 'No novels match these filters' : 'No novels yet'
-})
-
-const emptyDescription = computed(() => {
-  if (total.value > 0) {
-    return 'This page is past the end of the list.'
-  }
-
-  return hasActiveFilters(filters.value)
-    ? 'Try other search text, another genre, or clear the filters.'
-    : 'Published novels appear here as soon as writers release their first chapter.'
-})
+}))
 
 function updateFilters (changes: Partial<CatalogFilters>, replace = false): void {
   // Any filter change starts again from the first page.

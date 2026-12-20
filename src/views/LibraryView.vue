@@ -30,6 +30,7 @@
 
     <EmptyState
       v-else-if="!items.length"
+      icon="book"
       title="Your library is empty"
       description="Open a novel and choose “Add to library” to keep it here."
     >

@@ -33,7 +33,7 @@
       </div>
     </form>
 
-    <LoadingState v-if="isLoading && !result" label="Loading novels…" />
+    <LoadingState v-if="isLoading && !result?.items.length" label="Loading novels…" />
 
     <AppAlert v-else-if="errorMessage" tone="error" title="Could not load novels">
       {{ errorMessage }}
@@ -43,7 +43,7 @@
     </AppAlert>
 
     <template v-else-if="result">
-      <EmptyState v-if="result.items.length === 0" :title="emptyTitle" :description="emptyDescription">
+      <EmptyState v-if="result.items.length === 0" :icon="hasFilters ? 'search' : 'book'" :title="emptyTitle" :description="emptyDescription">
         <template v-if="pastEnd">
           <AppButton variant="secondary" @click="goToPage(1)">Go to first page</AppButton>
           <AppButton variant="secondary" @click="goToPage(totalPages)">Go to last page</AppButton>

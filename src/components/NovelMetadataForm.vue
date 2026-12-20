@@ -69,8 +69,13 @@
         <legend class="text-sm font-medium text-gray-2">
           Genres <span class="font-normal text-gray-2/80">(up to {{ MAX_GENRES }})</span>
         </legend>
-        <p v-if="genresStore.failed" class="mt-2 text-sm text-amber-1">
-          Genres could not be loaded. You can add them later in the novel settings.
+        <p v-if="genreState === 'loading'" class="mt-2 text-sm text-gray-2" role="status">Loading genres…</p>
+        <div v-else-if="genreState === 'failed'" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-amber-1">
+          <p>Genres could not be loaded. You can add them later in the novel settings.</p>
+          <AppButton variant="ghost" size="sm" @click="genresStore.load()">Try again</AppButton>
+        </div>
+        <p v-else-if="genreState === 'empty'" class="mt-2 text-sm text-gray-2">
+          No genres are available yet. An administrator adds them; you can choose genres later in the novel settings.
         </p>
         <div v-else class="mt-2 flex flex-wrap gap-2" :aria-describedby="errors.genres ? 'novel-genres-error' : undefined">
           <button
@@ -217,6 +222,7 @@ import {
   validateNovelForm
 } from '@/domain/manuscripts'
 import type { CoverPreview } from '@/domain/covers'
+import { genreChoiceState } from '@/domain/listState'
 import { completionStatusLabel, safeCoverUrl } from '@/domain/novelFormat'
 import { useGenresStore } from '@/store/genres'
 
@@ -262,6 +268,7 @@ const emit = defineEmits<{
 }>()
 
 const genresStore = useGenresStore()
+const genreState = computed(() => genreChoiceState(genresStore))
 
 function copy (value: NovelForm): NovelForm {
   return { ...value, genres: [...value.genres], tags: [...value.tags] }

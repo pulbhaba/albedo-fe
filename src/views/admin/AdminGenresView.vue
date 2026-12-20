@@ -47,7 +47,12 @@
       </template>
     </AppAlert>
 
-    <EmptyState v-else-if="!genres.length" title="No genres yet" description="Add the first genre above." />
+    <EmptyState
+      v-else-if="!genres.length"
+      icon="tag"
+      title="No genres yet"
+      description="Writers pick from this list when they describe a novel. Add the first genre with the form above."
+    />
 
     <section v-else aria-labelledby="genre-list-title" class="overflow-hidden rounded-lg border border-black-4 bg-black-2 shadow-sm">
       <h2 id="genre-list-title" class="sr-only">All genres</h2>

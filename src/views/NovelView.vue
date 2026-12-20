@@ -105,7 +105,15 @@
           <h2 id="toc-heading" class="text-lg font-semibold text-gray-1">Table of contents</h2>
           <span class="text-sm text-gray-2">{{ pluralize(chapters.length, 'chapter') }}</span>
         </div>
-        <p v-if="!chapters.length" class="px-5 py-6 text-gray-2">No chapters are published yet. Check back soon.</p>
+        <EmptyState
+          v-if="!chapters.length"
+          class="m-4"
+          compact
+          :level="3"
+          icon="list"
+          title="No chapters published yet"
+          :description="inLibrary ? 'This novel is in your library, so you can find it again when chapters arrive.' : 'Add the novel to your library to find it again when chapters arrive.'"
+        />
         <ChapterList
           v-else
           class="p-2"

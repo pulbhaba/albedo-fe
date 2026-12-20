@@ -1,6 +1,7 @@
 import axios from 'axios'
 
 import { getAuthApiUrl } from '../config/runtime'
+import { asPage } from '../domain/listState'
 
 /**
  * Account administration (`/admin/users` on the auth service). Every call
@@ -82,7 +83,7 @@ function listParams (params: AdminUserListParams): Record<string, string | numbe
 
 export async function listAdminUsers (params: AdminUserListParams = {}): Promise<AdminUserPage> {
   const response = await axios.get<AdminUserPage>(usersEndpoint(), { params: listParams(params) })
-  return response.data
+  return asPage(response.data, 'items')
 }
 
 export async function getAdminUser (username: string): Promise<AdminUser> {

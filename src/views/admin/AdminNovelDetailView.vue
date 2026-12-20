@@ -88,7 +88,15 @@
               <h2 class="text-lg font-semibold text-gray-1">Published chapters</h2>
               <p class="mt-1 text-sm text-gray-2">Only published text is shown; drafts and unpublished edits stay private to the author.</p>
             </div>
-            <p v-if="!novel.chapters.length" class="px-5 py-5 text-sm text-gray-2">No chapters are published right now.</p>
+            <EmptyState
+              v-if="!novel.chapters.length"
+              class="mx-5 mb-5 mt-3"
+              compact
+              :level="3"
+              icon="list"
+              title="No chapters are published right now"
+              description="The author has unpublished or deleted every chapter. Readers cannot open this novel until one is published again."
+            />
             <ol v-else class="mt-3 divide-y divide-black-4 border-t border-black-4">
               <li v-for="chapter in novel.chapters" :key="chapter.chapterId">
                 <router-link

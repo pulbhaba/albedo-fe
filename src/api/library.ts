@@ -1,6 +1,7 @@
 import axios, { AxiosError } from 'axios'
 
 import { getNovelsApiUrl } from '../config/runtime'
+import { asPage } from '../domain/listState'
 import type { Novel, ReadingProgress } from './novels'
 
 /** The last published chapter of a novel; its `number` is the published chapter count. */
@@ -39,7 +40,7 @@ function favoritePath (novelId: string | number): string {
 
 export async function listLibrary (): Promise<LibraryPage> {
   const response = await axios.get<LibraryPage>(endpoint('/library'))
-  return response.data
+  return asPage(response.data)
 }
 
 /** Adds a novel to the library. Repeating the call is harmless. */
