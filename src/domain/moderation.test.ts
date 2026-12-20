@@ -3,6 +3,7 @@ import { translate } from '@/i18n/message'
 
 import {
   DEFAULT_NOVEL_FILTERS,
+  genreFieldRefusal,
   genreNameError,
   genreSlugError,
   isTakenDown,
@@ -15,6 +16,7 @@ import {
   novelFiltersToQuery,
   suggestGenreSlug,
   takedownReasonError,
+  takedownReasonRefusal,
   takedownReasonLength
 } from './moderation'
 
@@ -133,5 +135,39 @@ describe('genre slugs and names', () => {
     expect(translate(genreNameError('😀'.repeat(60)))).toBe('')
     expect(translate(genreNameError(`  ${'😀'.repeat(30)}   ${'😀'.repeat(29)} `))).toBe('')
     expect(translate(genreNameError('😀'.repeat(61)))).toMatch(/60/)
+  })
+})
+
+describe('moderation refusals from the novels service', () => {
+  // The novels service's exact wording (albedo_novels_core/domain/metadata.py).
+  const refused = (field: string, message: string) => ({ response: { status: 400, data: { error: 'validation_error', field, message } } })
+
+  it('names a refused takedown reason', () => {
+    expect(translate(takedownReasonRefusal(refused('reason', 'reason must not contain control or format characters other than line breaks and tabs.'))))
+      .toBe('The reason was not accepted. Keep it to 500 characters and remove control or invisible characters.')
+    expect(translate(takedownReasonRefusal(refused('reason', 'reason must be 500 characters or fewer.'))))
+      .toBe('Keep the reason to 500 characters or fewer.')
+    expect(takedownReasonRefusal(refused('state', 'state is odd.'))).toBeNull()
+    expect(takedownReasonRefusal({ response: { status: 500 } })).toBeNull()
+  })
+
+  it('keeps the reason length message specific', () => {
+    expect(translate(takedownReasonError('x'.repeat(501)))).toBe('Keep the reason to 500 characters or fewer.')
+  })
+
+  it('places a refused genre slug or name on its field', () => {
+    const shownRefusal = (field: string, message: string) => {
+      const result = genreFieldRefusal(refused(field, message))
+      return result && { field: result.field, message: translate(result.message) }
+    }
+
+    expect(shownRefusal('slug', 'slug must be lower-case letters and digits in words joined by single hyphens, for example science-fiction.'))
+      .toEqual({ field: 'slug', message: 'Use lower-case letters and digits, with single hyphens between words.' })
+    expect(shownRefusal('slug', 'slug must be 40 characters or fewer.')).toEqual({ field: 'slug', message: 'Use at most 40 characters.' })
+    expect(shownRefusal('name', 'name must not contain control or format characters.'))
+      .toEqual({ field: 'name', message: 'Remove line breaks and invisible formatting characters (such as direction marks or zero-width spaces).' })
+    expect(shownRefusal('name', 'name must be 60 characters or fewer.')).toEqual({ field: 'name', message: 'Use at most 60 characters.' })
+    expect(shownRefusal('name', 'name is required and must be a non-empty string.')).toEqual({ field: 'name', message: 'Enter a name.' })
+    expect(genreFieldRefusal(refused('retired', 'retired must be a boolean.'))).toBeNull()
   })
 })

@@ -808,7 +808,7 @@
         "moderation": "Moderation",
         "reasonShown": "Reason shown to the author",
         "takenDownHint": "Readers cannot open this novel or its chapters, and it is left out of the catalog and libraries. The author can still edit it but cannot publish until it is restored.",
-        "publishedHint": "Taking the novel down hides it from readers at once. Favorites, reading progress, and chapters are kept, so restoring it brings everything back.",
+        "publishedHint": "Taking the novel down hides it from readers at once. Library entries, reading progress, and chapters are kept, so restoring it brings everything back.",
         "restore": "Restore",
         "changeReason": "Change reason",
         "takeDown": "Take down",
@@ -849,7 +849,9 @@
             "neverActed": "Visible to readers. No administrator has acted on this novel."
         },
         "errors": {
-            "reasonRequired": "Give a reason. The author sees it on their novel."
+            "reasonRequired": "Give a reason. The author sees it on their novel.",
+            "reasonTooLong": "Keep the reason to {max} character or fewer. | Keep the reason to {max} characters or fewer.",
+            "reasonRefused": "The reason was not accepted. Keep it to 500 characters and remove control or invisible characters."
         }
     },
     "adminChapter": {

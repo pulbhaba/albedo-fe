@@ -151,10 +151,10 @@ import LoadingState from '@/components/LoadingState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { errorStatus } from '@/api/adminUsers'
 import { AdminGenre, createGenre, listAdminGenres, updateGenre, UpdateGenreInput } from '@/api/moderation'
-import { getFieldError } from '@/api/novels'
 import { getApiErrorMessage } from '@/api/roleRequests'
 import {
   GENRE_SLUG_MAX,
+  genreFieldRefusal,
   genreNameError,
   genreSlugError,
   normalizeGenreName,
@@ -250,12 +250,12 @@ async function submitCreate (): Promise<void> {
     slugEdited = false
     createSubmitted = false
   } catch (error) {
-    const field = getFieldError(error)
+    const field = genreFieldRefusal(error)
 
     if (errorStatus(error) === 409) {
       createErrors.slug = msg('adminGenres.errors.slugTaken', { slug: createSlug.value })
       focusElement('genre-slug')
-    } else if (field && (field.field === 'slug' || field.field === 'name')) {
+    } else if (field) {
       createErrors[field.field] = field.message
       focusElement(`genre-${field.field}`)
     } else {
@@ -279,7 +279,7 @@ async function apply (genre: AdminGenre, input: UpdateGenreInput): Promise<boole
   } catch (error) {
     errors[genre.slug] = errorStatus(error) === 404
       ? msg('adminGenres.errors.gone')
-      : getApiErrorMessage(error, 'admin.errors.save')
+      : genreFieldRefusal(error)?.message || getApiErrorMessage(error, 'admin.errors.save')
     return false
   } finally {
     busy.value = null

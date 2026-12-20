@@ -252,6 +252,7 @@ import {
   moderationSummary,
   TAKEDOWN_REASON_MAX,
   takedownReasonError,
+  takedownReasonRefusal,
   takedownReasonLength
 } from '@/domain/moderation'
 import { authorLabel, countLabel, formatDate, genreName } from '@/domain/novelFormat'
@@ -315,7 +316,7 @@ async function loadGenres (): Promise<void> {
 function actionErrorMessage (error: unknown, fallbackKey: string): Text {
   return errorStatus(error) === 404
     ? msg('adminNovel.errors.gone')
-    : getApiErrorMessage(error, fallbackKey)
+    : takedownReasonRefusal(error) || getApiErrorMessage(error, fallbackKey)
 }
 
 /** Keeps the loaded chapters and takes everything else from the server. */

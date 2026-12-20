@@ -3,7 +3,8 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import type { ModerationState, ModeratedNovelListParams, NovelModeration } from '@/api/moderation'
 import type { Novel } from '@/api/novels'
 import { intlLocale, t } from '@/i18n'
-import { msg, Text } from '@/i18n/message'
+import { Message, msg, Text } from '@/i18n/message'
+import { httpStatus, serverField, serverMessage } from '@/i18n/serverErrors'
 import { codePointLength } from './account'
 
 export const ADMIN_NOVELS_PAGE_SIZE = 20
@@ -161,10 +162,59 @@ export function takedownReasonError (reason: string): Text {
   }
 
   if (length > TAKEDOWN_REASON_MAX) {
-    return msg('validation.maxLength', { max: TAKEDOWN_REASON_MAX })
+    return msg('moderation.errors.reasonTooLong', { max: TAKEDOWN_REASON_MAX }, TAKEDOWN_REASON_MAX)
   }
 
   return ''
+}
+
+/**
+ * Why the novels service refused a takedown reason (`parse_takedown_reason`):
+ * too long, or with control or format characters, which the client does not
+ * check. `null` when the request failed for another reason.
+ */
+export function takedownReasonRefusal (error: unknown): Message | null {
+  if (httpStatus(error) !== 400 || serverField(error) !== 'reason') {
+    return null
+  }
+
+  return /characters or fewer/.test(serverMessage(error))
+    ? msg('moderation.errors.reasonTooLong', { max: TAKEDOWN_REASON_MAX }, TAKEDOWN_REASON_MAX)
+    : msg('moderation.errors.reasonRefused')
+}
+
+/**
+ * A genre field the novels service refused (`parse_genre_slug`,
+ * `parse_genre_name`), from its exact wording: the slug format, hidden
+ * characters, a length limit, or a missing value.
+ */
+export function genreFieldRefusal (error: unknown): { field: 'slug' | 'name', message: Message } | null {
+  const field = serverField(error)
+
+  if (httpStatus(error) !== 400 || (field !== 'slug' && field !== 'name')) {
+    return null
+  }
+
+  const text = serverMessage(error)
+  const limit = /(\d+) characters or fewer/.exec(text)
+
+  if (/lower-case letters and digits in words joined by single hyphens/.test(text)) {
+    return { field, message: msg('adminGenres.errors.slugFormat') }
+  }
+
+  if (/control or format characters/.test(text)) {
+    return { field, message: msg('validation.invisibleCharacters') }
+  }
+
+  if (limit) {
+    return { field, message: msg('validation.maxLength', { max: Number(limit[1]) }) }
+  }
+
+  if (/required/.test(text)) {
+    return { field, message: msg(field === 'slug' ? 'adminGenres.errors.slugRequired' : 'adminGenres.errors.nameRequired') }
+  }
+
+  return { field, message: msg('validation.invalidValue') }
 }
 
 /** Trims and collapses whitespace, as the service stores genre names. */

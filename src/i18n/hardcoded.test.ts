@@ -206,7 +206,12 @@ const SCRIPT_ALLOWED = new Set<string>([
   // Authorization headers (written with `$` + `{` so lint does not take them for templates).
   'Bearer $' + '{accessToken}',
   'Bearer $' + '{authStore.accessToken}',
-  'Georgia, Cambria, "Times New Roman", Times, serif'
+  'Georgia, Cambria, "Times New Roman", Times, serif',
+  // Identifiers that look like words: route names, keyboard keys, and parts of
+  // message keys (`moderation.summary.takenDown${'$'}{variant}`).
+  'Account', 'Forbidden', 'Home', 'Library', 'Login', 'Novel', 'Novels', 'Writing',
+  'Backspace', 'Escape',
+  'By', 'On'
 ])
 
 function scriptFiles (directory: string): string[] {
@@ -217,26 +222,48 @@ function scriptFiles (directory: string): string[] {
   })
 }
 
-function scriptText (file: string): string {
+/** Script code with the file line it starts on: the whole `.ts` file, or each `<script>` block of a `.vue` file. */
+interface ScriptBlock { content: string, firstLine: number }
+
+function scriptBlocks (file: string): ScriptBlock[] {
   const source = readFileSync(file, 'utf8')
-  if (!file.endsWith('.vue')) return source
+  if (!file.endsWith('.vue')) return [{ content: source, firstLine: 1 }]
   const { descriptor } = parse(source, { filename: file })
-  return (descriptor.scriptSetup?.content ?? '') + (descriptor.script?.content ?? '')
+  return [descriptor.script, descriptor.scriptSetup]
+    .filter((block): block is NonNullable<typeof block> => Boolean(block))
+    .map((block) => ({ content: block.content, firstLine: block.loc.start.line }))
 }
 
-function sentenceLiterals (source: string, name: string): Finding[] {
+// Built with RegExp so the ES5 TypeScript target accepts the `u` flag.
+/* eslint-disable prefer-regex-literals */
+/** A capitalised first word, letters or apostrophes ("A", "Couldn't"), then a space or comma. */
+const SENTENCE_START = new RegExp("^\\p{Lu}[\\p{L}']*[ ,]", 'u')
+/**
+ * One capitalised word, such as a label ("Enabled"). Upper case after the
+ * first letter (`PENDING`, `ArrowLeft`) reads as an identifier, not a word.
+ */
+const CAPITALISED_WORD = new RegExp("^\\p{Lu}[\\p{Ll}']+$", 'u')
+/* eslint-enable prefer-regex-literals */
+
+/** True when the literal at `index` of `line` is the argument of `new Error(` or `super(`, text for code only. */
+function isThrownMessage (line: string, index: number): boolean {
+  return /(?:new \w*Error|super)\(\s*$/.test(line.slice(0, index))
+}
+
+function sentenceLiterals (source: string, name: string, firstLine = 1): Finding[] {
   const findings: Finding[] = []
 
   source.split('\n').forEach((line, index) => {
     const code = line.trim()
-    if (/^(\/\/|\*|\/\*|import )/.test(code) || /new Error\(|super\(/.test(code)) return
+    if (/^(\/\/|\*|\/\*|import )/.test(code)) return
 
     const pattern = new RegExp(SCRIPT_LITERAL.source, 'g')
     let match: RegExpExecArray | null
     while ((match = pattern.exec(line)) !== null) {
       const value = match[1] ?? match[2] ?? match[3] ?? ''
-      if (/^[A-Z][a-z]+[ ,]/.test(value) && value.trim().split(/\s+/).length >= 2 && !SCRIPT_ALLOWED.has(value)) {
-        findings.push({ file: name, line: index + 1, text: value })
+      const userFacing = SENTENCE_START.test(value) || CAPITALISED_WORD.test(value)
+      if (userFacing && !SCRIPT_ALLOWED.has(value) && !isThrownMessage(line, match.index)) {
+        findings.push({ file: name, line: firstLine + index, text: value })
       }
     }
   })
@@ -264,7 +291,7 @@ describe('component templates', () => {
 
   it('keeps sentences out of TypeScript modules and component scripts', () => {
     const findings = scriptFiles(SOURCE)
-      .flatMap((file) => sentenceLiterals(scriptText(file), relative(SOURCE, file)))
+      .flatMap((file) => scriptBlocks(file).flatMap((block) => sentenceLiterals(block.content, relative(SOURCE, file), block.firstLine)))
       .map((finding) => `${finding.file}:${finding.line} ${finding.text}`)
 
     expect(findings).toEqual([])
@@ -308,8 +335,13 @@ const errors = ref<ProfileErrors>({})
     expect(texts("errors.title = 'Enter a title.'")).toEqual(['Enter a title.'])
     expect(texts("errors.title = msg('novelForm.errors.titleRequired')")).toEqual([])
     expect(texts("throw new Error('No refresh token available')")).toEqual([])
+    expect(texts("throw new Error('x'); notice.value = 'Saved again.'")).toEqual(['Saved again.'])
     expect(texts("// 'Shown to readers'")).toEqual([])
     expect(texts("const tone = 'success'")).toEqual([])
+    expect(texts("label: 'Enabled'")).toEqual(['Enabled'])
+    expect(texts("message.value = 'A genre was added.'")).toEqual(['A genre was added.'])
+    expect(texts('message.value = "Couldn\'t add the genre."')).toEqual(["Couldn't add the genre."])
+    expect(sentenceLiterals("\nconst a = 'Retire this genre now'", 'Example.vue', 166)[0].line).toBe(167)
   })
 
   it('reads SVG titles and v-text but not drawing paths or code', () => {
