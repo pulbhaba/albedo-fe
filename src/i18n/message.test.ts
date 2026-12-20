@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { getLibraryAddError } from '@/api/library'
 import { getChapterApiError, getFieldError, getNovelApiError } from '@/api/novels'
+import { validateCoverDimensions, validateCoverFile } from '@/domain/covers'
+import { emptyNovelForm, validateNovelForm } from '@/domain/manuscripts'
 import { passwordErrorFromApi, profileErrorFromApi, validateProfile } from '@/domain/account'
 import { registrationErrorFromApi, validateRegistration } from '@/domain/registration'
 import { setLocale } from './index'
@@ -58,6 +60,21 @@ describe('messages translated when shown', () => {
       getLibraryAddError({ response: { status: 502 } }),
       getFieldError({ response: { status: 400, data: { field: 'title', message: 'title must be 200 characters or fewer.' } } })?.message
     ]
+
+    setLocale('si')
+
+    expect(kept.map(translate).filter((text) => !SINHALA.test(text))).toEqual([])
+  })
+
+  it('switches writer form and cover errors', () => {
+    const errors = validateNovelForm({ ...emptyNovelForm(), genres: ['a', 'b', 'c', 'd', 'e', 'f'], synopsis: 'x'.repeat(5001) })
+    const kept = [
+      ...Object.values(errors),
+      validateCoverFile({ type: 'image/png', size: 5 * 1024 * 1024 }),
+      validateCoverDimensions(100, 100)
+    ]
+
+    expect(translate(errors.synopsis)).toBe('Use at most 5,000 characters.')
 
     setLocale('si')
 

@@ -41,6 +41,7 @@ import {
   createManuscript,
   getCoverApiError,
   getFieldError,
+  isDuplicateIsbnError,
   getManuscriptApiError,
   isCancelledRequest,
   uploadManuscriptCover
@@ -126,6 +127,8 @@ async function create (form: NovelForm): Promise<void> {
 
     if (fieldError && field) {
       serverErrors.value = { [field]: fieldError.message }
+    } else if (isDuplicateIsbnError(error)) {
+      serverErrors.value = { isbn: msg('novelErrors.duplicateIsbn') }
     } else {
       generalError.value = getManuscriptApiError(error, 'novelCreate.errors.create')
     }

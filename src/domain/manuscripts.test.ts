@@ -38,7 +38,7 @@ import {
 import { isMessage, translate } from '@/i18n/message'
 
 /** Messages as the user sees them, in the current language. */
-function shown (value: unknown): unknown {
+function shown (value: unknown): any {
   if (isMessage(value)) return translate(value)
   if (value && typeof value === 'object') {
     const result: Record<string, unknown> = {}

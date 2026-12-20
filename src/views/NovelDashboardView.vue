@@ -293,6 +293,7 @@ import {
   deleteManuscriptChapter,
   getChapterApiError,
   getFieldError,
+  isDuplicateIsbnError,
   getManuscript,
   getManuscriptApiError,
   isConflictError,
@@ -671,6 +672,8 @@ async function saveSettings (form: NovelForm): Promise<void> {
 
     if (fieldError && field) {
       settingsErrors.value = { [field]: fieldError.message }
+    } else if (isDuplicateIsbnError(error)) {
+      settingsErrors.value = { isbn: msg('novelErrors.duplicateIsbn') }
     } else {
       settingsError.value = getManuscriptApiError(error, 'dashboard.errors.saveDetails')
     }

@@ -250,11 +250,11 @@ export function validateNovelForm (form: NovelForm): NovelFormErrors {
   }
 
   if (form.genres.length > MAX_GENRES) {
-    errors.genres = msg('novelForm.errors.tooManyGenres', { max: MAX_GENRES })
+    errors.genres = msg('validation.tooManyGenres', { max: MAX_GENRES })
   }
 
   if (form.tags.length > MAX_TAGS) {
-    errors.tags = msg('novelForm.errors.tooManyTags', { max: MAX_TAGS })
+    errors.tags = msg('validation.tooManyTags', { max: MAX_TAGS })
   } else if (form.tags.some((tag) => tag.length > MAX_TAG_LENGTH)) {
     errors.tags = msg('novelForm.errors.tagTooLong', { max: MAX_TAG_LENGTH })
   }
