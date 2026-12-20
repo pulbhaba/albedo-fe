@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatFileSize,
+  isCoverPubliclyVisible,
   isPortraitCover,
+  loadsOwnerCoverDirectly,
   MAX_COVER_BYTES,
   resolveCoverSource,
   uploadedCoverUrl,
@@ -75,5 +77,28 @@ describe('cover file checks', () => {
   it('recognizes 2:3 portrait covers', () => {
     expect(isPortraitCover(800, 1200)).toBe(true)
     expect(isPortraitCover(1200, 800)).toBe(false)
+  })
+})
+
+describe('owner cover route', () => {
+  const takedown = { state: 'taken_down' as const, reason: 'Spam', at: '2026-12-20T00:00:00Z' }
+  const uploaded = '/covers/7/abc.webp'
+
+  it('treats only published novels that are not taken down as publicly visible', () => {
+    expect(isCoverPubliclyVisible({ status: 'published', moderation: null })).toBe(true)
+    expect(isCoverPubliclyVisible({ status: 'PUBLISHED' })).toBe(true)
+    expect(isCoverPubliclyVisible({ status: 'draft' })).toBe(false)
+    expect(isCoverPubliclyVisible({ status: 'published', moderation: takedown })).toBe(false)
+  })
+
+  it('loads the uploaded cover of a hidden novel straight from the owner route', () => {
+    expect(loadsOwnerCoverDirectly({ status: 'draft', coverImageUrl: uploaded }, '/api')).toBe(true)
+    expect(loadsOwnerCoverDirectly({ status: 'published', moderation: takedown, coverImageUrl: uploaded }, '/api')).toBe(true)
+  })
+
+  it('keeps the public URL for visible novels and novels without an uploaded cover', () => {
+    expect(loadsOwnerCoverDirectly({ status: 'published', moderation: null, coverImageUrl: uploaded }, '/api')).toBe(false)
+    expect(loadsOwnerCoverDirectly({ status: 'draft', coverImageUrl: null }, '/api')).toBe(false)
+    expect(loadsOwnerCoverDirectly({ status: 'draft', coverImageUrl: 'https://evil.example/a.png' }, '/api')).toBe(false)
   })
 })

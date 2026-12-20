@@ -166,7 +166,7 @@ describe('novel and manuscript API routes', () => {
     expect(content).toMatchObject({ number: 2, totalPublishedChapters: 3, previousChapterId: 'c1', nextChapterId: 'c3' })
   })
 
-  it('loads reading progress and treats 404 as no progress', async () => {
+  it('loads reading progress and treats 204 and 404 as no progress', async () => {
     const progress = { novelId: 'n1', chapterId: 'c2', chapterNumber: 2, position: 0.5, updatedAt: '2026-12-20T00:00:00Z' }
     const get = vi.spyOn(axios, 'get').mockResolvedValueOnce({ data: progress } as never)
 
@@ -174,6 +174,9 @@ describe('novel and manuscript API routes', () => {
     expect(get).toHaveBeenCalledWith('/api/novels/book%2F1/progress')
 
     get.mockRejectedValueOnce({ response: { status: 404 } })
+    await expect(getReadingProgress('n1')).resolves.toBeNull()
+
+    get.mockResolvedValueOnce({ status: 204, data: '' } as never)
     await expect(getReadingProgress('n1')).resolves.toBeNull()
 
     const failure = { response: { status: 500 } }

@@ -37,7 +37,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { getManuscriptCover, Novel } from '@/api/novels'
-import { resolveCoverSource } from '@/domain/covers'
+import { loadsOwnerCoverDirectly, resolveCoverSource } from '@/domain/covers'
 import { coverFallback } from '@/domain/novelFormat'
 
 /**
@@ -46,7 +46,7 @@ import { coverFallback } from '@/domain/novelFormat'
  * when the image fails to load).
  */
 const props = withDefaults(defineProps<{
-  novel: Pick<Novel, 'id' | 'title' | 'coverUrl' | 'coverImageUrl'>
+  novel: Pick<Novel, 'id' | 'title' | 'coverUrl' | 'coverImageUrl'> & Partial<Pick<Novel, 'status' | 'moderation'>>
   /** Hide from assistive technology when the title is shown next to it. */
   decorative?: boolean
   large?: boolean
@@ -55,8 +55,9 @@ const props = withDefaults(defineProps<{
   src?: string | null
   /**
    * The viewer is the author. Public cover URLs return `404` until the novel
-   * is publicly visible, so an uploaded cover that fails to load is fetched
-   * through the authenticated manuscript route instead.
+   * is publicly visible, so the uploaded cover of a draft or taken-down novel
+   * is fetched straight through the authenticated manuscript route, and an
+   * uploaded cover that fails to load publicly is retried there.
    */
   owner?: boolean
 }>(), {
@@ -71,9 +72,21 @@ const failed = ref(false)
 const ownerUrl = ref<string | null>(null)
 let ownerRequest: AbortController | null = null
 
-const sourceUrl = computed(() => (props.src !== undefined ? props.src : resolveCoverSource(props.novel)))
+/** Skip the public URL: it would `404` for this owner's hidden novel. */
+const ownerOnly = computed(() => props.owner && props.src === undefined && loadsOwnerCoverDirectly(props.novel))
+const sourceUrl = computed(() => {
+  if (props.src !== undefined) {
+    return props.src
+  }
+
+  return ownerOnly.value ? null : resolveCoverSource(props.novel)
+})
 const imageUrl = computed(() => ownerUrl.value ?? sourceUrl.value)
 const fallback = computed(() => coverFallback(props.novel))
+/** Changes whenever a different image should be loaded. */
+const coverKey = computed(() => (ownerOnly.value
+  ? `owner:${props.novel.id}:${props.novel.coverImageUrl}`
+  : `public:${sourceUrl.value}`))
 
 function releaseOwnerUrl (): void {
   ownerRequest?.abort()
@@ -85,12 +98,7 @@ function releaseOwnerUrl (): void {
   }
 }
 
-async function onError (): Promise<void> {
-  if (!props.owner || props.src !== undefined || ownerUrl.value || !props.novel.coverImageUrl) {
-    failed.value = true
-    return
-  }
-
+async function loadOwnerCover (): Promise<void> {
   const request = new AbortController()
   ownerRequest = request
 
@@ -113,10 +121,23 @@ async function onError (): Promise<void> {
   }
 }
 
-watch(sourceUrl, () => {
+async function onError (): Promise<void> {
+  if (!props.owner || props.src !== undefined || ownerUrl.value || ownerOnly.value || !props.novel.coverImageUrl) {
+    failed.value = true
+    return
+  }
+
+  await loadOwnerCover()
+}
+
+watch(coverKey, () => {
   releaseOwnerUrl()
   failed.value = false
-})
+
+  if (ownerOnly.value) {
+    loadOwnerCover()
+  }
+}, { immediate: true })
 
 onBeforeUnmount(releaseOwnerUrl)
 </script>

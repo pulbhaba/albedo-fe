@@ -1,5 +1,7 @@
 import type { Novel } from '@/api/novels'
 import { getNovelsApiUrl } from '@/config/runtime'
+import { isPublishedNovel } from '@/domain/manuscripts'
+import { isTakenDown } from '@/domain/moderation'
 import { safeCoverUrl } from '@/domain/novelFormat'
 
 /** Image types the novels service accepts for `PUT /manuscripts/{id}/cover`. */
@@ -50,6 +52,25 @@ export function uploadedCoverUrl (coverImageUrl?: string | null, apiBase = getNo
  */
 export function resolveCoverSource (novel: CoverSourceNovel, apiBase = getNovelsApiUrl()): string | null {
   return uploadedCoverUrl(novel.coverImageUrl, apiBase) ?? safeCoverUrl(novel.coverUrl)
+}
+
+export type OwnerCoverNovel = Pick<Novel, 'coverImageUrl' | 'status' | 'moderation'>
+
+/**
+ * Whether the public `/covers/...` URL serves this novel's uploaded cover:
+ * only while the novel is published and not taken down. Otherwise it answers
+ * `404` and only the author's `/manuscripts/{id}/cover` route has the image.
+ */
+export function isCoverPubliclyVisible (novel: Pick<Novel, 'status' | 'moderation'>): boolean {
+  return isPublishedNovel(novel) && !isTakenDown(novel)
+}
+
+/**
+ * Whether the author should load the uploaded cover straight from the
+ * authenticated manuscript route, skipping a public URL that would `404`.
+ */
+export function loadsOwnerCoverDirectly (novel: OwnerCoverNovel, apiBase = getNovelsApiUrl()): boolean {
+  return uploadedCoverUrl(novel.coverImageUrl, apiBase) !== null && !isCoverPubliclyVisible(novel)
 }
 
 export function isCoverMediaType (type: string): type is CoverMediaType {
