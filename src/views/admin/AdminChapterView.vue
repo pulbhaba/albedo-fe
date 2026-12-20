@@ -1,58 +1,58 @@
 <template>
   <div class="space-y-6">
     <router-link :to="novelLink" class="inline-flex text-sm font-medium text-blue-3 hover:underline">
-      ← {{ content?.novelTitle || 'Novel' }}
+      ← {{ content?.novelTitle || $t('routes.novel') }}
     </router-link>
 
-    <LoadingState v-if="isLoading && !content" label="Loading chapter…" />
+    <LoadingState v-if="isLoading && !content" :label="$t('reader.loadingChapter')" />
 
     <EmptyState
       v-else-if="notFound"
-      title="Chapter not found"
-      description="This chapter is not published, or the novel is not available to administrators."
+      :title="$t('adminChapter.notFoundTitle')"
+      :description="$t('adminChapter.notFound')"
     >
-      <AppButton :to="novelLink" variant="secondary">Back to the novel</AppButton>
+      <AppButton :to="novelLink" variant="secondary">{{ $t('adminChapter.backToNovel') }}</AppButton>
     </EmptyState>
 
-    <AppAlert v-else-if="loadError" tone="error" title="Could not load this chapter">
-      {{ loadError }}
+    <AppAlert v-else-if="loadError" tone="error" :title="$t('reader.loadFailedTitle')">
+      {{ translate(loadError) }}
       <template #actions>
-        <AppButton variant="secondary" size="sm" @click="loadChapter">Try again</AppButton>
+        <AppButton variant="secondary" size="sm" @click="loadChapter">{{ $t('common.tryAgain') }}</AppButton>
       </template>
     </AppAlert>
 
     <template v-else-if="content">
       <AppAlert tone="info">
-        Administrator view of the published text. Reading here does not save reading progress.
+        {{ $t('adminChapter.adminView') }}
       </AppAlert>
 
       <AppCard as="article" class="mx-auto max-w-3xl sm:px-10 sm:py-10" :aria-busy="isLoading ? 'true' : 'false'">
         <header class="mb-8">
           <p class="text-sm font-medium uppercase tracking-wider text-gray-2">
-            Chapter {{ content.number }}<span class="normal-case tracking-normal"> of {{ content.totalPublishedChapters }}</span>
+            {{ $t('reader.chapterOf', { number: content.number, total: content.totalPublishedChapters }) }}
           </p>
           <h1 ref="heading" tabindex="-1" class="mt-1 break-words font-serif text-2xl font-semibold leading-tight text-gray-1 outline-none sm:text-3xl">
             {{ content.title }}
           </h1>
           <p class="mt-2 text-sm text-gray-2">
-            {{ pluralize(content.wordCount, 'word') }}
-            <template v-if="content.lastPublishedAt"> · Last published {{ formatDateTime(content.lastPublishedAt) }}</template>
+            {{ countLabel('words', content.wordCount) }}
+            <template v-if="content.lastPublishedAt"> · {{ $t('adminChapter.lastPublished', { time: formatDateTime(content.lastPublishedAt) }) }}</template>
           </p>
         </header>
 
         <div class="font-serif text-lg leading-relaxed text-gray-1">
           <p v-for="(paragraph, index) in paragraphs" :key="index" class="mb-[1em] whitespace-pre-line break-words">{{ paragraph }}</p>
-          <p v-if="!paragraphs.length" class="text-gray-2">This chapter has no text.</p>
+          <p v-if="!paragraphs.length" class="text-gray-2">{{ $t('reader.noText') }}</p>
         </div>
 
-        <nav aria-label="Chapter navigation" class="mt-10 flex items-center justify-between gap-3 border-t border-black-4 pt-6">
+        <nav :aria-label="$t('adminChapter.navigation')" class="mt-10 flex items-center justify-between gap-3 border-t border-black-4 pt-6">
           <AppButton
             variant="secondary"
             size="sm"
             :to="content.previousChapterId ? chapterLink(content.previousChapterId) : undefined"
             :disabled="!content.previousChapterId"
           >
-            ← Previous
+            ← {{ $t('common.previous') }}
           </AppButton>
           <AppButton
             variant="secondary"
@@ -60,7 +60,7 @@
             :to="content.nextChapterId ? chapterLink(content.nextChapterId) : undefined"
             :disabled="!content.nextChapterId"
           >
-            Next →
+            {{ $t('common.next') }} →
           </AppButton>
         </nav>
       </AppCard>
@@ -69,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
+import { Text, translate } from '@/i18n/message'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -83,7 +83,7 @@ import { getModeratedChapter } from '@/api/moderation'
 import type { ChapterContent } from '@/api/novels'
 import { getApiErrorMessage } from '@/api/roleRequests'
 import { formatDateTime } from '@/domain/moderation'
-import { pluralize } from '@/domain/novelFormat'
+import { countLabel } from '@/domain/novelFormat'
 import { splitParagraphs } from '@/domain/reader'
 
 const route = useRoute()
@@ -94,7 +94,7 @@ const novelLink = computed(() => ({ name: 'AdminNovel', params: { novelId: novel
 
 const content = ref<ChapterContent | null>(null)
 const isLoading = ref(false)
-const loadError = ref('')
+const loadError = ref<Text>('')
 const notFound = ref(false)
 const heading = ref<HTMLElement | null>(null)
 
@@ -138,7 +138,7 @@ async function loadChapter (): Promise<void> {
     if (errorStatus(error) === 404) {
       notFound.value = true
     } else {
-      loadError.value = translate(getApiErrorMessage(error, 'The chapter is unavailable right now.'))
+      loadError.value = getApiErrorMessage(error, 'adminChapter.errors.load')
     }
   } finally {
     if (request === latestRequest) {

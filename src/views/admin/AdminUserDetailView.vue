@@ -1,55 +1,53 @@
 <template>
   <div class="space-y-6">
     <router-link :to="{ name: 'AdminUsers' }" class="inline-flex text-sm font-medium text-blue-3 hover:underline">
-      ← All users
+      ← {{ $t('adminUsers.allUsers') }}
     </router-link>
 
-    <LoadingState v-if="isLoading" label="Loading account…" />
+    <LoadingState v-if="isLoading" :label="$t('adminUser.loading')" />
 
     <EmptyState
       v-else-if="notFound"
-      title="Account not found"
-      :description="`No account is named ${username}.`"
+      :title="$t('adminUser.notFoundTitle')"
+      :description="$t('adminUser.notFound', { username })"
     >
-      <AppButton :to="{ name: 'AdminUsers' }" variant="secondary">Back to users</AppButton>
+      <AppButton :to="{ name: 'AdminUsers' }" variant="secondary">{{ $t('adminUser.backToUsers') }}</AppButton>
     </EmptyState>
 
-    <AppAlert v-else-if="loadError" tone="error" title="Could not load this account">
-      {{ loadError }}
+    <AppAlert v-else-if="loadError" tone="error" :title="$t('adminUser.loadFailedTitle')">
+      {{ translate(loadError) }}
       <template #actions>
-        <AppButton variant="secondary" size="sm" @click="loadUser">Try again</AppButton>
+        <AppButton variant="secondary" size="sm" @click="loadUser">{{ $t('common.tryAgain') }}</AppButton>
       </template>
     </AppAlert>
 
     <template v-else-if="user">
-      <PageHeader eyebrow="Admin · User" :title="user.username" :description="userDisplayName(user)" />
+      <PageHeader :eyebrow="$t('adminUser.eyebrow')" :title="user.username" :description="userDisplayName(user)" />
 
       <UserBadges :user="user" />
 
-      <AppAlert v-if="isSelf" tone="warning" title="This is your account">
-        Removing your administrator role or disabling your account locks you out of administration
-        once your session refreshes. The last enabled administrator cannot do either.
+      <AppAlert v-if="isSelf" tone="warning" :title="$t('adminUser.selfTitle')">
+        {{ $t('adminUser.self') }}
       </AppAlert>
 
       <AppAlert tone="info">
-        Changes apply when this person next signs in or their session refreshes. Until then, their
-        current session keeps its old roles and access.
+        {{ $t('adminUser.changesApply') }}
       </AppAlert>
 
       <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <AppCard>
-          <h2 class="text-lg font-semibold text-gray-1">Roles</h2>
-          <p class="mt-1 text-sm text-gray-2">Each role is separate; none includes another.</p>
+          <h2 class="text-lg font-semibold text-gray-1">{{ $t('account.roles') }}</h2>
+          <p class="mt-1 text-sm text-gray-2">{{ $t('adminUser.rolesHint') }}</p>
 
           <ul class="mt-4 divide-y divide-black-4">
             <li v-for="option in ROLE_OPTIONS" :key="option.role" class="py-4 first:pt-0 last:pb-0">
               <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0">
                   <p :id="`role-${option.role}-label`" class="font-medium text-gray-1">
-                    {{ option.label }}
+                    {{ $t(option.labelKey) }}
                     <span class="ml-1 text-xs font-normal text-gray-2">{{ option.role }}</span>
                   </p>
-                  <p :id="`role-${option.role}-description`" class="mt-1 text-sm text-gray-2">{{ option.grants }}</p>
+                  <p :id="`role-${option.role}-description`" class="mt-1 text-sm text-gray-2">{{ $t(option.grantsKey) }}</p>
                 </div>
                 <AppSwitch
                   :id="`role-${option.role}`"
@@ -62,15 +60,15 @@
                 />
               </div>
 
-              <AppAlert v-if="confirming === option.role" tone="warning" class="mt-3" title="Remove administrator access?">
-                {{ user.username }} will no longer be able to manage accounts or writer requests after their session refreshes.
+              <AppAlert v-if="confirming === option.role" tone="warning" class="mt-3" :title="$t('adminUser.removeAdminTitle')">
+                {{ $t('adminUser.removeAdmin', { username: user.username }) }}
                 <template #actions>
-                  <AppButton id="confirm-change" variant="danger" size="sm" @click="confirmPending">Remove administrator</AppButton>
-                  <AppButton variant="ghost" size="sm" @click="cancelConfirmation">Cancel</AppButton>
+                  <AppButton id="confirm-change" variant="danger" size="sm" @click="confirmPending">{{ $t('adminUser.removeAdminConfirm') }}</AppButton>
+                  <AppButton variant="ghost" size="sm" @click="cancelConfirmation">{{ $t('common.cancel') }}</AppButton>
                 </template>
               </AppAlert>
 
-              <AppAlert v-if="errors[option.role]" tone="error" class="mt-3">{{ errors[option.role] }}</AppAlert>
+              <AppAlert v-if="errors[option.role]" tone="error" class="mt-3">{{ translate(errors[option.role]) }}</AppAlert>
             </li>
           </ul>
         </AppCard>
@@ -79,9 +77,9 @@
           <AppCard>
             <div class="flex items-start justify-between gap-4">
               <div>
-                <h2 id="account-enabled-label" class="text-lg font-semibold text-gray-1">Account enabled</h2>
+                <h2 id="account-enabled-label" class="text-lg font-semibold text-gray-1">{{ $t('adminUser.enabled') }}</h2>
                 <p id="account-enabled-description" class="mt-1 text-sm text-gray-2">
-                  A disabled account cannot sign in or refresh its session.
+                  {{ $t('adminUser.enabledHint') }}
                 </p>
               </div>
               <AppSwitch
@@ -95,38 +93,38 @@
               />
             </div>
 
-            <AppAlert v-if="confirming === 'enabled'" tone="warning" class="mt-4" title="Disable this account?">
-              {{ user.username }} will not be able to sign in. Their current session ends when it next refreshes.
+            <AppAlert v-if="confirming === 'enabled'" tone="warning" class="mt-4" :title="$t('adminUser.disableTitle')">
+              {{ $t('adminUser.disable', { username: user.username }) }}
               <template #actions>
-                <AppButton id="confirm-change" variant="danger" size="sm" @click="confirmPending">Disable account</AppButton>
-                <AppButton variant="ghost" size="sm" @click="cancelConfirmation">Cancel</AppButton>
+                <AppButton id="confirm-change" variant="danger" size="sm" @click="confirmPending">{{ $t('adminUser.disableConfirm') }}</AppButton>
+                <AppButton variant="ghost" size="sm" @click="cancelConfirmation">{{ $t('common.cancel') }}</AppButton>
               </template>
             </AppAlert>
 
-            <AppAlert v-if="errors.enabled" tone="error" class="mt-4">{{ errors.enabled }}</AppAlert>
+            <AppAlert v-if="errors.enabled" tone="error" class="mt-4">{{ translate(errors.enabled) }}</AppAlert>
 
             <p v-if="user.locked" class="mt-4 text-sm text-amber-1">
-              Sign-in is temporarily locked after repeated failed attempts.
+              {{ $t('adminUser.locked') }}
             </p>
           </AppCard>
 
           <AppCard>
-            <h2 class="text-lg font-semibold text-gray-1">Details</h2>
+            <h2 class="text-lg font-semibold text-gray-1">{{ $t('adminUser.details') }}</h2>
             <dl class="mt-3 space-y-3 text-sm">
               <div>
-                <dt class="text-gray-2">Email</dt>
+                <dt class="text-gray-2">{{ $t('adminUsers.columns.email') }}</dt>
                 <dd class="break-all text-gray-1">{{ user.emailAddress || '—' }}</dd>
               </div>
               <div v-if="user.firstName || user.lastName">
-                <dt class="text-gray-2">Name</dt>
+                <dt class="text-gray-2">{{ $t('adminUser.name') }}</dt>
                 <dd class="text-gray-1">{{ [user.firstName, user.lastName].filter(Boolean).join(' ') }}</dd>
               </div>
               <div>
-                <dt class="text-gray-2">Created</dt>
+                <dt class="text-gray-2">{{ $t('adminUser.created') }}</dt>
                 <dd class="text-gray-1">{{ formatTime(user.createdTime) }}</dd>
               </div>
               <div>
-                <dt class="text-gray-2">Last updated</dt>
+                <dt class="text-gray-2">{{ $t('adminUser.lastUpdated') }}</dt>
                 <dd class="text-gray-1">{{ formatTime(user.lastUpdatedTime) }}</dd>
               </div>
             </dl>
@@ -138,7 +136,8 @@
 </template>
 
 <script setup lang="ts">
-import { msg, translate } from '@/i18n/message'
+import { formatDate } from '@/i18n/format'
+import { msg, Text, translate } from '@/i18n/message'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -171,11 +170,11 @@ const authStore = useAuthStore()
 const username = computed(() => String(route.params.username || ''))
 const user = ref<AdminUser | null>(null)
 const isLoading = ref(false)
-const loadError = ref('')
+const loadError = ref<Text>('')
 const notFound = ref(false)
 const busy = ref<Control | null>(null)
 const confirming = ref<Control | null>(null)
-const errors = reactive<Partial<Record<Control, string>>>({})
+const errors = reactive<Partial<Record<Control, Text>>>({})
 
 const isSelf = computed(() => Boolean(user.value && authStore.username === user.value.username))
 
@@ -202,7 +201,7 @@ async function loadUser (): Promise<void> {
     if (errorStatus(error) === 404) {
       notFound.value = true
     } else {
-      loadError.value = translate(getApiErrorMessage(error, 'The account is unavailable right now.'))
+      loadError.value = getApiErrorMessage(error, 'adminUser.errors.load')
     }
   } finally {
     isLoading.value = false
@@ -210,14 +209,14 @@ async function loadUser (): Promise<void> {
 }
 
 /** A 409 is the last-administrator guard. */
-function changeErrorMessage (error: unknown): string {
+function changeErrorMessage (error: unknown): Text {
   if (errorStatus(error) === 409) {
-    return translate(msg('adminErrors.lastAdmin'))
+    return msg('adminErrors.lastAdmin')
   }
 
   return errorStatus(error) === 404
-    ? 'This account no longer exists.'
-    : translate(getApiErrorMessage(error, 'The change could not be saved.'))
+    ? msg('adminUser.errors.gone')
+    : getApiErrorMessage(error, 'admin.errors.save')
 }
 
 function switchId (control: Control): string {
@@ -304,7 +303,7 @@ function formatTime (value?: string | null): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+    : formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 watch(username, () => {

@@ -1,25 +1,25 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      eyebrow="Admin"
-      title="Novels"
-      description="Every novel that has been published. Open one to read its chapters, take it down, or restore it."
+      :eyebrow="$t('nav.admin')"
+      :title="$t('routes.adminNovels')"
+      :description="$t('adminNovels.description')"
     />
 
     <form class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" role="search" @submit.prevent="applySearchNow">
       <div>
-        <label for="novel-search" class="sr-only">Search novels</label>
+        <label for="novel-search" class="sr-only">{{ $t('adminNovels.search') }}</label>
         <input
           id="novel-search"
           v-model="searchText"
           type="search"
           autocomplete="off"
-          placeholder="Search by title or author, or enter a novel or author ID"
+          :placeholder="$t('adminNovels.searchPlaceholder')"
           class="w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1 placeholder:text-gray-2/70"
         >
       </div>
       <div>
-        <label for="novel-state" class="sr-only">Moderation state</label>
+        <label for="novel-state" class="sr-only">{{ $t('adminNovels.state') }}</label>
         <select
           id="novel-state"
           :value="filters.state"
@@ -27,35 +27,35 @@
           @change="updateFilters({ state: ($event.target as HTMLSelectElement).value as StateFilter })"
         >
           <option v-for="option in STATE_OPTIONS" :key="option.value" :value="option.value">
-            {{ option.value ? option.label : 'All states' }}
+            {{ $t(option.labelKey) }}
           </option>
         </select>
       </div>
     </form>
 
     <div ref="region" tabindex="-1" class="space-y-6 focus:outline-none">
-      <LoadingState v-if="status === 'loading'" label="Loading novels…" />
+      <LoadingState v-if="status === 'loading'" :label="$t('catalog.loading')" />
 
-      <AppAlert v-else-if="status === 'error'" tone="error" title="Could not load novels">
-        {{ errorMessage }}
+      <AppAlert v-else-if="status === 'error'" tone="error" :title="$t('catalog.loadFailedTitle')">
+        {{ translate(errorMessage) }}
         <template #actions>
-          <AppButton variant="secondary" size="sm" @click="retry">Try again</AppButton>
+          <AppButton variant="secondary" size="sm" @click="retry">{{ $t('common.tryAgain') }}</AppButton>
         </template>
       </AppAlert>
 
       <template v-else-if="result">
         <EmptyState v-if="status === 'empty'" role="status" :icon="hasFilters ? 'search' : 'book'" :title="emptyTitle" :description="emptyDescription">
           <template v-if="pastEnd">
-            <AppButton variant="secondary" @click="goToPage(1)">Go to first page</AppButton>
-            <AppButton variant="secondary" @click="goToPage(totalPages)">Go to last page</AppButton>
+            <AppButton variant="secondary" @click="goToPage(1)">{{ $t('admin.firstPage') }}</AppButton>
+            <AppButton variant="secondary" @click="goToPage(totalPages)">{{ $t('admin.lastPage') }}</AppButton>
           </template>
-          <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">Clear filters</AppButton>
+          <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">{{ $t('catalog.clearFilters') }}</AppButton>
         </EmptyState>
 
         <template v-else>
           <p class="text-sm text-gray-2" aria-live="polite">
-            Showing {{ range.from }}–{{ range.to }} of {{ result.total }}
-            <AppSpinner v-if="isLoading" size="sm" label="Updating…" class="ml-2 align-middle" />
+            {{ $t('admin.showingRange', { from: formatNumber(range.from), to: formatNumber(range.to), total: formatNumber(result.total) }) }}
+            <AppSpinner v-if="isLoading" size="sm" :label="$t('admin.updating')" class="ml-2 align-middle" />
           </p>
 
           <!-- Wide screens: table -->
@@ -63,11 +63,11 @@
             <table class="min-w-full divide-y divide-black-4">
               <thead class="bg-black-3">
                 <tr>
-                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Novel</th>
-                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">State</th>
-                  <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">Chapters</th>
-                  <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">Favorites</th>
-                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Updated</th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">{{ $t('routes.novel') }}</th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">{{ $t('adminNovels.columns.state') }}</th>
+                  <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">{{ $t('novelPage.chapters') }}</th>
+                  <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2">{{ $t('novelPage.inLibraries') }}</th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">{{ $t('novelPage.updated') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-black-4">
@@ -84,8 +84,8 @@
                     </div>
                   </td>
                   <td class="px-5 py-3"><ModerationBadge :state="novel.moderation.state" /></td>
-                  <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ novel.publishedChapterCount ?? 0 }}</td>
-                  <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ novel.favoriteCount ?? 0 }}</td>
+                  <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ formatNumber(novel.publishedChapterCount ?? 0) }}</td>
+                  <td class="px-5 py-3 text-right text-sm tabular-nums text-gray-2">{{ formatNumber(novel.favoriteCount ?? 0) }}</td>
                   <td class="whitespace-nowrap px-5 py-3 text-sm text-gray-2">
                     <time v-if="novel.updatedAt" :datetime="novel.updatedAt" :title="formatDate(novel.updatedAt)">{{ relativeTime(novel.updatedAt) }}</time>
                   </td>
@@ -104,21 +104,21 @@
                   <p class="text-sm text-gray-2">{{ authorLabel(novel) }}</p>
                   <ModerationBadge :state="novel.moderation.state" class="mt-2" />
                   <p class="mt-2 text-xs text-gray-2">
-                    {{ pluralize(novel.publishedChapterCount ?? 0, 'chapter') }} · {{ pluralize(novel.favoriteCount ?? 0, 'favorite') }}
-                    <template v-if="novel.updatedAt"> · Updated {{ relativeTime(novel.updatedAt) }}</template>
+                    {{ countLabel('chapters', novel.publishedChapterCount ?? 0) }} · {{ countLabel('inLibraries', novel.favoriteCount ?? 0) }}
+                    <template v-if="novel.updatedAt"> · {{ $t('novel.updatedAgo', { time: relativeTime(novel.updatedAt) }) }}</template>
                   </p>
                 </div>
               </AppCard>
             </li>
           </ul>
 
-          <nav v-if="totalPages > 1" aria-label="Pagination" class="flex items-center justify-between gap-3">
+          <nav v-if="totalPages > 1" :aria-label="$t('admin.pagination')" class="flex items-center justify-between gap-3">
             <AppButton variant="secondary" size="sm" :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">
-              Previous
+              {{ $t('common.previous') }}
             </AppButton>
-            <span class="text-sm text-gray-2">Page {{ filters.page }} of {{ totalPages }}</span>
+            <span class="text-sm text-gray-2">{{ $t('common.pageOf', { page: formatNumber(filters.page), total: formatNumber(totalPages) }) }}</span>
             <AppButton variant="secondary" size="sm" :disabled="filters.page >= lastPage" @click="goToPage(filters.page + 1)">
-              Next
+              {{ $t('common.next') }}
             </AppButton>
           </nav>
         </template>
@@ -128,7 +128,9 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
+import { t } from '@/i18n'
+import { formatNumber } from '@/i18n/format'
+import { Text, translate } from '@/i18n/message'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -156,7 +158,7 @@ import {
   STATE_OPTIONS,
   StateFilter
 } from '@/domain/moderation'
-import { authorLabel, formatDate, pluralize, relativeTime } from '@/domain/novelFormat'
+import { authorLabel, countLabel, formatDate, relativeTime } from '@/domain/novelFormat'
 import ModerationBadge from './ModerationBadge.vue'
 
 const SEARCH_DELAY_MS = 300
@@ -168,7 +170,7 @@ const filters = computed(() => novelFiltersFromQuery(route.query))
 const searchText = ref(filters.value.query)
 const result = ref<ModeratedNovelPage | null>(null)
 const isLoading = ref(false)
-const errorMessage = ref('')
+const errorMessage = ref<Text>('')
 const region = ref<HTMLElement | null>(null)
 const status = computed(() => listStatus({ loading: isLoading.value, error: errorMessage.value, items: result.value?.items }))
 
@@ -186,20 +188,20 @@ const range = computed(() => pageRange(filters.value.page, ADMIN_NOVELS_PAGE_SIZ
 
 const emptyTitle = computed(() => {
   if (result.value && result.value.total > 0) {
-    return 'No novels on this page'
+    return t('lists.novels.pastEndTitle')
   }
 
-  return hasFilters.value ? 'No novels match these filters' : 'No published novels yet'
+  return hasFilters.value ? t('lists.novels.noMatchTitle') : t('adminNovels.emptyTitle')
 })
 
 const emptyDescription = computed(() => {
   if (result.value && result.value.total > 0) {
-    return `There are ${result.value.total} matching novels; this page is past the end of the list.`
+    return t('lists.novels.pastEndFiltered', { count: formatNumber(result.value.total) }, result.value.total)
   }
 
   return hasFilters.value
-    ? 'Try other search text, or clear the filters.'
-    : 'Novels appear here once their author publishes a chapter.'
+    ? t('lists.noMatchHint')
+    : t('adminNovels.empty')
 })
 
 function detailLink (novel: ModeratedNovel) {
@@ -263,7 +265,7 @@ async function loadNovels (): Promise<void> {
 
     if (request === latestRequest) {
       result.value = null
-      errorMessage.value = translate(getApiErrorMessage(error, 'The novel list is unavailable right now.'))
+      errorMessage.value = getApiErrorMessage(error, 'adminNovels.errors.load')
     }
   } finally {
     if (request === latestRequest) {

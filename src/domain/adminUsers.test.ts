@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { t } from '@/i18n'
 
 import {
   accountStates,
@@ -92,7 +93,7 @@ describe('user presentation', () => {
   })
 
   it('reports enabled, disabled, and locked states', () => {
-    expect(accountStates({ enabled: true, locked: false }).map((state) => state.label)).toEqual(['Enabled'])
-    expect(accountStates({ enabled: false, locked: true }).map((state) => state.label)).toEqual(['Disabled', 'Locked'])
+    expect(accountStates({ enabled: true, locked: false }).map((state) => t(state.labelKey))).toEqual(['Enabled'])
+    expect(accountStates({ enabled: false, locked: true }).map((state) => t(state.labelKey))).toEqual(['Disabled', 'Locked'])
   })
 })

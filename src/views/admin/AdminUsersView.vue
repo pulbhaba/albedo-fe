@@ -1,57 +1,57 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      eyebrow="Admin"
-      title="Users"
-      description="Find accounts, see their roles, and open an account to change its roles or disable it."
+      :eyebrow="$t('nav.admin')"
+      :title="$t('routes.adminUsers')"
+      :description="$t('adminUsers.description')"
     />
 
     <form class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]" role="search" @submit.prevent="applySearchNow">
       <div>
-        <label for="user-search" class="sr-only">Search users</label>
+        <label for="user-search" class="sr-only">{{ $t('adminUsers.search') }}</label>
         <input
           id="user-search"
           v-model="searchText"
           type="search"
           autocomplete="off"
-          placeholder="Search by username, name, or email"
+          :placeholder="$t('adminUsers.searchPlaceholder')"
           class="w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1 placeholder:text-gray-2/70"
         >
       </div>
       <div>
-        <label for="user-role" class="sr-only">Role</label>
+        <label for="user-role" class="sr-only">{{ $t('adminUsers.role') }}</label>
         <select
           id="user-role"
           :value="filters.role"
           class="w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1 sm:w-auto"
           @change="updateFilters({ role: ($event.target as HTMLSelectElement).value as AdminUserFilters['role'] })"
         >
-          <option value="">All roles</option>
-          <option v-for="option in ROLE_OPTIONS" :key="option.role" :value="option.role">{{ option.label }}</option>
+          <option value="">{{ $t('adminUsers.allRoles') }}</option>
+          <option v-for="option in ROLE_OPTIONS" :key="option.role" :value="option.role">{{ $t(option.labelKey) }}</option>
         </select>
       </div>
       <div>
-        <label for="user-enabled" class="sr-only">Account state</label>
+        <label for="user-enabled" class="sr-only">{{ $t('adminUsers.accountState') }}</label>
         <select
           id="user-enabled"
           :value="filters.enabled"
           class="w-full rounded-md border border-black-4 bg-black-3 px-3 py-2 text-gray-1 sm:w-auto"
           @change="updateFilters({ enabled: ($event.target as HTMLSelectElement).value as EnabledFilter })"
         >
-          <option value="all">Enabled and disabled</option>
-          <option value="enabled">Enabled only</option>
-          <option value="disabled">Disabled only</option>
+          <option value="all">{{ $t('adminUsers.enabledAll') }}</option>
+          <option value="enabled">{{ $t('adminUsers.enabledOnly') }}</option>
+          <option value="disabled">{{ $t('adminUsers.disabledOnly') }}</option>
         </select>
       </div>
     </form>
 
     <div ref="region" tabindex="-1" class="space-y-6 focus:outline-none">
-      <LoadingState v-if="status === 'loading'" label="Loading users…" />
+      <LoadingState v-if="status === 'loading'" :label="$t('adminUsers.loading')" />
 
-      <AppAlert v-else-if="status === 'error'" tone="error" title="Could not load users">
-        {{ errorMessage }}
+      <AppAlert v-else-if="status === 'error'" tone="error" :title="$t('adminUsers.loadFailedTitle')">
+        {{ translate(errorMessage) }}
         <template #actions>
-          <AppButton variant="secondary" size="sm" @click="retry">Try again</AppButton>
+          <AppButton variant="secondary" size="sm" @click="retry">{{ $t('common.tryAgain') }}</AppButton>
         </template>
       </AppAlert>
 
@@ -64,16 +64,16 @@
           :description="emptyDescription"
         >
           <template v-if="pastEnd">
-            <AppButton variant="secondary" @click="goToPage(1)">Go to first page</AppButton>
-            <AppButton variant="secondary" @click="goToPage(totalPages)">Go to last page</AppButton>
+            <AppButton variant="secondary" @click="goToPage(1)">{{ $t('admin.firstPage') }}</AppButton>
+            <AppButton variant="secondary" @click="goToPage(totalPages)">{{ $t('admin.lastPage') }}</AppButton>
           </template>
-          <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">Clear filters</AppButton>
+          <AppButton v-else-if="hasFilters" variant="secondary" @click="clearFilters">{{ $t('catalog.clearFilters') }}</AppButton>
         </EmptyState>
 
         <template v-else>
           <p class="text-sm text-gray-2" aria-live="polite">
-            Showing {{ range.from }}–{{ range.to }} of {{ result.total }}
-            <AppSpinner v-if="isLoading" size="sm" label="Updating…" class="ml-2 align-middle" />
+            {{ $t('admin.showingRange', { from: formatNumber(range.from), to: formatNumber(range.to), total: formatNumber(result.total) }) }}
+            <AppSpinner v-if="isLoading" size="sm" :label="$t('admin.updating')" class="ml-2 align-middle" />
           </p>
 
           <!-- Wide screens: table -->
@@ -81,10 +81,10 @@
             <table class="min-w-full divide-y divide-black-4">
               <thead class="bg-black-3">
                 <tr>
-                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">User</th>
-                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Email</th>
-                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">Roles and state</th>
-                  <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2"><span class="sr-only">Actions</span></th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">{{ $t('adminUsers.columns.user') }}</th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">{{ $t('adminUsers.columns.email') }}</th>
+                  <th scope="col" class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-2">{{ $t('adminUsers.columns.rolesAndState') }}</th>
+                  <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-2"><span class="sr-only">{{ $t('admin.actions') }}</span></th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-black-4">
@@ -99,7 +99,7 @@
                   <td class="px-5 py-4 align-top"><UserBadges :user="user" /></td>
                   <td class="px-5 py-4 text-right align-top">
                     <AppButton :to="detailLink(user)" variant="secondary" size="sm">
-                      Manage<span class="sr-only"> {{ user.username }}</span>
+                      {{ $t('adminUsers.manage') }}<span class="sr-only"> {{ user.username }}</span>
                     </AppButton>
                   </td>
                 </tr>
@@ -121,15 +121,15 @@
 
           <nav
             v-if="totalPages > 1"
-            aria-label="Pagination"
+            :aria-label="$t('admin.pagination')"
             class="flex items-center justify-between gap-3"
           >
             <AppButton variant="secondary" size="sm" :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">
-              Previous
+              {{ $t('common.previous') }}
             </AppButton>
-            <span class="text-sm text-gray-2">Page {{ filters.page }} of {{ totalPages }}</span>
+            <span class="text-sm text-gray-2">{{ $t('common.pageOf', { page: formatNumber(filters.page), total: formatNumber(totalPages) }) }}</span>
             <AppButton variant="secondary" size="sm" :disabled="filters.page >= totalPages" @click="goToPage(filters.page + 1)">
-              Next
+              {{ $t('common.next') }}
             </AppButton>
           </nav>
         </template>
@@ -139,7 +139,9 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
+import { t } from '@/i18n'
+import { formatNumber } from '@/i18n/format'
+import { Text, translate } from '@/i18n/message'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -177,7 +179,7 @@ const filters = computed(() => filtersFromQuery(route.query))
 const searchText = ref(filters.value.query)
 const result = ref<AdminUserPage | null>(null)
 const isLoading = ref(false)
-const errorMessage = ref('')
+const errorMessage = ref<Text>('')
 const region = ref<HTMLElement | null>(null)
 const status = computed(() => listStatus({ loading: isLoading.value, error: errorMessage.value, items: result.value?.items }))
 
@@ -194,18 +196,18 @@ const range = computed(() => pageRange(filters.value.page, ADMIN_USERS_PAGE_SIZE
 
 const emptyTitle = computed(() => {
   if (result.value && result.value.total > 0) {
-    return 'No users on this page'
+    return t('lists.users.pastEndTitle')
   }
 
-  return hasFilters.value ? 'No users match these filters' : 'No users yet'
+  return hasFilters.value ? t('lists.users.noMatchTitle') : t('adminUsers.emptyTitle')
 })
 
 const emptyDescription = computed(() => {
   if (result.value && result.value.total > 0) {
-    return `There are ${result.value.total} matching users; this page is past the end of the list.`
+    return t('lists.users.pastEndFiltered', { count: formatNumber(result.value.total) }, result.value.total)
   }
 
-  return hasFilters.value ? 'Try other search text, or clear the filters.' : ''
+  return hasFilters.value ? t('lists.noMatchHint') : ''
 })
 
 function detailLink (user: AdminUser) {
@@ -270,7 +272,7 @@ async function loadUsers (): Promise<void> {
 
     if (request === latestRequest) {
       result.value = null
-      errorMessage.value = translate(getApiErrorMessage(error, 'The user list is unavailable right now.'))
+      errorMessage.value = getApiErrorMessage(error, 'adminUsers.errors.load')
     }
   } finally {
     if (request === latestRequest) {
