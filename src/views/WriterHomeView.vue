@@ -1,21 +1,21 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      eyebrow="Writing"
-      title="My novels"
-      description="Write chapter by chapter. Drafts stay private until you publish them."
+      :eyebrow="$t('becomeWriter.eyebrow')"
+      :title="$t('writerHome.title')"
+      :description="$t('writerHome.description')"
     >
       <template v-if="novels.length" #actions>
-        <AppButton :to="{ name: 'WritingNewNovel' }" size="lg">New novel</AppButton>
+        <AppButton :to="{ name: 'WritingNewNovel' }" size="lg">{{ $t('writerHome.newNovel') }}</AppButton>
       </template>
     </PageHeader>
 
-    <LoadingState v-if="loading" label="Loading your novels…" />
+    <LoadingState v-if="loading" :label="$t('writerHome.loading')" />
 
-    <AppAlert v-else-if="errorMessage" tone="error" title="Unable to load your novels">
-      {{ errorMessage }}
+    <AppAlert v-else-if="errorMessage" tone="error" :title="$t('writerHome.loadFailedTitle')">
+      {{ translate(errorMessage) }}
       <template #actions>
-        <AppButton variant="danger" size="sm" @click="load">Try again</AppButton>
+        <AppButton variant="danger" size="sm" @click="load">{{ $t('common.tryAgain') }}</AppButton>
       </template>
     </AppAlert>
 
@@ -25,22 +25,22 @@
       aria-labelledby="writer-empty-title"
     >
       <div class="mx-auto max-w-2xl text-center">
-        <h2 id="writer-empty-title" class="text-xl font-semibold text-gray-1">Start your first novel</h2>
-        <p class="mt-2 text-gray-2">Serial fiction, one chapter at a time. Here is how it works:</p>
+        <h2 id="writer-empty-title" class="text-xl font-semibold text-gray-1">{{ $t('writerHome.emptyTitle') }}</h2>
+        <p class="mt-2 text-gray-2">{{ $t('writerHome.emptyDescription') }}</p>
       </div>
       <ol class="mx-auto mt-6 grid max-w-3xl gap-4 sm:grid-cols-3">
-        <li v-for="(step, index) in STEPS" :key="step.title" class="rounded-lg border border-black-4 bg-black-1 p-4">
-          <p class="text-sm font-semibold text-blue-3">Step {{ index + 1 }}</p>
-          <p class="mt-1 font-medium text-gray-1">{{ step.title }}</p>
-          <p class="mt-1 text-sm text-gray-2">{{ step.text }}</p>
+        <li v-for="(step, index) in STEPS" :key="step" class="rounded-lg border border-black-4 bg-black-1 p-4">
+          <p class="text-sm font-semibold text-blue-3">{{ $t('writerHome.step', { number: index + 1 }) }}</p>
+          <p class="mt-1 font-medium text-gray-1">{{ $t(`writerHome.steps.${step}.title`) }}</p>
+          <p class="mt-1 text-sm text-gray-2">{{ $t(`writerHome.steps.${step}.text`) }}</p>
         </li>
       </ol>
       <div class="mt-6 flex justify-center">
-        <AppButton :to="{ name: 'WritingNewNovel' }" size="lg">Create your first novel</AppButton>
+        <AppButton :to="{ name: 'WritingNewNovel' }" size="lg">{{ $t('writerHome.createFirst') }}</AppButton>
       </div>
     </section>
 
-    <ul v-else class="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Your novels">
+    <ul v-else class="grid gap-4 md:grid-cols-2 xl:grid-cols-3" :aria-label="$t('writerHome.listLabel')">
       <li
         v-for="novel in novels"
         :key="novel.id"
@@ -62,20 +62,24 @@
             </span>
           </div>
           <p class="mt-1 text-sm text-gray-2">
-            {{ pluralize(novel.publishedChapterCount || 0, 'published chapter') }} ·
-            {{ pluralize(novel.draftChapterCount || 0, 'draft') }}
+            {{ countLabel('publishedChapters', novel.publishedChapterCount || 0) }} ·
+            {{ countLabel('drafts', novel.draftChapterCount || 0) }}
           </p>
           <p v-if="novel.updatedAt" class="mt-1 text-xs text-gray-2">
-            Updated <time :datetime="novel.updatedAt" :title="formatDate(novel.updatedAt)">{{ relativeTime(novel.updatedAt) }}</time>
+            <i18n-t keypath="novel.updatedAgo">
+              <template #time>
+                <time :datetime="novel.updatedAt" :title="formatDate(novel.updatedAt)">{{ relativeTime(novel.updatedAt) }}</time>
+              </template>
+            </i18n-t>
           </p>
           <div class="mt-auto flex flex-wrap gap-2 pt-3">
             <AppButton size="sm" :loading="creatingFor === novel.id" :disabled="creatingFor !== null" @click="newChapter(novel)">
-              New chapter
+              {{ $t('writerHome.newChapter') }}
             </AppButton>
-            <AppButton size="sm" variant="secondary" :to="dashboardLink(novel)">Chapters</AppButton>
-            <AppButton size="sm" variant="ghost" :to="{ ...dashboardLink(novel), query: { tab: 'settings' } }">Settings</AppButton>
+            <AppButton size="sm" variant="secondary" :to="dashboardLink(novel)">{{ $t('novelPage.chapters') }}</AppButton>
+            <AppButton size="sm" variant="ghost" :to="{ ...dashboardLink(novel), query: { tab: 'settings' } }">{{ $t('writerHome.settings') }}</AppButton>
           </div>
-          <p v-if="actionError[String(novel.id)]" class="mt-2 text-sm text-red-1" role="alert">{{ actionError[String(novel.id)] }}</p>
+          <p v-if="actionError[String(novel.id)]" class="mt-2 text-sm text-red-1" role="alert">{{ translate(actionError[String(novel.id)]) }}</p>
         </div>
       </li>
     </ul>
@@ -83,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
+import { Text, translate } from '@/i18n/message'
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -100,20 +104,17 @@ import LoadingState from '@/components/LoadingState.vue'
 import NovelCover from '@/components/NovelCover.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { isPublishedNovel, novelStatusLabel } from '@/domain/manuscripts'
-import { formatDate, pluralize, relativeTime } from '@/domain/novelFormat'
+import { countLabel, formatDate, relativeTime } from '@/domain/novelFormat'
 
-const STEPS = [
-  { title: 'Set up the novel', text: 'Title, synopsis, cover, genres, and tags. You can change them any time.' },
-  { title: 'Write chapters', text: 'A new chapter opens in a full-page editor that saves as you type.' },
-  { title: 'Publish', text: 'Readers see a chapter once you publish it. Edits stay private until you publish the changes.' }
-]
+/** Steps of the empty state, each with `writerHome.steps.<step>.title` and `.text`. */
+const STEPS = ['setUp', 'write', 'publish'] as const
 
 const router = useRouter()
 const novels = ref<Novel[]>([])
 const loading = ref(true)
-const errorMessage = ref('')
+const errorMessage = ref<Text>('')
 const creatingFor = ref<string | number | null>(null)
-const actionError = reactive<Record<string, string>>({})
+const actionError = reactive<Record<string, Text>>({})
 
 function dashboardLink (novel: Novel) {
   return { name: 'WritingNovel', params: { novelId: String(novel.id) } }
@@ -128,7 +129,7 @@ async function load (): Promise<void> {
     novels.value = [...(page.items || [])].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
   } catch (error) {
     novels.value = []
-    errorMessage.value = translate(getManuscriptApiError(error, 'Could not load your novels.'))
+    errorMessage.value = getManuscriptApiError(error, 'writerHome.errors.load')
   } finally {
     loading.value = false
   }
@@ -142,7 +143,7 @@ async function newChapter (novel: Novel): Promise<void> {
     const chapter = await createManuscriptChapter(novel.id)
     await router.push({ name: 'WritingChapter', params: { novelId: String(novel.id), chapterId: chapter.chapterId } })
   } catch (error) {
-    actionError[String(novel.id)] = translate(getChapterApiError(error, 'Could not create a chapter.'))
+    actionError[String(novel.id)] = getChapterApiError(error, 'writerHome.errors.createChapter')
   } finally {
     creatingFor.value = null
   }

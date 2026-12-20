@@ -11,6 +11,18 @@ import {
   validateCoverDimensions,
   validateCoverFile
 } from './covers'
+import { isMessage, translate } from '@/i18n/message'
+
+/** Messages as the user sees them, in the current language. */
+function shown (value: unknown): unknown {
+  if (isMessage(value)) return translate(value)
+  if (value && typeof value === 'object') {
+    const result: Record<string, unknown> = {}
+    Object.entries(value).forEach(([key, item]) => { result[key] = isMessage(item) ? translate(item) : item })
+    return result
+  }
+  return value
+}
 
 describe('cover source', () => {
   it('prefers the uploaded cover, prefixed with the novels API base', () => {
@@ -43,26 +55,26 @@ describe('cover source', () => {
 
 describe('cover file checks', () => {
   it('accepts JPEG, PNG, and WebP up to 2 MiB', () => {
-    expect(validateCoverFile({ type: 'image/jpeg', size: 1000 })).toBeNull()
-    expect(validateCoverFile({ type: 'image/png', size: MAX_COVER_BYTES })).toBeNull()
-    expect(validateCoverFile({ type: 'image/webp', size: 1 })).toBeNull()
+    expect(shown(validateCoverFile({ type: 'image/jpeg', size: 1000 }))).toBeNull()
+    expect(shown(validateCoverFile({ type: 'image/png', size: MAX_COVER_BYTES }))).toBeNull()
+    expect(shown(validateCoverFile({ type: 'image/webp', size: 1 }))).toBeNull()
   })
 
   it('rejects other types, empty files, and files over the limit', () => {
-    expect(validateCoverFile({ type: 'image/gif', size: 10 })).toBe('Choose a JPEG, PNG, or WebP image.')
-    expect(validateCoverFile({ type: '', size: 10 })).toBe('Choose a JPEG, PNG, or WebP image.')
-    expect(validateCoverFile({ type: 'image/png', size: 0 })).toBe('This file is empty. Choose another image.')
-    expect(validateCoverFile({ type: 'image/png', size: MAX_COVER_BYTES + 1 }))
+    expect(shown(validateCoverFile({ type: 'image/gif', size: 10 }))).toBe('Choose a JPEG, PNG, or WebP image.')
+    expect(shown(validateCoverFile({ type: '', size: 10 }))).toBe('Choose a JPEG, PNG, or WebP image.')
+    expect(shown(validateCoverFile({ type: 'image/png', size: 0 }))).toBe('This file is empty. Choose another image.')
+    expect(shown(validateCoverFile({ type: 'image/png', size: MAX_COVER_BYTES + 1 })))
       .toBe('This image is 2.1 MB, larger than the 2 MB limit. Choose a smaller one.')
-    expect(validateCoverFile({ type: 'image/png', size: 3.4 * 1024 * 1024 }))
+    expect(shown(validateCoverFile({ type: 'image/png', size: 3.4 * 1024 * 1024 })))
       .toBe('This image is 3.4 MB, larger than the 2 MB limit. Choose a smaller one.')
   })
 
   it('checks each side against 200 to 4000 pixels', () => {
-    expect(validateCoverDimensions(200, 300)).toBeNull()
-    expect(validateCoverDimensions(4000, 4000)).toBeNull()
-    expect(validateCoverDimensions(199, 300)).toBe('This image is 199 × 300 pixels. Each side must be at least 200 pixels.')
-    expect(validateCoverDimensions(2000, 4001)).toBe('This image is 2000 × 4001 pixels. Each side must be at most 4,000 pixels.')
+    expect(shown(validateCoverDimensions(200, 300))).toBeNull()
+    expect(shown(validateCoverDimensions(4000, 4000))).toBeNull()
+    expect(shown(validateCoverDimensions(199, 300))).toBe('This image is 199 × 300 pixels. Each side must be at least 200 pixels.')
+    expect(shown(validateCoverDimensions(2000, 4001))).toBe('This image is 2,000 × 4,001 pixels. Each side must be at most 4,000 pixels.')
   })
 
   it('formats file sizes', () => {

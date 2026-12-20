@@ -35,6 +35,18 @@ import {
   updateNovelPayload,
   validateNovelForm
 } from './manuscripts'
+import { isMessage, translate } from '@/i18n/message'
+
+/** Messages as the user sees them, in the current language. */
+function shown (value: unknown): any {
+  if (isMessage(value)) return translate(value)
+  if (value && typeof value === 'object') {
+    const result: Record<string, unknown> = {}
+    Object.entries(value).forEach(([key, item]) => { result[key] = isMessage(item) ? translate(item) : item })
+    return result
+  }
+  return value
+}
 
 function chapter (id: string, order: number, extra: Partial<ManuscriptChapter> = {}): ManuscriptChapter {
   return {
@@ -158,14 +170,14 @@ describe('chapter order', () => {
 describe('novel form', () => {
   it('requires a title and checks service limits', () => {
     const form = { ...emptyNovelForm(), coverUrl: 'javascript:alert(1)', genres: ['a', 'b', 'c', 'd'], tags: ['x'.repeat(31)] }
-    const errors = validateNovelForm(form)
+    const errors = shown(validateNovelForm(form))
     expect(errors.title).toBe('Enter a title.')
     expect(errors.coverUrl).toMatch(/http/)
     expect(errors.genres).toBe('Choose up to 3 genres.')
     expect(errors.tags).toMatch(/30 characters/)
-    expect(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', synopsis: 'x'.repeat(5001) }).synopsis).toMatch(/5000/)
-    expect(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }).tags).toBe('Use up to 10 tags.')
-    expect(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', coverUrl: 'https://img.test/a.png' })).toEqual({})
+    expect(shown(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', synopsis: 'x'.repeat(5001) })).synopsis).toBe('Use at most 5,000 characters.')
+    expect(shown(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', tags: Array.from({ length: 11 }, (_, i) => `t${i}`) })).tags).toBe('Use up to 10 tags.')
+    expect(shown(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', coverUrl: 'https://img.test/a.png' }))).toEqual({})
   })
 
   it('adds comma-separated tags without blanks or duplicates', () => {

@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { getLibraryAddError } from '@/api/library'
-import { getChapterApiError, getFieldError, getNovelApiError } from '@/api/novels'
+import { getChapterApiError, getFieldError, getManuscriptApiError, getNovelApiError } from '@/api/novels'
+import { validateCoverDimensions, validateCoverFile } from '@/domain/covers'
+import { emptyNovelForm, validateNovelForm } from '@/domain/manuscripts'
 import { passwordErrorFromApi, profileErrorFromApi, validateProfile } from '@/domain/account'
 import { registrationErrorFromApi, validateRegistration } from '@/domain/registration'
 import { setLocale } from './index'
@@ -62,5 +64,33 @@ describe('messages translated when shown', () => {
     setLocale('si')
 
     expect(kept.map(translate).filter((text) => !SINHALA.test(text))).toEqual([])
+  })
+
+  it('switches writer form and cover errors', () => {
+    const errors = validateNovelForm({ ...emptyNovelForm(), genres: ['a', 'b', 'c', 'd', 'e', 'f'], synopsis: 'x'.repeat(5001) })
+    const kept = [
+      ...Object.values(errors),
+      validateCoverFile({ type: 'image/png', size: 5 * 1024 * 1024 }),
+      validateCoverDimensions(100, 100)
+    ]
+
+    expect(translate(errors.synopsis)).toBe('Use at most 5,000 characters.')
+
+    setLocale('si')
+
+    expect(kept.map(translate).filter((text) => !SINHALA.test(text))).toEqual([])
+  })
+
+  it('shows the novel dashboard load error as text in each language', () => {
+    // NovelDashboardView keeps getManuscriptApiError(error) in loadError and renders translate(loadError).
+    const notFound = getManuscriptApiError({ response: { status: 404 } })
+    const offline = getManuscriptApiError(new Error('Network Error'))
+
+    expect(translate(notFound)).toBe('This novel could not be found.')
+    expect(translate(offline)).toBe('Could not reach the server. Check your connection and try again.')
+
+    setLocale('si')
+
+    expect([translate(notFound), translate(offline)].filter((text) => !SINHALA.test(text))).toEqual([])
   })
 })

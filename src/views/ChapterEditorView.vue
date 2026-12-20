@@ -8,10 +8,10 @@
             :to="{ name: 'WritingNovel', params: { novelId } }"
             class="min-w-0 max-w-[16rem] truncate rounded text-sm font-medium text-blue-3 hover:text-blue-2"
           >
-            ← {{ novel?.title || 'Novel' }}
+            ← {{ novel?.title || $t('routes.novel') }}
           </router-link>
           <span v-if="position.number" class="hidden whitespace-nowrap text-sm text-gray-2 sm:inline">
-            Chapter {{ position.number }} of {{ chapters.length }} · {{ pluralize(wordCount, 'word') }}
+            {{ $t('reader.chapterOf', { number: position.number, total: chapters.length }) }} · {{ countLabel('words', wordCount) }}
           </span>
           <ChapterStatusBadge v-if="server" :chapter="server" class="hidden md:inline-flex" />
           <p
@@ -35,7 +35,7 @@
 
         <div class="flex w-full flex-wrap items-center justify-end gap-1 sm:ml-auto sm:w-auto sm:gap-2">
           <AppButton size="sm" variant="ghost" :aria-expanded="historyOpen ? 'true' : 'false'" aria-controls="version-history" @click="toggleHistory">
-            History
+            {{ $t('editor.history') }}
           </AppButton>
           <AppButton
             v-if="server?.status === 'published'"
@@ -44,14 +44,14 @@
             :disabled="!server || busy"
             @click="requestAction('unpublish')"
           >
-            Unpublish
+            {{ $t('chapterActions.unpublish') }}
           </AppButton>
           <AppButton
             v-if="server && publishLabel"
             size="sm"
             :loading="busy"
             :disabled="busy || autosave.status === 'conflict' || takenDown"
-            :title="takenDown ? 'Publishing is disabled while the novel is taken down' : undefined"
+            :title="takenDown ? $t('dashboard.publishDisabled') : undefined"
             @click="requestAction('publish')"
           >
             {{ publishLabel }}
@@ -61,49 +61,49 @@
     </header>
 
     <div class="flex-1">
-      <LoadingState v-if="loading" label="Opening chapter…" class="py-16" />
+      <LoadingState v-if="loading" :label="$t('editor.opening')" class="py-16" />
 
       <div v-else-if="loadError" class="mx-auto max-w-2xl px-4 py-12">
-        <AppAlert tone="error" title="Unable to open this chapter">
-          {{ loadError }}
+        <AppAlert tone="error" :title="$t('editor.openFailedTitle')">
+          {{ translate(loadError) }}
           <template #actions>
-            <AppButton variant="danger" size="sm" @click="load">Try again</AppButton>
-            <AppButton variant="secondary" size="sm" :to="{ name: 'WritingNovel', params: { novelId } }">Back to chapters</AppButton>
+            <AppButton variant="danger" size="sm" @click="load">{{ $t('common.tryAgain') }}</AppButton>
+            <AppButton variant="secondary" size="sm" :to="{ name: 'WritingNovel', params: { novelId } }">{{ $t('editor.backToChapters') }}</AppButton>
           </template>
         </AppAlert>
       </div>
 
       <div v-else-if="server" class="mx-auto flex max-w-6xl gap-6 px-4">
         <article class="mx-auto w-full max-w-[44rem] py-8 sm:py-12">
-          <AppAlert v-if="localCopy" tone="warning" title="Unsaved text found in this browser" class="mb-6">
+          <AppAlert v-if="localCopy" tone="warning" :title="$t('editor.localCopyTitle')" class="mb-6">
             <p>
-              A copy from {{ localCopyTime }} ({{ pluralize(countWords(localCopy.body), 'word') }}) was not saved to the server.
+              {{ $t('editor.localCopy', { time: localCopyTime, words: countLabel('words', countWords(localCopy.body)) }) }}
               <template v-if="localCopy.baseUpdatedAt && localCopy.baseUpdatedAt !== server.updatedAt">
-                The chapter was also saved elsewhere after that copy was made.
+                {{ $t('editor.localCopySavedElsewhere') }}
               </template>
             </p>
             <template #actions>
-              <AppButton size="sm" @click="restoreLocalCopy">Restore it</AppButton>
-              <AppButton size="sm" variant="secondary" @click="discardLocalCopy">Discard copy</AppButton>
+              <AppButton size="sm" @click="restoreLocalCopy">{{ $t('editor.restore') }}</AppButton>
+              <AppButton size="sm" variant="secondary" @click="discardLocalCopy">{{ $t('editor.discardCopy') }}</AppButton>
             </template>
           </AppAlert>
 
           <TakedownNotice v-if="novel?.moderation && takenDown" :moderation="novel.moderation" class="mb-6" />
-          <AppAlert v-if="actionMessage" :tone="actionMessage.tone" class="mb-6">{{ actionMessage.text }}</AppAlert>
-          <AppAlert v-if="autosave.status === 'error'" tone="error" class="mb-6" title="Not saved">
-            {{ autosave.message }} Your text is kept in this browser.
+          <AppAlert v-if="actionMessage" :tone="actionMessage.tone" class="mb-6">{{ translate(actionMessage.text) }}</AppAlert>
+          <AppAlert v-if="autosave.status === 'error'" tone="error" class="mb-6" :title="$t('autosave.error')">
+            {{ translate(autosave.message) }} {{ $t('editor.keptInBrowser') }}
             <template #actions>
-              <AppButton size="sm" variant="danger" @click="saveNow">Try again</AppButton>
+              <AppButton size="sm" variant="danger" @click="saveNow">{{ $t('common.tryAgain') }}</AppButton>
             </template>
           </AppAlert>
 
-          <label for="chapter-title" class="sr-only">Chapter title</label>
+          <label for="chapter-title" class="sr-only">{{ $t('editor.chapterTitle') }}</label>
           <input
             id="chapter-title"
             ref="titleInput"
             v-model="title"
             class="w-full border-0 bg-transparent font-serif text-3xl font-semibold text-gray-1 placeholder:text-gray-2/50 focus:outline-none sm:text-4xl"
-            placeholder="Chapter title"
+            :placeholder="$t('editor.chapterTitle')"
             :maxlength="MAX_TITLE_LENGTH"
             autocomplete="off"
             aria-describedby="chapter-title-help"
@@ -112,29 +112,29 @@
             @keydown.enter.prevent="bodyInput?.focus()"
           >
           <p id="chapter-title-help" class="mt-1 text-xs" :class="titleBlank ? 'text-amber-1' : 'text-gray-2'">
-            <template v-if="titleBlank">Enter a title. The previous title is kept until you do.</template>
-            <template v-else>Readers see title changes immediately, even before you publish.</template>
+            <template v-if="titleBlank">{{ $t('editor.titleBlank') }}</template>
+            <template v-else>{{ $t('editor.titleHint') }}</template>
           </p>
           <p class="mt-3 text-sm text-gray-2">
             <ChapterStatusBadge :chapter="server" class="mr-1 md:hidden" />
             {{ visibilityHint }}
           </p>
 
-          <label for="chapter-body" class="sr-only">Chapter text</label>
+          <label for="chapter-body" class="sr-only">{{ $t('editor.chapterText') }}</label>
           <textarea
             id="chapter-body"
             ref="bodyInput"
             v-model="body"
             class="mt-6 block min-h-[60vh] w-full resize-none overflow-hidden border-0 bg-transparent font-serif text-[1.1875rem] leading-[1.8] text-gray-1 placeholder:text-gray-2/50 focus:outline-none"
-            placeholder="Start writing…"
+            :placeholder="$t('editor.startWriting')"
             spellcheck="true"
             @input="onBodyInput"
             @blur="saveNow"
           />
 
           <footer class="mt-10 border-t border-black-4 pt-4">
-            <p class="text-sm text-gray-2">{{ pluralize(wordCount, 'word') }}</p>
-            <nav class="mt-4 flex flex-wrap items-center justify-between gap-2" aria-label="Chapters">
+            <p class="text-sm text-gray-2">{{ countLabel('words', wordCount) }}</p>
+            <nav class="mt-4 flex flex-wrap items-center justify-between gap-2" :aria-label="$t('novelPage.chapters')">
               <AppButton v-if="position.previous" variant="secondary" :to="chapterLink(position.previous.chapterId)">
                 ← {{ position.previous.title }}
               </AppButton>
@@ -143,7 +143,7 @@
                 <AppButton v-if="position.next" variant="secondary" :to="chapterLink(position.next.chapterId)">
                   {{ position.next.title }} →
                 </AppButton>
-                <AppButton :loading="creating" @click="newChapter">New chapter</AppButton>
+                <AppButton :loading="creating" @click="newChapter">{{ $t('writerHome.newChapter') }}</AppButton>
               </div>
             </nav>
           </footer>
@@ -156,28 +156,28 @@
           aria-labelledby="version-history-title"
         >
           <div class="flex items-center justify-between">
-            <h2 id="version-history-title" class="font-semibold text-gray-1">Version history</h2>
+            <h2 id="version-history-title" class="font-semibold text-gray-1">{{ $t('editor.versionHistory') }}</h2>
             <button type="button" class="rounded px-2 text-gray-2 hover:text-gray-1" @click="historyOpen = false">
-              <span class="sr-only">Close version history</span><span aria-hidden="true">×</span>
+              <span class="sr-only">{{ $t('editor.closeHistory') }}</span><span aria-hidden="true">×</span>
             </button>
           </div>
           <p class="mt-1 text-xs text-gray-2">
-            Autosave updates the working draft in place. A new version starts after each publish.
+            {{ $t('editor.historyHint') }}
           </p>
-          <LoadingState v-if="versionsLoading" label="Loading versions…" class="py-6" />
-          <p v-else-if="versionsError" class="mt-3 text-sm text-red-1">{{ versionsError }}</p>
-          <p v-else-if="!versions.length" class="mt-3 text-sm text-gray-2">Nothing saved yet.</p>
+          <LoadingState v-if="versionsLoading" :label="$t('editor.loadingVersions')" class="py-6" />
+          <p v-else-if="versionsError" class="mt-3 text-sm text-red-1">{{ translate(versionsError) }}</p>
+          <p v-else-if="!versions.length" class="mt-3 text-sm text-gray-2">{{ $t('editor.nothingSaved') }}</p>
           <ol v-else class="mt-3 space-y-2">
             <li v-for="item in versions" :key="item.version" class="rounded-md border border-black-4 bg-black-1 p-3 text-sm">
               <div class="flex items-center justify-between gap-2">
-                <span class="font-medium text-gray-1">Version {{ item.version }}</span>
-                <span v-if="item.version === server.publishedVersion" class="rounded-full bg-green-1/15 px-2 py-0.5 text-xs text-green-1">Readers see this</span>
-                <span v-else-if="item.version === server.latestVersion" class="rounded-full bg-black-3 px-2 py-0.5 text-xs text-gray-2">Working draft</span>
+                <span class="font-medium text-gray-1">{{ $t('editor.version', { number: item.version }) }}</span>
+                <span v-if="item.version === server.publishedVersion" class="rounded-full bg-green-1/15 px-2 py-0.5 text-xs text-green-1">{{ $t('editor.readersSeeThis') }}</span>
+                <span v-else-if="item.version === server.latestVersion" class="rounded-full bg-black-3 px-2 py-0.5 text-xs text-gray-2">{{ $t('editor.workingDraft') }}</span>
               </div>
-              <p class="mt-1 text-xs text-gray-2">Last saved {{ formatDateTime(item.updatedAt) }}</p>
+              <p class="mt-1 text-xs text-gray-2">{{ $t('editor.lastSaved', { time: formatDateTime(item.updatedAt) }) }}</p>
             </li>
           </ol>
-          <p class="mt-3 text-xs text-gray-2">Opening an older version is not available yet.</p>
+          <p class="mt-3 text-xs text-gray-2">{{ $t('editor.olderUnavailable') }}</p>
         </aside>
       </div>
     </div>
@@ -185,53 +185,53 @@
     <!-- Publish / unpublish confirmation -->
     <AppDialog id="editor-confirm" :open="confirmKind !== null" :title="confirmTitle" @close="confirmKind = null">
       <template v-if="confirmKind === 'publish' && server?.status === 'draft'">
-        <p>Readers can open “{{ title.trim() }}” right away, as chapter {{ position.number }}.</p>
-        <p v-if="novel && !isPublishedNovel(novel)">This also publishes the novel, so it appears in the catalog.</p>
-        <p>You can keep editing afterwards. Readers see edits only after you publish the changes.</p>
+        <p>{{ $t('editor.confirm.publishDraft', { title: title.trim(), number: position.number }) }}</p>
+        <p v-if="novel && !isPublishedNovel(novel)">{{ $t('dashboard.confirm.publishesNovel') }}</p>
+        <p>{{ $t('dashboard.confirm.keepEditing') }}</p>
       </template>
       <template v-else-if="confirmKind === 'publish'">
-        <p>Readers will see the text in the editor now ({{ pluralize(wordCount, 'word') }}) instead of the version they see today.</p>
+        <p>{{ $t('editor.confirm.publishChanges', { words: countLabel('words', wordCount) }) }}</p>
       </template>
       <template v-else-if="confirmKind === 'unpublish'">
-        <p>Readers can no longer open this chapter. Your text and its history are kept, and you can publish it again later.</p>
+        <p>{{ $t('dashboard.confirm.unpublish') }}</p>
       </template>
       <template #actions>
-        <AppButton variant="secondary" @click="confirmKind = null">Cancel</AppButton>
+        <AppButton variant="secondary" @click="confirmKind = null">{{ $t('common.cancel') }}</AppButton>
         <AppButton :variant="confirmKind === 'unpublish' ? 'danger' : 'primary'" @click="runAction">
-          {{ confirmKind === 'unpublish' ? 'Unpublish' : publishLabel }}
+          {{ confirmKind === 'unpublish' ? $t('chapterActions.unpublish') : publishLabel }}
         </AppButton>
       </template>
     </AppDialog>
 
     <!-- Save conflict -->
-    <AppDialog id="editor-conflict" :open="conflictOpen" title="This chapter was changed somewhere else" @close="conflictOpen = false">
+    <AppDialog id="editor-conflict" :open="conflictOpen" :title="$t('editor.conflict.title')" @close="conflictOpen = false">
       <p>
-        Another tab or device saved this chapter after you opened it, so your latest changes were not saved.
-        Choose which text to keep.
+        {{ $t('editor.conflict.description') }}
       </p>
       <ul class="space-y-1 rounded-md border border-black-4 bg-black-1 p-3">
         <li>
-          <span class="text-gray-1">Saved elsewhere:</span>{{ ' ' }}
+          <span class="text-gray-1">{{ $t('editor.conflict.savedElsewhere') }}</span>{{ ' ' }}
           <template v-if="conflictServer">
-            {{ pluralize(countWords(conflictServer.body), 'word') }}, {{ formatDateTime(conflictServer.updatedAt) }}
+            {{ $t('editor.conflict.savedVersion', { words: countLabel('words', countWords(conflictServer.body)), time: formatDateTime(conflictServer.updatedAt) }) }}
           </template>
-          <template v-else>loading…</template>
+          <template v-else>{{ $t('editor.conflict.loading') }}</template>
         </li>
-        <li><span class="text-gray-1">Your text:</span> {{ pluralize(wordCount, 'word') }}, not saved</li>
+        <li><span class="text-gray-1">{{ $t('editor.conflict.yourText') }}</span> {{ $t('editor.conflict.notSaved', { words: countLabel('words', wordCount) }) }}</li>
       </ul>
-      <p>If you load the saved version, your text stays in this browser and you can restore it.</p>
+      <p>{{ $t('editor.conflict.restoreHint') }}</p>
       <template #actions>
-        <AppButton variant="secondary" @click="loadServerVersion">Load the saved version</AppButton>
-        <AppButton @click="overwrite">Keep my text</AppButton>
+        <AppButton variant="secondary" @click="loadServerVersion">{{ $t('editor.conflict.loadSaved') }}</AppButton>
+        <AppButton @click="overwrite">{{ $t('editor.conflict.keepMine') }}</AppButton>
       </template>
     </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
+import { msg, Text, translate } from '@/i18n/message'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 
 import {
@@ -277,7 +277,8 @@ import {
   sortByDisplayOrder
 } from '@/domain/manuscripts'
 import { isTakenDown } from '@/domain/moderation'
-import { pluralize } from '@/domain/novelFormat'
+import { countLabel } from '@/domain/novelFormat'
+import { intlLocale } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 
 const LOCAL_COPY_DELAY = 400
@@ -293,6 +294,7 @@ const STATUS_TONES: Record<AutosaveState['status'], string> = {
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const { username } = storeToRefs(useAuthStore())
 const storage = browserDraftStorage()
 
@@ -310,11 +312,11 @@ const body = ref('')
 const savedBody = ref('')
 
 const loading = ref(true)
-const loadError = ref('')
+const loadError = ref<Text>('')
 const autosave = ref<AutosaveState>(initialAutosave())
 /** An older unsaved copy offered for restoring. */
 const localCopy = ref<LocalDraft | null>(null)
-const actionMessage = ref<{ tone: 'success' | 'error' | 'info', text: string } | null>(null)
+const actionMessage = ref<{ tone: 'success' | 'error' | 'info', text: Text } | null>(null)
 const busy = ref(false)
 const creating = ref(false)
 const confirmKind = ref<'publish' | 'unpublish' | null>(null)
@@ -343,7 +345,7 @@ const publishLabel = computed(() => {
   return publishActionLabel({ ...server.value, hasUnpublishedChanges: server.value.hasUnpublishedChanges || pendingEdits })
 })
 const statusLabel = computed(() => autosaveLabel(autosave.value))
-const localCopyTime = computed(() => (localCopy.value?.storedAt ? formatDateTime(localCopy.value.storedAt) : 'an earlier visit'))
+const localCopyTime = computed(() => (localCopy.value?.storedAt ? formatDateTime(localCopy.value.storedAt) : t('editor.earlierVisit')))
 const visibilityHint = computed(() => {
   if (!server.value) {
     return ''
@@ -351,19 +353,19 @@ const visibilityHint = computed(() => {
 
   switch (chapterState(server.value)) {
   case 'draft':
-    return 'Draft: only you can see this chapter until you publish it.'
+    return t('editor.visibility.draft')
   case 'changes':
-    return 'Readers still see the published version. Publish changes when you are ready.'
+    return t('editor.visibility.changes')
   default:
-    return 'Published: readers see this text. New edits stay private until you publish them.'
+    return t('editor.visibility.published')
   }
 })
 const confirmTitle = computed(() => {
   if (confirmKind.value === 'unpublish') {
-    return 'Unpublish this chapter?'
+    return t('editor.confirm.unpublishTitle')
   }
 
-  return server.value?.status === 'draft' ? 'Publish this chapter?' : 'Publish your changes?'
+  return server.value?.status === 'draft' ? t('editor.confirm.publishTitle') : t('editor.confirm.publishChangesTitle')
 })
 
 function formatDateTime (value?: string | null): string {
@@ -374,7 +376,7 @@ function formatDateTime (value?: string | null): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? ''
-    : date.toLocaleString('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleString(intlLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 function chapterLink (id: string) {
@@ -401,7 +403,7 @@ function createSaver (draft: ChapterDraft): ChapterSaver {
     storage,
     storageKey: localDraftKey(username.value || 'anonymous', novelId.value, chapterId.value),
     classify,
-    errorMessage: (error) => translate(getFieldError(error)?.message) || translate(getChapterApiError(error, 'The chapter could not be saved.')),
+    errorMessage: (error) => getFieldError(error)?.message || getChapterApiError(error, 'editor.errors.save'),
     onState: (state) => { autosave.value = state },
     onSaved: (result) => {
       server.value = result
@@ -499,7 +501,7 @@ async function loadServerVersion (): Promise<void> {
     applyDraft(draft)
     localCopy.value = kept
   } catch (error) {
-    actionMessage.value = { tone: 'error', text: translate(getChapterApiError(error, 'Could not load the saved version.')) }
+    actionMessage.value = { tone: 'error', text: getChapterApiError(error, 'editor.errors.loadSaved') }
   }
 }
 
@@ -584,7 +586,7 @@ async function load (): Promise<void> {
     }
   } catch (error) {
     if (token === loadToken) {
-      loadError.value = translate(getChapterApiError(error, 'Could not load this chapter.'))
+      loadError.value = getChapterApiError(error, 'novelErrors.loadChapter')
       loading.value = false
     }
   }
@@ -601,19 +603,19 @@ async function requestAction (kind: 'publish' | 'unpublish'): Promise<void> {
     }
 
     if (titleBlank.value) {
-      actionMessage.value = { tone: 'error', text: 'Give this chapter a title before publishing it.' }
+      actionMessage.value = { tone: 'error', text: msg('dashboard.errors.publishUntitled') }
       titleInput.value?.focus()
       return
     }
 
     if (!body.value.trim()) {
-      actionMessage.value = { tone: 'error', text: 'Write some text in this chapter before publishing it.' }
+      actionMessage.value = { tone: 'error', text: msg('dashboard.errors.publishEmpty') }
       bodyInput.value?.focus()
       return
     }
 
     if (!(await saveNow())) {
-      actionMessage.value = { tone: 'error', text: 'Save the chapter before publishing it. Check the save status above and try again.' }
+      actionMessage.value = { tone: 'error', text: msg('editor.errors.saveBeforePublish') }
       return
     }
   }
@@ -648,8 +650,8 @@ async function runAction (): Promise<void> {
     server.value = { ...server.value, ...result }
     updateListEntry(result)
     actionMessage.value = kind === 'publish'
-      ? { tone: 'success', text: 'Published. Readers see this text now.' }
-      : { tone: 'success', text: 'Unpublished. Readers can no longer open this chapter.' }
+      ? { tone: 'success', text: msg('editor.publishedNow') }
+      : { tone: 'success', text: msg('editor.unpublishedNow') }
 
     if (novel.value && kind === 'publish' && !isPublishedNovel(novel.value)) {
       getManuscript(novelId.value).then((value) => { novel.value = value }).catch(() => undefined)
@@ -660,7 +662,7 @@ async function runAction (): Promise<void> {
     }
   } catch (error) {
     if (error instanceof UnsavedChangesError) {
-      actionMessage.value = { tone: 'error', text: 'Save the chapter before publishing it. Check the save status above and try again.' }
+      actionMessage.value = { tone: 'error', text: msg('editor.errors.saveBeforePublish') }
       return
     }
 
@@ -669,7 +671,7 @@ async function runAction (): Promise<void> {
       // reloading shows the notice and disables publishing.
       actionMessage.value = {
         tone: 'error',
-        text: 'This novel was taken down by an administrator, so this chapter cannot be published until it is restored. Your text is saved.'
+        text: msg('editor.errors.publishTakenDown')
       }
       getManuscript(novelId.value).then((value) => { novel.value = value }).catch(() => undefined)
       return
@@ -679,10 +681,10 @@ async function runAction (): Promise<void> {
     actionMessage.value = {
       tone: 'error',
       text: field === 'body'
-        ? 'Write some text in this chapter before publishing it.'
+        ? msg('dashboard.errors.publishEmpty')
         : field === 'title'
-          ? 'Give this chapter a title before publishing it.'
-          : translate(getChapterApiError(error, `Could not ${kind} this chapter.`))
+          ? msg('dashboard.errors.publishUntitled')
+          : getChapterApiError(error, `dashboard.errors.${kind}`)
     }
   } finally {
     busy.value = false
@@ -699,7 +701,7 @@ async function newChapter (): Promise<void> {
     chapters.value = [...chapters.value, chapter]
     await router.push(chapterLink(chapter.chapterId))
   } catch (error) {
-    actionMessage.value = { tone: 'error', text: translate(getChapterApiError(error, 'Could not create a chapter.')) }
+    actionMessage.value = { tone: 'error', text: getChapterApiError(error, 'writerHome.errors.createChapter') }
   } finally {
     creating.value = false
   }
@@ -710,7 +712,7 @@ async function newChapter (): Promise<void> {
 const historyOpen = ref(false)
 const versions = ref<ChapterVersion[]>([])
 const versionsLoading = ref(false)
-const versionsError = ref('')
+const versionsError = ref<Text>('')
 
 async function loadVersions (): Promise<void> {
   versionsLoading.value = true
@@ -720,7 +722,7 @@ async function loadVersions (): Promise<void> {
     const result = await listManuscriptChapterVersions(novelId.value, chapterId.value)
     versions.value = result.items || []
   } catch (error) {
-    versionsError.value = translate(getChapterApiError(error, 'Could not load the version history.'))
+    versionsError.value = getChapterApiError(error, 'editor.errors.versions')
   } finally {
     versionsLoading.value = false
   }
@@ -747,7 +749,7 @@ async function confirmLeave (): Promise<boolean> {
 
   // Unsaved text is always copied locally, so this message is true.
   persistLocal()
-  return window.confirm('Some changes are not saved to the server yet. A copy is kept in this browser and offered when you come back. Leave anyway?')
+  return window.confirm(t('editor.confirmLeave'))
 }
 
 onBeforeRouteLeave(confirmLeave)

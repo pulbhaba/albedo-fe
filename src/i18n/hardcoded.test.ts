@@ -29,15 +29,13 @@ const LOCALE_KEY = /^[a-z][\w-]*(\.[\w-]+)+\.?$/
 const STRING_LITERAL = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.|\$(?!\{))*)(?:`|\$\{)/g
 
 // Text that is the same in every language.
-const ALLOWED_TEXT = new Set<string>([])
+const ALLOWED_TEXT = new Set<string>(['https://…'])
 
 /**
  * Components not localised yet. Each pull request of the localisation work
  * removes the files it converts; the list must end empty.
  */
 const PENDING = new Set<string>([
-  'components/CoverUploadField.vue',
-  'components/NovelMetadataForm.vue',
   'views/admin/AdminChapterView.vue',
   'views/admin/AdminGenresView.vue',
   'views/admin/AdminLayout.vue',
@@ -46,11 +44,7 @@ const PENDING = new Set<string>([
   'views/admin/AdminUserDetailView.vue',
   'views/admin/AdminUsersView.vue',
   'views/admin/UserBadges.vue',
-  'views/ChapterEditorView.vue',
-  'views/NovelCreateView.vue',
-  'views/NovelDashboardView.vue',
-  'views/PromotionApprovalsView.vue',
-  'views/WriterHomeView.vue'
+  'views/PromotionApprovalsView.vue'
 ])
 
 interface Finding { file: string, line: number, text: string }
@@ -148,6 +142,60 @@ function scanSource (source: string, name: string): Finding[] {
 
 const files = vueFiles(SOURCE)
 
+/**
+ * State that holds a `Message` (or text that may be one) must be shown with
+ * `translate()`, or the page prints the object. Declarations are found by
+ * their type: `ref<Text>`, `reactive<Record<string, Text>>`, `ref<Message |
+ * null>`, error maps such as `ref<ProfileErrors>`, and notice objects with a
+ * `text: Text` field. A heuristic over the script text.
+ */
+const MESSAGE_STATE = /const (\w+) = (?:ref|reactive|computed)<([^\n]*)>\(/g
+const MESSAGE_TYPE = /\b(Text|Message|\w+Errors)\b/
+
+function messageStateNames (script: string): string[] {
+  const names: string[] = []
+  const pattern = new RegExp(MESSAGE_STATE.source, 'g')
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(script)) !== null) {
+    if (MESSAGE_TYPE.test(match[2])) names.push(match[1])
+  }
+  return names
+}
+
+function untranslatedMessages (source: string, name: string): Finding[] {
+  const { descriptor } = parse(source, { filename: name })
+  const script = (descriptor.scriptSetup?.content ?? '') + (descriptor.script?.content ?? '')
+  const names = messageStateNames(script).concat(/defineProps<[\s\S]*?\b(\w+)\?*: (?:Text|Message)\b/.exec(script)?.[1] ?? [])
+  const root = descriptor.template?.ast as AstNode | undefined
+  const findings: Finding[] = []
+
+  if (!root || !names.length) return findings
+
+  const shown = (expression: string): boolean => names.some((state) => {
+    const usage = new RegExp(`(^|[^\\w.'])${state}\\b`)
+    // Every use of the state must sit inside translate( … ) or be a condition.
+    return usage.test(expression.replace(/translate\((?:[^()]|\([^()]*\))*\)/g, ''))
+  })
+
+  function visit (node: AstNode): void {
+    if (node.type === 5 && typeof node.content === 'object' && shown(node.content.content ?? '')) {
+      findings.push({ file: name, line: node.loc.start.line, text: `{{ ${node.content.content} }}` })
+    }
+
+    for (const prop of node.props ?? []) {
+      const target = prop.arg?.content ?? ''
+      if (prop.type === 7 && prop.name === 'bind' && (TEXT_ATTRIBUTE.test(target) || target === 'error') && shown(prop.exp?.content ?? '')) {
+        findings.push({ file: name, line: prop.loc.start.line, text: `:${target}="${prop.exp?.content}"` })
+      }
+    }
+
+    node.children?.forEach(visit)
+  }
+
+  visit(root)
+  return findings
+}
+
 describe('component templates', () => {
   it('take their text from the locale files', () => {
     const findings = files
@@ -156,6 +204,32 @@ describe('component templates', () => {
       .map((finding) => `${finding.file}:${finding.line} ${finding.text}`)
 
     expect(findings).toEqual([])
+  })
+
+  it('shows kept messages through translate()', () => {
+    const findings = files
+      .flatMap((file) => untranslatedMessages(readFileSync(file, 'utf8'), relative(SOURCE, file)))
+      .map((finding) => `${finding.file}:${finding.line} ${finding.text}`)
+
+    expect(findings).toEqual([])
+  })
+
+  it('finds a message shown without translate()', () => {
+    const component = (template: string) => `<template>${template}</template>
+<script setup lang="ts">
+const loadError = ref<Text>('')
+const notice = ref<{ tone: string, text: Text } | null>(null)
+const errors = ref<ProfileErrors>({})
+</script>`
+    const texts = (template: string) => untranslatedMessages(component(template), 'Example.vue').map((finding) => finding.text)
+
+    expect(texts('<p>{{ loadError }}</p>')).toEqual(['{{ loadError }}'])
+    expect(texts('<p>{{ forbidden ? $t(\'x.y\') : loadError }}</p>')).toHaveLength(1)
+    expect(texts('<p>{{ notice.text }}</p>')).toEqual(['{{ notice.text }}'])
+    expect(texts('<Field :error="errors.title" />')).toEqual([':error="errors.title"'])
+    expect(texts('<p v-if="loadError">{{ translate(loadError) }}</p>')).toEqual([])
+    expect(texts('<p>{{ forbidden ? $t(\'x.y\') : translate(loadError) }}</p>')).toEqual([])
+    expect(texts('<Field :error="translate(errors.title)" />')).toEqual([])
   })
 
   it('lists only components that still have English text as pending', () => {

@@ -4,23 +4,23 @@
       <FormField
         id="novel-title"
         v-model="form.title"
-        label="Title"
+        :label="$t('novelForm.title')"
         :maxlength="MAX_TITLE_LENGTH"
-        :error="errors.title"
+        :error="translate(errors.title)"
         required
       />
 
       <div>
         <div class="flex items-baseline justify-between gap-3">
           <label for="novel-synopsis" class="block text-sm font-medium text-gray-2">
-            Synopsis <span class="font-normal text-gray-2/80">(optional)</span>
+            {{ $t('novelPage.synopsis') }} <span class="font-normal text-gray-2/80">{{ $t('common.optional') }}</span>
           </label>
           <span
             id="novel-synopsis-count"
             class="text-xs"
             :class="form.synopsis.length > MAX_SYNOPSIS_LENGTH ? 'text-red-1' : 'text-gray-2'"
           >
-            {{ form.synopsis.length.toLocaleString() }} / {{ MAX_SYNOPSIS_LENGTH.toLocaleString() }}
+            {{ $t('novelForm.characterCount', { count: formatNumber(form.synopsis.length), max: formatNumber(MAX_SYNOPSIS_LENGTH) }) }}
           </span>
         </div>
         <textarea
@@ -29,18 +29,17 @@
           rows="6"
           class="mt-2 w-full rounded-md border bg-black-3 px-3 py-2 text-gray-1 placeholder:text-gray-2/70"
           :class="errors.synopsis ? 'border-red-1' : 'border-black-4'"
-          placeholder="What is the story about? Readers see this on the novel page."
+          :placeholder="$t('novelForm.synopsisPlaceholder')"
           :aria-invalid="errors.synopsis ? 'true' : undefined"
           :aria-describedby="errors.synopsis ? 'novel-synopsis-count novel-synopsis-error' : 'novel-synopsis-count'"
         />
-        <p v-if="errors.synopsis" id="novel-synopsis-error" class="mt-1 text-sm text-red-1">{{ errors.synopsis }}</p>
+        <p v-if="errors.synopsis" id="novel-synopsis-error" class="mt-1 text-sm text-red-1">{{ translate(errors.synopsis) }}</p>
       </div>
 
       <fieldset class="space-y-4">
-        <legend class="text-sm font-medium text-gray-2">Cover <span class="font-normal text-gray-2/80">(optional)</span></legend>
+        <legend class="text-sm font-medium text-gray-2">{{ $t('novelForm.cover') }} <span class="font-normal text-gray-2/80">{{ $t('common.optional') }}</span></legend>
         <p class="text-xs text-gray-2">
-          Upload an image, or link to one. An uploaded image is shown instead of the image URL;
-          remove the upload to use the URL again. Without either, readers see a generated cover.
+          {{ $t('novelForm.coverHelp') }}
         </p>
         <CoverUploadField
           :novel-id="coverNovelId"
@@ -56,26 +55,26 @@
           id="novel-cover"
           v-model="form.coverUrl"
           type="url"
-          label="Cover image URL"
+          :label="$t('novelForm.coverUrl')"
           placeholder="https://…"
-          :hint="coverImageUrl || coverFile ? 'Not shown while an uploaded image is set.' : 'A full http:// or https:// address of an image hosted elsewhere.'"
+          :hint="coverImageUrl || coverFile ? $t('novelForm.coverUrlHidden') : $t('novelForm.coverUrlHint')"
           :maxlength="MAX_COVER_URL_LENGTH"
-          :error="errors.coverUrl"
+          :error="translate(errors.coverUrl)"
           optional
         />
       </fieldset>
 
       <fieldset ref="genreField" tabindex="-1" class="focus:outline-none">
         <legend class="text-sm font-medium text-gray-2">
-          Genres <span class="font-normal text-gray-2/80">(up to {{ MAX_GENRES }})</span>
+          {{ $t('novelForm.genres') }} <span class="font-normal text-gray-2/80">{{ $t('novelForm.upTo', { max: MAX_GENRES }) }}</span>
         </legend>
-        <p v-if="genreState === 'loading'" class="mt-2 text-sm text-gray-2" role="status">Loading genres…</p>
+        <p v-if="genreState === 'loading'" class="mt-2 text-sm text-gray-2" role="status">{{ $t('novelForm.loadingGenres') }}</p>
         <div v-else-if="genreState === 'failed'" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-amber-1">
-          <p>Genres could not be loaded. You can add them later in the novel settings.</p>
-          <AppButton variant="ghost" size="sm" @click="retryGenres">Try again</AppButton>
+          <p>{{ $t('novelForm.genresFailed') }}</p>
+          <AppButton variant="ghost" size="sm" @click="retryGenres">{{ $t('common.tryAgain') }}</AppButton>
         </div>
         <p v-else-if="genreState === 'empty'" class="mt-2 text-sm text-gray-2">
-          No genres are available yet. An administrator adds them; you can choose genres later in the novel settings.
+          {{ $t('novelForm.noGenres') }}
         </p>
         <div v-else class="mt-2 flex flex-wrap gap-2" :aria-describedby="errors.genres ? 'novel-genres-error' : undefined">
           <button
@@ -91,12 +90,12 @@
             {{ genre.name }}
           </button>
         </div>
-        <p v-if="errors.genres" id="novel-genres-error" class="mt-1 text-sm text-red-1">{{ errors.genres }}</p>
+        <p v-if="errors.genres" id="novel-genres-error" class="mt-1 text-sm text-red-1">{{ translate(errors.genres) }}</p>
       </fieldset>
 
       <div>
         <label for="novel-tags" class="block text-sm font-medium text-gray-2">
-          Tags <span class="font-normal text-gray-2/80">({{ form.tags.length }} / {{ MAX_TAGS }})</span>
+          {{ $t('novelPage.tags') }} <span class="font-normal text-gray-2/80">{{ $t('novelForm.tagCount', { count: form.tags.length, max: MAX_TAGS }) }}</span>
         </label>
         <div
           class="mt-2 flex flex-wrap items-center gap-2 rounded-md border bg-black-3 px-2 py-2"
@@ -113,7 +112,7 @@
               class="inline-flex h-6 w-6 items-center justify-center rounded-full text-gray-2 hover:bg-black-2 hover:text-gray-1"
               @click="removeTag(tag)"
             >
-              <span class="sr-only">Remove tag {{ tag }}</span>
+              <span class="sr-only">{{ $t('novelForm.removeTag', { tag }) }}</span>
               <span aria-hidden="true">×</span>
             </button>
           </span>
@@ -121,7 +120,7 @@
             id="novel-tags"
             v-model="tagInput"
             class="min-w-[8rem] flex-1 bg-transparent px-1 py-1 text-gray-1 placeholder:text-gray-2/70 focus:outline-none"
-            :placeholder="form.tags.length >= MAX_TAGS ? 'Tag limit reached' : 'Type a tag and press Enter'"
+            :placeholder="form.tags.length >= MAX_TAGS ? $t('novelForm.tagLimit') : $t('novelForm.tagPlaceholder')"
             :disabled="form.tags.length >= MAX_TAGS"
             :maxlength="MAX_TAG_LENGTH"
             aria-describedby="novel-tags-hint"
@@ -131,13 +130,13 @@
           >
         </div>
         <p id="novel-tags-hint" class="mt-1 text-xs text-gray-2">
-          Readers can search by tag. Separate tags with Enter or a comma; each up to {{ MAX_TAG_LENGTH }} characters.
+          {{ $t('novelForm.tagHint', { max: MAX_TAG_LENGTH }) }}
         </p>
-        <p v-if="errors.tags" class="mt-1 text-sm text-red-1">{{ errors.tags }}</p>
+        <p v-if="errors.tags" class="mt-1 text-sm text-red-1">{{ translate(errors.tags) }}</p>
       </div>
 
       <div>
-        <label for="novel-completion" class="block text-sm font-medium text-gray-2">Completion status</label>
+        <label for="novel-completion" class="block text-sm font-medium text-gray-2">{{ $t('novelForm.completionStatus') }}</label>
         <select
           id="novel-completion"
           v-model="form.completionStatus"
@@ -147,47 +146,47 @@
             {{ completionStatusLabel(status) }}
           </option>
         </select>
-        <p v-if="errors.completionStatus" class="mt-1 text-sm text-red-1">{{ errors.completionStatus }}</p>
+        <p v-if="errors.completionStatus" class="mt-1 text-sm text-red-1">{{ translate(errors.completionStatus) }}</p>
       </div>
 
       <details class="rounded-md border border-black-4 bg-black-2" :open="Boolean(form.isbn || errors.isbn)">
-        <summary class="cursor-pointer select-none px-3 py-2 text-sm font-medium text-gray-2 hover:text-gray-1">More</summary>
+        <summary class="cursor-pointer select-none px-3 py-2 text-sm font-medium text-gray-2 hover:text-gray-1">{{ $t('novelForm.more') }}</summary>
         <div class="border-t border-black-4 p-3">
           <FormField
             id="novel-isbn"
             v-model="form.isbn"
-            label="ISBN"
-            hint="Only if the novel also has a print or ebook edition."
+            :label="$t('novelForm.isbn')"
+            :hint="$t('novelForm.isbnHint')"
             :maxlength="MAX_ISBN_LENGTH"
-            :error="errors.isbn"
+            :error="translate(errors.isbn)"
             optional
           />
         </div>
       </details>
 
-      <AppAlert v-if="generalError" tone="error">{{ generalError }}</AppAlert>
+      <AppAlert v-if="generalError" tone="error">{{ translate(generalError) }}</AppAlert>
 
       <div class="flex flex-wrap gap-2">
         <AppButton type="submit" :loading="busy" :disabled="busy || (requireChanges && !changed)">
-          {{ busy ? busyLabel : submitLabel }}
+          {{ busy ? (busyLabel || $t('common.saving')) : submitLabel }}
         </AppButton>
         <slot name="secondary" :changed="changed" :reset="reset" />
       </div>
     </div>
 
-    <aside class="order-first lg:order-none" aria-label="Cover preview">
-      <p class="mb-2 text-sm font-medium text-gray-2">Cover preview</p>
+    <aside class="order-first lg:order-none" :aria-label="$t('novelForm.coverPreview')">
+      <p class="mb-2 text-sm font-medium text-gray-2">{{ $t('novelForm.coverPreview') }}</p>
       <div class="w-36 lg:w-full">
         <div
           v-if="uploadPreview.loading"
           class="aspect-[2/3] w-full animate-pulse rounded-md bg-black-3"
           role="img"
-          aria-label="Loading the uploaded cover"
+          :aria-label="$t('novelForm.loadingUploadedCover')"
           data-testid="cover-preview-loading"
         />
         <NovelCover
           v-else
-          :novel="{ id: previewId, title: form.title.trim() || 'Untitled novel' }"
+          :novel="{ id: previewId, title: form.title.trim() || $t('novelForm.untitled') }"
           :src="previewImage"
           :decorative="false"
         />
@@ -224,6 +223,9 @@ import {
 import type { CoverPreview } from '@/domain/covers'
 import { genreChoiceState } from '@/domain/listState'
 import { completionStatusLabel, safeCoverUrl } from '@/domain/novelFormat'
+import { t } from '@/i18n'
+import { Text, translate } from '@/i18n/message'
+import { formatNumber } from '@/i18n/format'
 import { useGenresStore } from '@/store/genres'
 
 /**
@@ -237,7 +239,7 @@ const props = withDefaults(defineProps<{
   busyLabel?: string
   busy?: boolean
   serverErrors?: NovelFormErrors
-  generalError?: string
+  generalError?: Text
   /** Disable submit until something changed (edit mode). */
   requireChanges?: boolean
   previewId?: string | number
@@ -249,7 +251,7 @@ const props = withDefaults(defineProps<{
   /** The novel's current uploaded cover path, if any. */
   coverImageUrl?: string | null
 }>(), {
-  busyLabel: 'Saving…',
+  busyLabel: '',
   busy: false,
   serverErrors: () => ({}),
   generalError: '',
@@ -303,27 +305,27 @@ const changed = computed(() => Object.keys(updateNovelPayload(form, props.initia
 const previewSource = computed(() => {
   if (uploadPreview.value.chosen) {
     return props.coverNovelId === undefined
-      ? 'Showing the chosen image. It is uploaded when you create the novel.'
-      : 'Showing the chosen image. Upload it to use it.'
+      ? t('novelForm.preview.chosenOnCreate')
+      : t('novelForm.preview.chosen')
   }
 
   if (uploadPreview.value.loading) {
-    return 'Loading the uploaded cover…'
+    return t('novelForm.preview.loading')
   }
 
   if (uploadPreview.value.url) {
-    return 'Showing the uploaded cover.'
+    return t('novelForm.preview.uploaded')
   }
 
   if (props.coverImageUrl) {
-    return 'The uploaded cover could not be loaded, so the generated cover is shown.'
+    return t('novelForm.preview.uploadFailed')
   }
 
   if (form.coverUrl.trim() && !previewUrl.value) {
-    return 'Showing the generated cover until the address is a valid image URL.'
+    return t('novelForm.preview.invalidUrl')
   }
 
-  return previewUrl.value ? 'Showing the image from the URL.' : ''
+  return previewUrl.value ? t('novelForm.preview.url') : ''
 })
 
 function onCoverFile (file: File | null): void {
