@@ -34,7 +34,13 @@
         "next": "Next",
         "previous": "Previous",
         "pageOf": "Page {page} of {total}",
-        "undo": "Undo"
+        "undo": "Undo",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "edit": "Edit",
+        "remove": "Remove",
+        "discard": "Discard",
+        "saveChanges": "Save changes"
     },
     "nav": {
         "main": "Main",
@@ -185,7 +191,10 @@
     "counts": {
         "chapters": "{count} chapter | {count} chapters",
         "novels": "{count} novel | {count} novels",
-        "unreadChapters": "{count} unread chapter | {count} unread chapters"
+        "unreadChapters": "{count} unread chapter | {count} unread chapters",
+        "publishedChapters": "{count} published chapter | {count} published chapters",
+        "drafts": "{count} draft | {count} drafts",
+        "words": "{count} word | {count} words"
     },
     "lists": {
         "noMatchHint": "Try other search text, or clear the filters.",
@@ -408,5 +417,277 @@
     },
     "adminErrors": {
         "lastAdmin": "At least one enabled administrator must remain."
+    },
+    "format": {
+        "kilobytes": "{size} KB",
+        "megabytes": "{size} MB"
+    },
+    "moderationState": {
+        "taken_down": "Taken down",
+        "published": "Published"
+    },
+    "chapterState": {
+        "draft": "Draft",
+        "published": "Published",
+        "changes": "Changes not published"
+    },
+    "chapterActions": {
+        "publish": "Publish",
+        "publishChanges": "Publish changes",
+        "unpublish": "Unpublish"
+    },
+    "autosave": {
+        "saving": "Saving…",
+        "offline": "Offline – retrying",
+        "conflict": "Conflict",
+        "error": "Not saved",
+        "unsaved": "Unsaved changes",
+        "savedAt": "Saved {time}",
+        "allSaved": "All changes saved",
+        "saveFirst": "Save the chapter first. Check the save status and try again."
+    },
+    "writerHome": {
+        "title": "My novels",
+        "description": "Write chapter by chapter. Drafts stay private until you publish them.",
+        "newNovel": "New novel",
+        "loading": "Loading your novels…",
+        "loadFailedTitle": "Unable to load your novels",
+        "emptyTitle": "Start your first novel",
+        "emptyDescription": "Serial fiction, one chapter at a time. Here is how it works:",
+        "step": "Step {number}",
+        "steps": {
+            "setUp": {
+                "title": "Set up the novel",
+                "text": "Title, synopsis, cover, genres, and tags. You can change them any time."
+            },
+            "write": {
+                "title": "Write chapters",
+                "text": "A new chapter opens in a full-page editor that saves as you type."
+            },
+            "publish": {
+                "title": "Publish",
+                "text": "Readers see a chapter once you publish it. Edits stay private until you publish the changes."
+            }
+        },
+        "createFirst": "Create your first novel",
+        "listLabel": "Your novels",
+        "newChapter": "New chapter",
+        "settings": "Settings",
+        "errors": {
+            "load": "Could not load your novels.",
+            "createChapter": "Could not create a chapter."
+        }
+    },
+    "novelCreate": {
+        "title": "Set up your novel",
+        "description": "Only the title is required. Readers see the novel after you publish its first chapter, and you can change everything here later.",
+        "submit": "Create novel",
+        "creating": "Creating…",
+        "uploadingCover": "Uploading cover… {percent}",
+        "cancelCoverUpload": "Cancel cover upload",
+        "uploadCancelled": "You cancelled the upload.",
+        "confirmLeaveUploading": "Your novel is created, but its cover is still uploading. Leave and stop the upload? You can upload the cover again from the novel's settings.",
+        "confirmLeave": "Leave without creating this novel? What you entered will be lost.",
+        "errors": {
+            "create": "Could not create this novel."
+        }
+    },
+    "novelForm": {
+        "title": "Title",
+        "characterCount": "{count} / {max}",
+        "synopsisPlaceholder": "What is the story about? Readers see this on the novel page.",
+        "cover": "Cover",
+        "coverHelp": "Upload an image, or link to one. An uploaded image is shown instead of the image URL; remove the upload to use the URL again. Without either, readers see a generated cover.",
+        "coverUrl": "Cover image URL",
+        "coverUrlHidden": "Not shown while an uploaded image is set.",
+        "coverUrlHint": "A full http:// or https:// address of an image hosted elsewhere.",
+        "genres": "Genres",
+        "upTo": "(up to {max})",
+        "loadingGenres": "Loading genres…",
+        "genresFailed": "Genres could not be loaded. You can add them later in the novel settings.",
+        "noGenres": "No genres are available yet. An administrator adds them; you can choose genres later in the novel settings.",
+        "tagCount": "({count} / {max})",
+        "removeTag": "Remove tag {tag}",
+        "tagLimit": "Tag limit reached",
+        "tagPlaceholder": "Type a tag and press Enter",
+        "tagHint": "Readers can search by tag. Separate tags with Enter or a comma; each up to {max} characters.",
+        "completionStatus": "Completion status",
+        "more": "More",
+        "isbn": "ISBN",
+        "isbnHint": "Only if the novel also has a print or ebook edition.",
+        "coverPreview": "Cover preview",
+        "loadingUploadedCover": "Loading the uploaded cover",
+        "untitled": "Untitled novel",
+        "preview": {
+            "chosenOnCreate": "Showing the chosen image. It is uploaded when you create the novel.",
+            "chosen": "Showing the chosen image. Upload it to use it.",
+            "loading": "Loading the uploaded cover…",
+            "uploaded": "Showing the uploaded cover.",
+            "uploadFailed": "The uploaded cover could not be loaded, so the generated cover is shown.",
+            "invalidUrl": "Showing the generated cover until the address is a valid image URL.",
+            "url": "Showing the image from the URL."
+        },
+        "errors": {
+            "titleRequired": "Enter a title.",
+            "tooManyGenres": "Choose up to {max} genres.",
+            "tooManyTags": "Use up to {max} tags.",
+            "tagTooLong": "Each tag must be {max} characters or fewer.",
+            "coverUrlInvalid": "Use a full image address starting with http:// or https://."
+        }
+    },
+    "covers": {
+        "choose": "Choose an image",
+        "chooseAnother": "Choose another image",
+        "orDrop": "or drop one here",
+        "hint": "JPEG, PNG, or WebP, up to {max}, each side {min}–{maxSide} pixels. A 2:3 portrait image works best; other shapes are cropped.",
+        "checking": "Checking the image…",
+        "selectedImage": "Selected image",
+        "dimensions": "{width} × {height} pixels",
+        "notPortrait": "not 2:3, the edges are cropped",
+        "uploadedAfterCreate": "Uploaded after the novel is created.",
+        "uploading": "Uploading…",
+        "uploadProgress": "Cover upload",
+        "upload": "Upload cover",
+        "cancelUpload": "Cancel upload",
+        "uploadedSet": "An uploaded cover is set.",
+        "removeUploaded": "Remove uploaded cover",
+        "removeTitle": "Remove the uploaded cover?",
+        "removeDeleted": "The image is deleted.",
+        "removeUsesUrl": "Readers see the cover from the image URL instead.",
+        "removeUsesGenerated": "Readers see a generated cover until you add another.",
+        "keep": "Keep cover",
+        "remove": "Remove cover",
+        "uploaded": "Cover uploaded.",
+        "removed": "Uploaded cover removed.",
+        "errors": {
+            "type": "Choose a JPEG, PNG, or WebP image.",
+            "empty": "This file is empty. Choose another image.",
+            "tooLarge": "This image is {size}, larger than the {max} limit. Choose a smaller one.",
+            "tooSmall": "This image is {width} × {height} pixels. Each side must be at least {min} pixels.",
+            "tooBig": "This image is {width} × {height} pixels. Each side must be at most {max} pixels.",
+            "unreadable": "This image could not be read. It may be damaged, or saved in a format other than its name suggests.",
+            "remove": "Could not remove the cover.",
+            "preview": "The uploaded cover could not be loaded for the preview."
+        }
+    },
+    "dashboard": {
+        "forbiddenTitle": "You cannot edit this novel",
+        "forbidden": "Writers can edit only the novels they created.",
+        "unpublishedHint": "Readers see this novel once you publish its first chapter.",
+        "viewAsReader": "View as reader",
+        "sections": "Novel sections",
+        "noChaptersTitle": "No chapters yet",
+        "noChapters": "A new chapter opens straight in the editor. It stays a private draft until you publish it.",
+        "writeFirst": "Write the first chapter",
+        "reorderHint": "Drag chapters to reorder them, or use the arrow buttons. Readers see the new order at once.",
+        "dragToReorder": "Drag to reorder",
+        "publishedOn": "Published {date}",
+        "publishDisabled": "Publishing is disabled while the novel is taken down",
+        "moveUp": "Move “{title}” up",
+        "moveDown": "Move “{title}” down",
+        "moved": "Moved “{title}” to position {position}.",
+        "reorderFailed": "{reason} The previous order was restored.",
+        "reorderFailedShort": "The chapter order could not be saved.",
+        "details": "Novel details",
+        "detailsSaved": "Novel details saved. Readers see the changes at once.",
+        "coverNotUploadedTitle": "The novel was created, but its cover was not uploaded",
+        "chooseCoverAgain": "Choose the image again below.",
+        "dangerZone": "Danger zone",
+        "dangerZoneDescription": "Deleting the novel removes every chapter, all saved versions, and readers' library entries. This cannot be undone.",
+        "deleteNovel": "Delete novel",
+        "deleteNovelTitle": "Delete this novel?",
+        "deleteNovelDescription": "This permanently deletes {title}, its {chapters}, and every saved version.",
+        "typeTitle": "Type the novel's title to confirm",
+        "deleteChapter": "Delete chapter",
+        "published": "“{title}” is published. Readers see it now.",
+        "unpublished": "“{title}” is unpublished and hidden from readers.",
+        "deleted": "“{title}” was deleted.",
+        "confirmLeave": "Leave without saving the novel details?",
+        "confirm": {
+            "publishTitle": "Publish “{title}”?",
+            "publishChangesTitle": "Publish changes to “{title}”?",
+            "unpublishTitle": "Unpublish “{title}”?",
+            "deleteTitle": "Delete “{title}”?",
+            "publishDraft": "Readers can open this chapter right away, as chapter {number}.",
+            "publishesNovel": "This also publishes the novel, so it appears in the catalog.",
+            "keepEditing": "You can keep editing afterwards. Readers see edits only after you publish the changes.",
+            "publishChanges": "Readers will see the latest saved text instead of the version they see now.",
+            "unpublish": "Readers can no longer open this chapter. Your text and its history are kept, and you can publish it again later.",
+            "delete": "This deletes the chapter and all its saved versions. It cannot be undone.",
+            "deletePublished": "Readers lose access to it immediately."
+        },
+        "errors": {
+            "publish": "Could not publish this chapter.",
+            "unpublish": "Could not unpublish this chapter.",
+            "delete": "Could not delete this chapter.",
+            "reorder": "Could not save the new order.",
+            "publishTakenDown": "This novel was taken down by an administrator, so its chapters cannot be published until it is restored.",
+            "publishEmpty": "Write some text in this chapter before publishing it.",
+            "publishUntitled": "Give this chapter a title before publishing it.",
+            "saveDetails": "Could not save the novel details.",
+            "deleteNovel": "Could not delete this novel."
+        }
+    },
+    "editor": {
+        "history": "History",
+        "opening": "Opening chapter…",
+        "openFailedTitle": "Unable to open this chapter",
+        "backToChapters": "Back to chapters",
+        "localCopyTitle": "Unsaved text found in this browser",
+        "localCopy": "A copy from {time} ({words}) was not saved to the server.",
+        "localCopySavedElsewhere": "The chapter was also saved elsewhere after that copy was made.",
+        "earlierVisit": "an earlier visit",
+        "restore": "Restore it",
+        "discardCopy": "Discard copy",
+        "keptInBrowser": "Your text is kept in this browser.",
+        "chapterTitle": "Chapter title",
+        "titleBlank": "Enter a title. The previous title is kept until you do.",
+        "titleHint": "Readers see title changes immediately, even before you publish.",
+        "chapterText": "Chapter text",
+        "startWriting": "Start writing…",
+        "versionHistory": "Version history",
+        "closeHistory": "Close version history",
+        "historyHint": "Autosave updates the working draft in place. A new version starts after each publish.",
+        "loadingVersions": "Loading versions…",
+        "nothingSaved": "Nothing saved yet.",
+        "version": "Version {number}",
+        "readersSeeThis": "Readers see this",
+        "workingDraft": "Working draft",
+        "lastSaved": "Last saved {time}",
+        "olderUnavailable": "Opening an older version is not available yet.",
+        "visibility": {
+            "draft": "Draft: only you can see this chapter until you publish it.",
+            "changes": "Readers still see the published version. Publish changes when you are ready.",
+            "published": "Published: readers see this text. New edits stay private until you publish them."
+        },
+        "confirm": {
+            "publishTitle": "Publish this chapter?",
+            "publishChangesTitle": "Publish your changes?",
+            "unpublishTitle": "Unpublish this chapter?",
+            "publishDraft": "Readers can open “{title}” right away, as chapter {number}.",
+            "publishChanges": "Readers will see the text in the editor now ({words}) instead of the version they see today."
+        },
+        "conflict": {
+            "title": "This chapter was changed somewhere else",
+            "description": "Another tab or device saved this chapter after you opened it, so your latest changes were not saved. Choose which text to keep.",
+            "savedElsewhere": "Saved elsewhere:",
+            "savedVersion": "{words}, {time}",
+            "loading": "loading…",
+            "yourText": "Your text:",
+            "notSaved": "{words}, not saved",
+            "restoreHint": "If you load the saved version, your text stays in this browser and you can restore it.",
+            "loadSaved": "Load the saved version",
+            "keepMine": "Keep my text"
+        },
+        "publishedNow": "Published. Readers see this text now.",
+        "unpublishedNow": "Unpublished. Readers can no longer open this chapter.",
+        "confirmLeave": "Some changes are not saved to the server yet. A copy is kept in this browser and offered when you come back. Leave anyway?",
+        "errors": {
+            "save": "The chapter could not be saved.",
+            "loadSaved": "Could not load the saved version.",
+            "versions": "Could not load the version history.",
+            "saveBeforePublish": "Save the chapter before publishing it. Check the save status above and try again.",
+            "publishTakenDown": "This novel was taken down by an administrator, so this chapter cannot be published until it is restored. Your text is saved."
+        }
     }
 }

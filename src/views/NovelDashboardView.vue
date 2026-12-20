@@ -1,16 +1,16 @@
 <template>
   <div class="mx-auto max-w-6xl space-y-6">
     <router-link :to="{ name: 'Writing' }" class="inline-flex rounded text-sm font-medium text-blue-3 hover:text-blue-2">
-      ← My novels
+      ← {{ $t('nav.myNovels') }}
     </router-link>
 
-    <LoadingState v-if="loading" label="Loading novel…" />
+    <LoadingState v-if="loading" :label="$t('novelPage.loading')" />
 
-    <AppAlert v-else-if="loadError" tone="error" :title="forbidden ? 'You cannot edit this novel' : 'Unable to open this novel'">
-      {{ forbidden ? 'Writers can edit only the novels they created.' : loadError }}
+    <AppAlert v-else-if="loadError" tone="error" :title="forbidden ? $t('dashboard.forbiddenTitle') : $t('novelPage.loadFailedTitle')">
+      {{ forbidden ? $t('dashboard.forbidden') : loadError }}
       <template #actions>
-        <AppButton v-if="!forbidden" variant="danger" size="sm" @click="load">Try again</AppButton>
-        <AppButton variant="secondary" size="sm" :to="{ name: 'Writing' }">My novels</AppButton>
+        <AppButton v-if="!forbidden" variant="danger" size="sm" @click="load">{{ $t('common.tryAgain') }}</AppButton>
+        <AppButton variant="secondary" size="sm" :to="{ name: 'Writing' }">{{ $t('nav.myNovels') }}</AppButton>
       </template>
     </AppAlert>
 
@@ -27,16 +27,16 @@
             >
               {{ novelStatusLabel(novel) }}
             </span>
-            <span v-if="takenDown" class="rounded-full bg-red-1/15 px-2 py-0.5 text-xs font-medium text-red-1">Taken down</span>
+            <span v-if="takenDown" class="rounded-full bg-red-1/15 px-2 py-0.5 text-xs font-medium text-red-1">{{ $t('moderationState.taken_down') }}</span>
             <CompletionBadge :status="novel.completionStatus" />
           </div>
           <h1 class="mt-2 break-words text-2xl font-semibold text-gray-1 sm:text-3xl">{{ novel.title }}</h1>
           <p class="mt-1 text-sm text-gray-2">
-            {{ pluralize(publishedCount, 'published chapter') }} · {{ pluralize(chapters.length - publishedCount, 'draft') }}
-            <template v-if="novel.updatedAt"> · Updated {{ relativeTime(novel.updatedAt) }}</template>
+            {{ countLabel('publishedChapters', publishedCount) }} · {{ countLabel('drafts', chapters.length - publishedCount) }}
+            <template v-if="novel.updatedAt"> · {{ $t('novel.updatedAgo', { time: relativeTime(novel.updatedAt) }) }}</template>
           </p>
           <p v-if="!isPublishedNovel(novel)" class="mt-1 text-sm text-gray-2">
-            Readers see this novel once you publish its first chapter.
+            {{ $t('dashboard.unpublishedHint') }}
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -45,15 +45,15 @@
             variant="secondary"
             :to="{ name: 'Novel', params: { novelId: String(novel.id) } }"
           >
-            View as reader
+            {{ $t('dashboard.viewAsReader') }}
           </AppButton>
-          <AppButton size="lg" :loading="creating" @click="newChapter">New chapter</AppButton>
+          <AppButton size="lg" :loading="creating" @click="newChapter">{{ $t('writerHome.newChapter') }}</AppButton>
         </div>
       </header>
 
       <TakedownNotice v-if="novel.moderation && takenDown" :moderation="novel.moderation" />
 
-      <div role="tablist" aria-label="Novel sections" class="flex gap-1 border-b border-black-4">
+      <div role="tablist" :aria-label="$t('dashboard.sections')" class="flex gap-1 border-b border-black-4">
         <button
           v-for="item in TABS"
           :id="`tab-${item.id}`"
@@ -69,7 +69,7 @@
           @keydown.right.prevent="selectTab(item.id === 'chapters' ? 'settings' : 'chapters', true)"
           @keydown.left.prevent="selectTab(item.id === 'chapters' ? 'settings' : 'chapters', true)"
         >
-          {{ item.label }}
+          {{ $t(item.labelKey) }}
         </button>
       </div>
 
@@ -82,17 +82,17 @@
         <EmptyState
           v-if="!chapters.length"
           icon="pen"
-          title="No chapters yet"
-          description="A new chapter opens straight in the editor. It stays a private draft until you publish it."
+          :title="$t('dashboard.noChaptersTitle')"
+          :description="$t('dashboard.noChapters')"
         >
-          <AppButton :loading="creating" @click="newChapter">Write the first chapter</AppButton>
+          <AppButton :loading="creating" @click="newChapter">{{ $t('dashboard.writeFirst') }}</AppButton>
         </EmptyState>
 
         <template v-else>
           <p v-if="chapters.length > 1" class="text-sm text-gray-2">
-            Drag chapters to reorder them, or use the arrow buttons. Readers see the new order at once.
+            {{ $t('dashboard.reorderHint') }}
           </p>
-          <ol class="divide-y divide-black-4 overflow-hidden rounded-lg border border-black-4 bg-black-2" aria-label="Chapters">
+          <ol class="divide-y divide-black-4 overflow-hidden rounded-lg border border-black-4 bg-black-2" :aria-label="$t('novelPage.chapters')">
             <li
               v-for="(chapter, index) in chapters"
               :key="chapter.chapterId"
@@ -108,7 +108,7 @@
               @dragend="resetDrag"
             >
               <div class="flex min-w-0 flex-1 items-start gap-3">
-                <span class="mt-1 hidden cursor-grab select-none text-gray-2 md:inline" aria-hidden="true" title="Drag to reorder">⋮⋮</span>
+                <span class="mt-1 hidden cursor-grab select-none text-gray-2 md:inline" aria-hidden="true" :title="$t('dashboard.dragToReorder')">⋮⋮</span>
                 <span class="mt-0.5 w-8 shrink-0 text-right font-mono text-sm text-gray-2">{{ index + 1 }}</span>
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
@@ -121,10 +121,18 @@
                     <ChapterStatusBadge :chapter="chapter" />
                   </div>
                   <p class="mt-1 text-xs text-gray-2">
-                    {{ pluralize(chapter.wordCount || 0, 'word') }}
-                    · Updated <time :datetime="chapter.updatedAt" :title="formatDate(chapter.updatedAt)">{{ relativeTime(chapter.updatedAt) }}</time>
+                    {{ countLabel('words', chapter.wordCount || 0) }}
+                    · <i18n-t keypath="novel.updatedAgo">
+                      <template #time>
+                        <time :datetime="chapter.updatedAt" :title="formatDate(chapter.updatedAt)">{{ relativeTime(chapter.updatedAt) }}</time>
+                      </template>
+                    </i18n-t>
                     <template v-if="chapter.publishedAt">
-                      · Published <time :datetime="chapter.publishedAt">{{ formatDate(chapter.publishedAt) }}</time>
+                      · <i18n-t keypath="dashboard.publishedOn">
+                        <template #date>
+                          <time :datetime="chapter.publishedAt">{{ formatDate(chapter.publishedAt) }}</time>
+                        </template>
+                      </i18n-t>
                     </template>
                   </p>
                   <p v-if="rowError[chapter.chapterId]" class="mt-1 text-sm text-red-1" role="alert">{{ rowError[chapter.chapterId] }}</p>
@@ -132,13 +140,13 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-1 pl-11 md:pl-0">
-                <AppButton size="sm" variant="secondary" :to="editorLink(chapter)">Edit</AppButton>
+                <AppButton size="sm" variant="secondary" :to="editorLink(chapter)">{{ $t('common.edit') }}</AppButton>
                 <AppButton
                   v-if="publishActionLabel(chapter)"
                   size="sm"
                   :loading="busyChapter === chapter.chapterId"
                   :disabled="busyChapter !== null || takenDown"
-                  :title="takenDown ? 'Publishing is disabled while the novel is taken down' : undefined"
+                  :title="takenDown ? $t('dashboard.publishDisabled') : undefined"
                   @click="ask('publish', chapter)"
                 >
                   {{ publishActionLabel(chapter) }}
@@ -150,17 +158,17 @@
                   :disabled="busyChapter !== null"
                   @click="ask('unpublish', chapter)"
                 >
-                  Unpublish
+                  {{ $t('chapterActions.unpublish') }}
                 </AppButton>
                 <AppButton size="sm" variant="ghost" :disabled="busyChapter !== null" @click="ask('delete', chapter)">
-                  Delete
+                  {{ $t('common.delete') }}
                 </AppButton>
                 <span class="ml-1 inline-flex">
                   <button
                     type="button"
                     class="inline-flex h-8 w-8 items-center justify-center rounded-l-md border border-black-4 text-gray-2 hover:bg-black-3 hover:text-gray-1 disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="index === 0 || reordering"
-                    :aria-label="`Move “${chapter.title}” up`"
+                    :aria-label="$t('dashboard.moveUp', { title: chapter.title })"
                     :data-move="`${chapter.chapterId}:up`"
                     @click="move(index, index - 1)"
                   >
@@ -170,7 +178,7 @@
                     type="button"
                     class="-ml-px inline-flex h-8 w-8 items-center justify-center rounded-r-md border border-black-4 text-gray-2 hover:bg-black-3 hover:text-gray-1 disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="index === chapters.length - 1 || reordering"
-                    :aria-label="`Move “${chapter.title}” down`"
+                    :aria-label="$t('dashboard.moveDown', { title: chapter.title })"
                     :data-move="`${chapter.chapterId}:down`"
                     @click="move(index, index + 1)"
                   >
@@ -186,14 +194,14 @@
       <!-- Settings -->
       <section v-else id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" class="space-y-6">
         <AppCard>
-          <h2 class="mb-4 text-lg font-semibold text-gray-1">Novel details</h2>
-          <AppAlert v-if="settingsSaved" tone="success" class="mb-4">Novel details saved. Readers see the changes at once.</AppAlert>
-          <AppAlert v-if="createCoverError" tone="warning" class="mb-4" title="The novel was created, but its cover was not uploaded">
-            {{ createCoverError }} Choose the image again below.
+          <h2 class="mb-4 text-lg font-semibold text-gray-1">{{ $t('dashboard.details') }}</h2>
+          <AppAlert v-if="settingsSaved" tone="success" class="mb-4">{{ $t('dashboard.detailsSaved') }}</AppAlert>
+          <AppAlert v-if="createCoverError" tone="warning" class="mb-4" :title="$t('dashboard.coverNotUploadedTitle')">
+            {{ createCoverError }} {{ $t('dashboard.chooseCoverAgain') }}
           </AppAlert>
           <NovelMetadataForm
             :initial="settingsInitial"
-            submit-label="Save changes"
+            :submit-label="$t('common.saveChanges')"
             :busy="settingsSaving"
             :server-errors="settingsErrors"
             :general-error="settingsError"
@@ -207,50 +215,52 @@
             @cover-removed="onCoverChanged(null)"
           >
             <template #secondary="{ changed, reset }">
-              <AppButton v-if="changed" variant="secondary" :disabled="settingsSaving" @click="reset">Discard changes</AppButton>
+              <AppButton v-if="changed" variant="secondary" :disabled="settingsSaving" @click="reset">{{ $t('common.discardChanges') }}</AppButton>
             </template>
           </NovelMetadataForm>
         </AppCard>
 
         <section class="rounded-lg border border-red-1/40 p-5" aria-labelledby="danger-zone">
-          <h2 id="danger-zone" class="text-lg font-semibold text-red-1">Danger zone</h2>
+          <h2 id="danger-zone" class="text-lg font-semibold text-red-1">{{ $t('dashboard.dangerZone') }}</h2>
           <p class="mt-1 text-sm text-gray-2">
-            Deleting the novel removes every chapter, all saved versions, and readers' library entries. This cannot be undone.
+            {{ $t('dashboard.dangerZoneDescription') }}
           </p>
-          <AppButton class="mt-4" variant="danger" @click="openDeleteNovel">Delete novel</AppButton>
+          <AppButton class="mt-4" variant="danger" @click="openDeleteNovel">{{ $t('dashboard.deleteNovel') }}</AppButton>
         </section>
       </section>
     </template>
 
     <AppDialog id="chapter-confirm" :open="Boolean(pending)" :title="confirmTitle" @close="pending = null">
       <template v-if="pending?.kind === 'publish' && pending.chapter.status === 'draft'">
-        <p>Readers can open this chapter right away, as chapter {{ chapterNumber(pending.chapter) }}.</p>
-        <p v-if="novel && !isPublishedNovel(novel)">This also publishes the novel, so it appears in the catalog.</p>
-        <p>You can keep editing afterwards. Readers see edits only after you publish the changes.</p>
+        <p>{{ $t('dashboard.confirm.publishDraft', { number: chapterNumber(pending.chapter) }) }}</p>
+        <p v-if="novel && !isPublishedNovel(novel)">{{ $t('dashboard.confirm.publishesNovel') }}</p>
+        <p>{{ $t('dashboard.confirm.keepEditing') }}</p>
       </template>
       <template v-else-if="pending?.kind === 'publish'">
-        <p>Readers will see the latest saved text instead of the version they see now.</p>
+        <p>{{ $t('dashboard.confirm.publishChanges') }}</p>
       </template>
       <template v-else-if="pending?.kind === 'unpublish'">
-        <p>Readers can no longer open this chapter. Your text and its history are kept, and you can publish it again later.</p>
+        <p>{{ $t('dashboard.confirm.unpublish') }}</p>
       </template>
       <template v-else-if="pending?.kind === 'delete'">
-        <p>This deletes the chapter and all its saved versions. It cannot be undone.</p>
-        <p v-if="pending.chapter.status === 'published'">Readers lose access to it immediately.</p>
+        <p>{{ $t('dashboard.confirm.delete') }}</p>
+        <p v-if="pending.chapter.status === 'published'">{{ $t('dashboard.confirm.deletePublished') }}</p>
       </template>
       <template #actions>
-        <AppButton variant="secondary" @click="pending = null">Cancel</AppButton>
+        <AppButton variant="secondary" @click="pending = null">{{ $t('common.cancel') }}</AppButton>
         <AppButton :variant="pending?.kind === 'publish' ? 'primary' : 'danger'" @click="confirmPending">{{ confirmLabel }}</AppButton>
       </template>
     </AppDialog>
 
-    <AppDialog id="novel-delete" :open="deleteNovelOpen" title="Delete this novel?" @close="deleteNovelOpen = false">
-      <p>
-        This permanently deletes <strong class="text-gray-1">{{ novel?.title }}</strong>, its {{ pluralize(chapters.length, 'chapter') }},
-        and every saved version.
-      </p>
+    <AppDialog id="novel-delete" :open="deleteNovelOpen" :title="$t('dashboard.deleteNovelTitle')" @close="deleteNovelOpen = false">
+      <i18n-t keypath="dashboard.deleteNovelDescription" tag="p">
+        <template #title>
+          <strong class="text-gray-1">{{ novel?.title }}</strong>
+        </template>
+        <template #chapters>{{ countLabel('chapters', chapters.length) }}</template>
+      </i18n-t>
       <div>
-        <label for="delete-confirm" class="block text-sm font-medium text-gray-2">Type the novel's title to confirm</label>
+        <label for="delete-confirm" class="block text-sm font-medium text-gray-2">{{ $t('dashboard.typeTitle') }}</label>
         <input
           id="delete-confirm"
           v-model="deleteConfirmText"
@@ -261,9 +271,9 @@
       </div>
       <AppAlert v-if="deleteNovelError" tone="error">{{ deleteNovelError }}</AppAlert>
       <template #actions>
-        <AppButton variant="secondary" :disabled="deletingNovel" @click="deleteNovelOpen = false">Cancel</AppButton>
+        <AppButton variant="secondary" :disabled="deletingNovel" @click="deleteNovelOpen = false">{{ $t('common.cancel') }}</AppButton>
         <AppButton variant="danger" :loading="deletingNovel" :disabled="!deleteConfirmed || deletingNovel" @click="deleteNovel">
-          Delete novel
+          {{ $t('dashboard.deleteNovel') }}
         </AppButton>
       </template>
     </AppDialog>
@@ -271,9 +281,9 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
 import { storeToRefs } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import {
@@ -321,19 +331,20 @@ import {
   updateNovelPayload
 } from '@/domain/manuscripts'
 import { isTakenDown } from '@/domain/moderation'
-import { formatDate, pluralize, relativeTime } from '@/domain/novelFormat'
+import { countLabel, formatDate, relativeTime } from '@/domain/novelFormat'
 import { useAuthStore } from '@/store/auth'
 
 type Tab = 'chapters' | 'settings'
 type PendingKind = 'publish' | 'unpublish' | 'delete'
 
-const TABS: { id: Tab, label: string }[] = [
-  { id: 'chapters', label: 'Chapters' },
-  { id: 'settings', label: 'Settings' }
+const TABS: { id: Tab, labelKey: string }[] = [
+  { id: 'chapters', labelKey: 'novelPage.chapters' },
+  { id: 'settings', labelKey: 'writerHome.settings' }
 ]
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const { isReader } = storeToRefs(useAuthStore())
 
 const novelId = computed(() => String(route.params.novelId))
@@ -374,7 +385,7 @@ async function load (): Promise<void> {
   } catch (error) {
     novel.value = null
     forbidden.value = isNovelForbiddenError(error)
-    loadError.value = translate(getManuscriptApiError(error))
+    loadError.value = getManuscriptApiError(error)
   } finally {
     loading.value = false
   }
@@ -390,7 +401,7 @@ async function refreshNovel (): Promise<void> {
 
 function selectTab (id: Tab, focus = false): void {
   if (tab.value === 'settings' && id !== 'settings' && settingsDirty.value) {
-    if (!window.confirm('Leave without saving the novel details?')) {
+    if (!window.confirm(t('dashboard.confirmLeave'))) {
       return
     }
 
@@ -412,7 +423,7 @@ async function newChapter (): Promise<void> {
     const chapter = await createManuscriptChapter(novelId.value)
     await router.push(editorLink(chapter))
   } catch (error) {
-    message.value = { tone: 'error', text: translate(getChapterApiError(error, 'Could not create a chapter.')) }
+    message.value = { tone: 'error', text: getChapterApiError(error, 'writerHome.errors.createChapter') }
     selectTab('chapters')
   } finally {
     creating.value = false
@@ -440,11 +451,11 @@ async function move (from: number, to: number): Promise<void> {
   try {
     const result = await reorderManuscriptChapters(novelId.value, next.map((chapter) => chapter.chapterId))
     chapters.value = chaptersAfterReorder(result, next)
-    announcement.value = `Moved “${moved.title}” to position ${to + 1}.`
+    announcement.value = t('dashboard.moved', { title: moved.title, position: to + 1 })
   } catch (error) {
     chapters.value = previous
-    message.value = { tone: 'error', text: `${translate(getChapterApiError(error, 'Could not save the new order.'))} The previous order was restored.` }
-    announcement.value = 'The chapter order could not be saved.'
+    message.value = { tone: 'error', text: t('dashboard.reorderFailed', { reason: getChapterApiError(error, 'dashboard.errors.reorder') }) }
+    announcement.value = t('dashboard.reorderFailedShort')
   } finally {
     reordering.value = false
   }
@@ -496,21 +507,21 @@ const confirmTitle = computed(() => {
     return ''
   }
 
-  const title = `“${value.chapter.title}”`
+  const title = value.chapter.title
 
   if (value.kind === 'publish') {
-    return value.chapter.status === 'draft' ? `Publish ${title}?` : `Publish changes to ${title}?`
+    return value.chapter.status === 'draft' ? t('dashboard.confirm.publishTitle', { title }) : t('dashboard.confirm.publishChangesTitle', { title })
   }
 
-  return value.kind === 'unpublish' ? `Unpublish ${title}?` : `Delete ${title}?`
+  return value.kind === 'unpublish' ? t('dashboard.confirm.unpublishTitle', { title }) : t('dashboard.confirm.deleteTitle', { title })
 })
 
 const confirmLabel = computed(() => {
   if (pending.value?.kind === 'publish') {
-    return publishActionLabel(pending.value.chapter) || 'Publish'
+    return publishActionLabel(pending.value.chapter) || t('chapterActions.publish')
   }
 
-  return pending.value?.kind === 'unpublish' ? 'Unpublish' : 'Delete chapter'
+  return pending.value?.kind === 'unpublish' ? t('chapterActions.unpublish') : t('dashboard.deleteChapter')
 })
 
 function ask (kind: PendingKind, chapter: ManuscriptChapter): void {
@@ -526,18 +537,18 @@ function publishError (error: unknown): string {
   const field = getFieldError(error)?.field
 
   if (isConflictError(error)) {
-    return 'This novel was taken down by an administrator, so its chapters cannot be published until it is restored.'
+    return t('dashboard.errors.publishTakenDown')
   }
 
   if (field === 'body') {
-    return 'Write some text in this chapter before publishing it.'
+    return t('dashboard.errors.publishEmpty')
   }
 
   if (field === 'title') {
-    return 'Give this chapter a title before publishing it.'
+    return t('dashboard.errors.publishUntitled')
   }
 
-  return translate(getChapterApiError(error, 'Could not publish this chapter.'))
+  return getChapterApiError(error, 'dashboard.errors.publish')
 }
 
 async function confirmPending (): Promise<void> {
@@ -554,21 +565,21 @@ async function confirmPending (): Promise<void> {
   try {
     if (value.kind === 'publish') {
       replaceChapter(await publishManuscriptChapter(novelId.value, value.chapter.chapterId))
-      message.value = { tone: 'success', text: `“${value.chapter.title}” is published. Readers see it now.` }
+      message.value = { tone: 'success', text: t('dashboard.published', { title: value.chapter.title }) }
     } else if (value.kind === 'unpublish') {
       replaceChapter(await unpublishManuscriptChapter(novelId.value, value.chapter.chapterId))
-      message.value = { tone: 'success', text: `“${value.chapter.title}” is unpublished and hidden from readers.` }
+      message.value = { tone: 'success', text: t('dashboard.unpublished', { title: value.chapter.title }) }
     } else {
       await deleteManuscriptChapter(novelId.value, value.chapter.chapterId)
       chapters.value = renumberChapters(chapters.value.filter((chapter) => chapter.chapterId !== value.chapter.chapterId))
-      message.value = { tone: 'success', text: `“${value.chapter.title}” was deleted.` }
+      message.value = { tone: 'success', text: t('dashboard.deleted', { title: value.chapter.title }) }
     }
 
     refreshNovel()
   } catch (error) {
     rowError[value.chapter.chapterId] = value.kind === 'publish'
       ? publishError(error)
-      : translate(getChapterApiError(error, `Could not ${value.kind} this chapter.`))
+      : getChapterApiError(error, `dashboard.errors.${value.kind}`)
 
     if (value.kind === 'publish' && isConflictError(error)) {
       // An administrator may have taken the novel down since it was loaded;
@@ -656,9 +667,9 @@ async function saveSettings (form: NovelForm): Promise<void> {
     const field = fieldError && novelFormField(fieldError.field)
 
     if (fieldError && field) {
-      settingsErrors.value = { [field]: translate(fieldError.message) }
+      settingsErrors.value = { [field]: fieldError.message }
     } else {
-      settingsError.value = translate(getManuscriptApiError(error, 'Could not save the novel details.'))
+      settingsError.value = getManuscriptApiError(error, 'dashboard.errors.saveDetails')
     }
   } finally {
     settingsSaving.value = false
@@ -691,7 +702,7 @@ async function deleteNovel (): Promise<void> {
     deleteNovelOpen.value = false
     await router.push({ name: 'Writing' })
   } catch (error) {
-    deleteNovelError.value = translate(getManuscriptApiError(error, 'Could not delete this novel.'))
+    deleteNovelError.value = getManuscriptApiError(error, 'dashboard.errors.deleteNovel')
   } finally {
     deletingNovel.value = false
   }
@@ -702,7 +713,7 @@ onBeforeRouteLeave(() => {
     return true
   }
 
-  return window.confirm('Leave without saving the novel details?')
+  return window.confirm(t('dashboard.confirmLeave'))
 })
 
 watch(novelId, () => {

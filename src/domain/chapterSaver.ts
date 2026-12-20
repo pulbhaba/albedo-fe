@@ -1,4 +1,5 @@
 import type { ChapterDraft, SaveChapterInput } from '@/api/novels'
+import { t } from '@/i18n'
 
 import {
   AutosaveEvent,
@@ -34,7 +35,7 @@ export type SaveFailure = 'conflict' | 'offline' | 'error'
 /** `runAction` with `requireSaved` found text that could not be saved. */
 export class UnsavedChangesError extends Error {
   constructor () {
-    super('Save the chapter first. Check the save status and try again.')
+    super(t('autosave.saveFirst'))
     this.name = 'UnsavedChangesError'
   }
 }

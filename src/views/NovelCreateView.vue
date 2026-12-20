@@ -1,19 +1,19 @@
 <template>
   <div class="mx-auto max-w-5xl space-y-6">
     <router-link :to="{ name: 'Writing' }" class="inline-flex rounded text-sm font-medium text-blue-3 hover:text-blue-2">
-      ← My novels
+      ← {{ $t('nav.myNovels') }}
     </router-link>
 
     <PageHeader
-      eyebrow="New novel"
-      title="Set up your novel"
-      description="Only the title is required. Readers see the novel after you publish its first chapter, and you can change everything here later."
+      :eyebrow="$t('routes.newNovel')"
+      :title="$t('novelCreate.title')"
+      :description="$t('novelCreate.description')"
     />
 
     <AppCard>
       <NovelMetadataForm
         :initial="initial"
-        submit-label="Create novel"
+        :submit-label="$t('novelCreate.submit')"
         :busy-label="busyLabel"
         :busy="submitting"
         :server-errors="serverErrors"
@@ -23,8 +23,8 @@
         @cover-file="coverFile = $event"
       >
         <template #secondary>
-          <AppButton v-if="coverProgress !== null" variant="secondary" @click="cancelCoverUpload">Cancel cover upload</AppButton>
-          <AppButton v-else variant="secondary" :to="{ name: 'Writing' }" :disabled="submitting">Cancel</AppButton>
+          <AppButton v-if="coverProgress !== null" variant="secondary" @click="cancelCoverUpload">{{ $t('novelCreate.cancelCoverUpload') }}</AppButton>
+          <AppButton v-else variant="secondary" :to="{ name: 'Writing' }" :disabled="submitting">{{ $t('common.cancel') }}</AppButton>
         </template>
       </NovelMetadataForm>
     </AppCard>
@@ -32,8 +32,8 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import {
@@ -55,8 +55,10 @@ import {
   NovelFormErrors,
   novelFormField
 } from '@/domain/manuscripts'
+import { formatNumber } from '@/i18n/format'
 
 const router = useRouter()
+const { t } = useI18n()
 const initial = emptyNovelForm()
 const submitting = ref(false)
 const dirty = ref(false)
@@ -69,8 +71,8 @@ let coverUpload: AbortController | null = null
 let leaving = false
 
 const busyLabel = computed(() => (coverProgress.value === null
-  ? 'Creating…'
-  : `Uploading cover… ${Math.round(coverProgress.value * 100)}%`))
+  ? t('novelCreate.creating')
+  : t('novelCreate.uploadingCover', { percent: formatNumber(coverProgress.value, { style: 'percent' }) })))
 
 /**
  * Uploads the chosen cover once the novel exists and returns why it failed,
@@ -87,7 +89,7 @@ async function uploadCover (novelId: string | number, file: File): Promise<strin
     })
     return ''
   } catch (error) {
-    return isCancelledRequest(error) ? 'You cancelled the upload.' : translate(getCoverApiError(error))
+    return isCancelledRequest(error) ? t('novelCreate.uploadCancelled') : getCoverApiError(error)
   } finally {
     coverProgress.value = null
     coverUpload = null
@@ -122,9 +124,9 @@ async function create (form: NovelForm): Promise<void> {
     const field = fieldError && novelFormField(fieldError.field)
 
     if (fieldError && field) {
-      serverErrors.value = { [field]: translate(fieldError.message) }
+      serverErrors.value = { [field]: fieldError.message }
     } else {
-      generalError.value = translate(getManuscriptApiError(error, 'Could not create this novel.'))
+      generalError.value = getManuscriptApiError(error, 'novelCreate.errors.create')
     }
   } finally {
     submitting.value = false
@@ -133,10 +135,7 @@ async function create (form: NovelForm): Promise<void> {
 
 onBeforeRouteLeave(() => {
   if (coverUpload) {
-    const leave = window.confirm(
-      'Your novel is created, but its cover is still uploading. Leave and stop the upload? ' +
-      'You can upload the cover again from the novel\'s settings.'
-    )
+    const leave = window.confirm(t('novelCreate.confirmLeaveUploading'))
 
     if (leave) {
       leaving = true
@@ -150,7 +149,7 @@ onBeforeRouteLeave(() => {
     return true
   }
 
-  return window.confirm('Leave without creating this novel? What you entered will be lost.')
+  return window.confirm(t('novelCreate.confirmLeave'))
 })
 
 onBeforeUnmount(() => {

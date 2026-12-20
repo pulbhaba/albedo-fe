@@ -29,15 +29,13 @@ const LOCALE_KEY = /^[a-z][\w-]*(\.[\w-]+)+\.?$/
 const STRING_LITERAL = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.|\$(?!\{))*)(?:`|\$\{)/g
 
 // Text that is the same in every language.
-const ALLOWED_TEXT = new Set<string>([])
+const ALLOWED_TEXT = new Set<string>(['https://…'])
 
 /**
  * Components not localised yet. Each pull request of the localisation work
  * removes the files it converts; the list must end empty.
  */
 const PENDING = new Set<string>([
-  'components/CoverUploadField.vue',
-  'components/NovelMetadataForm.vue',
   'views/admin/AdminChapterView.vue',
   'views/admin/AdminGenresView.vue',
   'views/admin/AdminLayout.vue',
@@ -46,11 +44,7 @@ const PENDING = new Set<string>([
   'views/admin/AdminUserDetailView.vue',
   'views/admin/AdminUsersView.vue',
   'views/admin/UserBadges.vue',
-  'views/ChapterEditorView.vue',
-  'views/NovelCreateView.vue',
-  'views/NovelDashboardView.vue',
-  'views/PromotionApprovalsView.vue',
-  'views/WriterHomeView.vue'
+  'views/PromotionApprovalsView.vue'
 ])
 
 interface Finding { file: string, line: number, text: string }

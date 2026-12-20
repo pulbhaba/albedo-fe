@@ -3,6 +3,8 @@ import { getNovelsApiUrl } from '@/config/runtime'
 import { isPublishedNovel } from '@/domain/manuscripts'
 import { isTakenDown } from '@/domain/moderation'
 import { safeCoverUrl } from '@/domain/novelFormat'
+import { t } from '@/i18n'
+import { formatNumber } from '@/i18n/format'
 
 /** Image types the novels service accepts for `PUT /manuscripts/{id}/cover`. */
 export const COVER_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
@@ -83,10 +85,10 @@ export function isCoverMediaType (type: string): type is CoverMediaType {
  */
 export function formatFileSize (bytes: number): string {
   if (bytes >= 1024 * 1024) {
-    return `${(Math.ceil(bytes / (1024 * 1024) * 10) / 10).toFixed(1).replace(/\.0$/, '')} MB`
+    return t('format.megabytes', { size: formatNumber(Math.ceil(bytes / (1024 * 1024) * 10) / 10, { maximumFractionDigits: 1 }) })
   }
 
-  return `${Math.max(1, Math.ceil(bytes / 1024))} KB`
+  return t('format.kilobytes', { size: formatNumber(Math.max(1, Math.ceil(bytes / 1024))) })
 }
 
 /**
@@ -95,15 +97,15 @@ export function formatFileSize (bytes: number): string {
  */
 export function validateCoverFile (file: { type: string, size: number }): string | null {
   if (!isCoverMediaType(file.type)) {
-    return 'Choose a JPEG, PNG, or WebP image.'
+    return t('covers.errors.type')
   }
 
   if (file.size === 0) {
-    return 'This file is empty. Choose another image.'
+    return t('covers.errors.empty')
   }
 
   if (file.size > MAX_COVER_BYTES) {
-    return `This image is ${formatFileSize(file.size)}, larger than the ${formatFileSize(MAX_COVER_BYTES)} limit. Choose a smaller one.`
+    return t('covers.errors.tooLarge', { size: formatFileSize(file.size), max: formatFileSize(MAX_COVER_BYTES) })
   }
 
   return null
@@ -112,11 +114,11 @@ export function validateCoverFile (file: { type: string, size: number }): string
 /** Checks decoded image dimensions against the service bounds. */
 export function validateCoverDimensions (width: number, height: number): string | null {
   if (width < MIN_COVER_SIDE || height < MIN_COVER_SIDE) {
-    return `This image is ${width} × ${height} pixels. Each side must be at least ${MIN_COVER_SIDE} pixels.`
+    return t('covers.errors.tooSmall', { width: formatNumber(width), height: formatNumber(height), min: formatNumber(MIN_COVER_SIDE) })
   }
 
   if (width > MAX_COVER_SIDE || height > MAX_COVER_SIDE) {
-    return `This image is ${width} × ${height} pixels. Each side must be at most ${MAX_COVER_SIDE.toLocaleString('en-US')} pixels.`
+    return t('covers.errors.tooBig', { width: formatNumber(width), height: formatNumber(height), max: formatNumber(MAX_COVER_SIDE) })
   }
 
   return null

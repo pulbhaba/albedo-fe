@@ -62,7 +62,7 @@ describe('cover file checks', () => {
     expect(validateCoverDimensions(200, 300)).toBeNull()
     expect(validateCoverDimensions(4000, 4000)).toBeNull()
     expect(validateCoverDimensions(199, 300)).toBe('This image is 199 × 300 pixels. Each side must be at least 200 pixels.')
-    expect(validateCoverDimensions(2000, 4001)).toBe('This image is 2000 × 4001 pixels. Each side must be at most 4,000 pixels.')
+    expect(validateCoverDimensions(2000, 4001)).toBe('This image is 2,000 × 4,001 pixels. Each side must be at most 4,000 pixels.')
   })
 
   it('formats file sizes', () => {

@@ -6,6 +6,8 @@ import type {
   UpdateNovelInput
 } from '@/api/novels'
 
+import { intlLocale, t } from '../i18n'
+import { formatNumber } from '../i18n/format'
 import { hasAllRoles, WRITER_ROLES } from '../router/access'
 
 /** Writing needs `ROLE_EDITOR`; administration does not include writing. */
@@ -21,7 +23,7 @@ export function isPublishedNovel (novel: Pick<Novel, 'status'>): boolean {
 
 /** Readers see a novel once one of its chapters is published. */
 export function novelStatusLabel (novel: Pick<Novel, 'status'>): string {
-  return isPublishedNovel(novel) ? 'Published' : 'Draft'
+  return isPublishedNovel(novel) ? t('chapterState.published') : t('chapterState.draft')
 }
 
 /** What readers see of a chapter, from the author's point of view. */
@@ -35,19 +37,13 @@ export function chapterState (chapter: Pick<ManuscriptChapter, 'status' | 'hasUn
   return chapter.hasUnpublishedChanges ? 'changes' : 'published'
 }
 
-const CHAPTER_STATE_LABELS: Record<ChapterState, string> = {
-  draft: 'Draft',
-  published: 'Published',
-  changes: 'Changes not published'
-}
-
 export function chapterStateLabel (state: ChapterState): string {
-  return CHAPTER_STATE_LABELS[state]
+  return t(`chapterState.${state}`)
 }
 
 /** Kept for callers that only know the stored status. */
 export function chapterStatusLabel (status: ManuscriptChapter['status']): string {
-  return status === 'published' ? 'Published' : 'Draft'
+  return status === 'published' ? t('chapterState.published') : t('chapterState.draft')
 }
 
 /** The publish action that applies, or `null` when nothing is pending. */
@@ -55,10 +51,10 @@ export function publishActionLabel (chapter: Pick<ManuscriptChapter, 'status' | 
   const state = chapterState(chapter)
 
   if (state === 'draft') {
-    return 'Publish'
+    return t('chapterActions.publish')
   }
 
-  return state === 'changes' ? 'Publish changes' : null
+  return state === 'changes' ? t('chapterActions.publishChanges') : null
 }
 
 /* Words */
@@ -238,33 +234,33 @@ export function validateNovelForm (form: NovelForm): NovelFormErrors {
   const coverUrl = form.coverUrl.trim()
 
   if (!title) {
-    errors.title = 'Enter a title.'
+    errors.title = t('novelForm.errors.titleRequired')
   } else if (title.length > MAX_TITLE_LENGTH) {
-    errors.title = `Use ${MAX_TITLE_LENGTH} characters or fewer.`
+    errors.title = t('validation.maxLength', { max: MAX_TITLE_LENGTH })
   }
 
   if (form.synopsis.trim().length > MAX_SYNOPSIS_LENGTH) {
-    errors.synopsis = `Use ${MAX_SYNOPSIS_LENGTH} characters or fewer.`
+    errors.synopsis = t('validation.maxLength', { max: formatNumber(MAX_SYNOPSIS_LENGTH) })
   }
 
   if (coverUrl && !isHttpUrl(coverUrl)) {
-    errors.coverUrl = 'Use a full image address starting with http:// or https://.'
+    errors.coverUrl = t('novelForm.errors.coverUrlInvalid')
   } else if (coverUrl.length > MAX_COVER_URL_LENGTH) {
-    errors.coverUrl = `Use ${MAX_COVER_URL_LENGTH} characters or fewer.`
+    errors.coverUrl = t('validation.maxLength', { max: formatNumber(MAX_COVER_URL_LENGTH) })
   }
 
   if (form.genres.length > MAX_GENRES) {
-    errors.genres = `Choose up to ${MAX_GENRES} genres.`
+    errors.genres = t('novelForm.errors.tooManyGenres', { max: MAX_GENRES })
   }
 
   if (form.tags.length > MAX_TAGS) {
-    errors.tags = `Use up to ${MAX_TAGS} tags.`
+    errors.tags = t('novelForm.errors.tooManyTags', { max: MAX_TAGS })
   } else if (form.tags.some((tag) => tag.length > MAX_TAG_LENGTH)) {
-    errors.tags = `Each tag must be ${MAX_TAG_LENGTH} characters or fewer.`
+    errors.tags = t('novelForm.errors.tagTooLong', { max: MAX_TAG_LENGTH })
   }
 
   if (form.isbn.trim().length > MAX_ISBN_LENGTH) {
-    errors.isbn = `Use ${MAX_ISBN_LENGTH} characters or fewer.`
+    errors.isbn = t('validation.maxLength', { max: MAX_ISBN_LENGTH })
   }
 
   return errors
@@ -388,7 +384,7 @@ export function retryDelay (attempts: number): number {
   return Math.min(30000, 2000 * 2 ** Math.max(0, attempts - 1))
 }
 
-export function formatClock (value: string, locale = 'en'): string {
+export function formatClock (value: string, locale = intlLocale()): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? ''
@@ -399,19 +395,19 @@ export function formatClock (value: string, locale = 'en'): string {
 export function autosaveLabel (state: AutosaveState, clock: (value: string) => string = formatClock): string {
   switch (state.status) {
   case 'saving':
-    return 'Saving…'
+    return t('autosave.saving')
   case 'offline':
-    return 'Offline – retrying'
+    return t('autosave.offline')
   case 'conflict':
-    return 'Conflict'
+    return t('autosave.conflict')
   case 'error':
-    return 'Not saved'
+    return t('autosave.error')
   default:
     if (state.dirty) {
-      return 'Unsaved changes'
+      return t('autosave.unsaved')
     }
 
-    return state.savedAt && state.status === 'saved' ? `Saved ${clock(state.savedAt)}` : 'All changes saved'
+    return state.savedAt && state.status === 'saved' ? t('autosave.savedAt', { time: clock(state.savedAt) }) : t('autosave.allSaved')
   }
 }
 

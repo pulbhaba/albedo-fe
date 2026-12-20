@@ -163,7 +163,7 @@ describe('novel form', () => {
     expect(errors.coverUrl).toMatch(/http/)
     expect(errors.genres).toBe('Choose up to 3 genres.')
     expect(errors.tags).toMatch(/30 characters/)
-    expect(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', synopsis: 'x'.repeat(5001) }).synopsis).toMatch(/5000/)
+    expect(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', synopsis: 'x'.repeat(5001) }).synopsis).toBe('Use at most 5,000 characters.')
     expect(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }).tags).toBe('Use up to 10 tags.')
     expect(validateNovelForm({ ...emptyNovelForm(), title: 'Fine', coverUrl: 'https://img.test/a.png' })).toEqual({})
   })
