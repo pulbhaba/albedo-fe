@@ -43,8 +43,10 @@ export const WRONG_CURRENT_PASSWORD_MESSAGE =
 /* eslint-disable prefer-regex-literals */
 const LINE_BREAKING_OR_CONTROL = new RegExp('[\\p{Cc}\\p{Zl}\\p{Zp}\\p{Cs}]', 'u')
 const FORMAT = new RegExp('^\\p{Cf}$', 'u')
+const INVISIBLE_OR_SPACE = new RegExp('^[\\p{C}\\p{Z}\\s]$', 'u')
 /* eslint-enable prefer-regex-literals */
 
+const ZERO_WIDTH_NON_JOINER = '\u200C'
 const ZERO_WIDTH_JOINER = '\u200D'
 
 /** Length in Unicode code points, as the service counts it. */
@@ -52,30 +54,44 @@ export function codePointLength (value: string): number {
   return Array.from(value).length
 }
 
+/** A letter, mark, number, punctuation, or symbol: not whitespace or hidden. */
+function isVisible (character: string | undefined): boolean {
+  return character !== undefined && !INVISIBLE_OR_SPACE.test(character)
+}
+
+function isRefused (character: string): boolean {
+  return LINE_BREAKING_OR_CONTROL.test(character) || FORMAT.test(character)
+}
+
 /**
- * True when the text has a character the service refuses in a one-line name:
- * control characters, line or paragraph separators, lone surrogates, or format
- * characters (bidi controls, zero-width spaces, BOM). A zero-width joiner is
- * allowed only between two visible characters, so emoji sequences still work.
+ * True when the text has a character that can hide or reorder text: control
+ * characters, line or paragraph separators, lone surrogates, or format
+ * characters (bidi controls, zero-width spaces and joiners, BOM). Used for
+ * email addresses, which never need a joiner.
+ */
+export function hasHiddenCharacter (value: string): boolean {
+  return Array.from(value).some(isRefused)
+}
+
+/**
+ * True when the text has a character the service refuses in a one-line name.
+ * Like `hasHiddenCharacter`, except that a zero-width joiner or non-joiner is
+ * allowed between two visible characters, as scripts such as Sinhala and emoji
+ * sequences need. A joiner at either end, next to whitespace, or next to
+ * another hidden character is refused.
  */
 export function hasDisallowedCharacter (value: string): boolean {
   const characters = Array.from(value)
 
   return characters.some((character, index) => {
-    if (LINE_BREAKING_OR_CONTROL.test(character)) {
-      return true
-    }
-
-    if (!FORMAT.test(character)) {
+    if (!isRefused(character)) {
       return false
     }
 
     return !(
-      character === ZERO_WIDTH_JOINER &&
-      index > 0 &&
-      index < characters.length - 1 &&
-      !FORMAT.test(characters[index - 1]) &&
-      !FORMAT.test(characters[index + 1])
+      (character === ZERO_WIDTH_JOINER || character === ZERO_WIDTH_NON_JOINER) &&
+      isVisible(characters[index - 1]) &&
+      isVisible(characters[index + 1])
     )
   })
 }
@@ -130,7 +146,7 @@ export function validateProfile (form: ProfileForm): ProfileErrors {
     errors.emailAddress = 'Enter your email address. It cannot be removed.'
   } else if (
     emailAddress.length > EMAIL_MAX_LENGTH ||
-    hasDisallowedCharacter(emailAddress) ||
+    hasHiddenCharacter(emailAddress) ||
     !/^[^@\s]+@[^@\s]+$/.test(emailAddress)
   ) {
     errors.emailAddress = 'Enter a valid email address.'

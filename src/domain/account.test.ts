@@ -7,6 +7,7 @@ import {
   EMAIL_IN_USE_MESSAGE,
   formatMemberSince,
   hasDisallowedCharacter,
+  hasHiddenCharacter,
   INVISIBLE_CHARACTER_MESSAGE,
   PASSWORD_RULE,
   PasswordForm,
@@ -58,7 +59,15 @@ describe('pen name characters', () => {
     ['lone surrogate', 'Dora\uD800'],
     ['leading zero-width joiner', '\u200DDora'],
     ['trailing zero-width joiner', 'Dora\u200D'],
-    ['joiner next to a format character', 'Do\u200D\u200Bra']
+    ['joiner next to a format character', 'Do\u200D\u200Bra'],
+    ['leading zero-width non-joiner', '\u200Cසිත්තර'],
+    ['trailing zero-width non-joiner', 'සිත්තර\u200C'],
+    ['doubled joiner', 'සිත්\u200D\u200Dතර'],
+    ['joiner followed by a non-joiner', 'සිත්\u200D\u200Cතර'],
+    ['joiner after a space', 'Dora \u200DWrites'],
+    ['non-joiner before a space', 'Dora\u200C Writes'],
+    ['joiner next to a right-to-left override', 'Do\u202E\u200Dra'],
+    ['lone joiner', '\u200C']
   ])('rejects a %s', (_, value) => {
     expect(hasDisallowedCharacter(value)).toBe(true)
     expect(validateProfile(form({ displayName: value })).displayName).toBe(INVISIBLE_CHARACTER_MESSAGE)
@@ -68,6 +77,34 @@ describe('pen name characters', () => {
     const family = '👩\u200D👩\u200D👧'
     expect(hasDisallowedCharacter(family)).toBe(false)
     expect(hasDisallowedCharacter('සිත්\u200Dතර')).toBe(false)
+  })
+
+  it('allows Sinhala pen names with a joiner or non-joiner between letters', () => {
+    const withJoiner = 'ශ්\u200Dරී ලංකා'
+    const withNonJoiner = 'සිත්\u200Cතර'
+    expect(hasDisallowedCharacter(withJoiner)).toBe(false)
+    expect(hasDisallowedCharacter(withNonJoiner)).toBe(false)
+    expect(validateProfile(form({ displayName: withJoiner, firstName: withNonJoiner }))).toEqual({})
+  })
+
+  it('allows an emoji sequence with a variation selector', () => {
+    expect(hasDisallowedCharacter('\u{1F3F3}\uFE0F\u200D\u{1F308}')).toBe(false)
+  })
+})
+
+describe('hidden characters in email addresses', () => {
+  it.each([
+    ['zero-width joiner', 'do\u200Dra@example.com'],
+    ['zero-width non-joiner', 'do\u200Cra@example.com'],
+    ['zero-width space', 'do\u200Bra@example.com'],
+    ['right-to-left override', 'do\u202Era@example.com']
+  ])('rejects a %s', (_, value) => {
+    expect(hasHiddenCharacter(value)).toBe(true)
+    expect(validateProfile(form({ emailAddress: value })).emailAddress).toBe('Enter a valid email address.')
+  })
+
+  it('accepts a plain address', () => {
+    expect(hasHiddenCharacter('dora@example.com')).toBe(false)
   })
 })
 
