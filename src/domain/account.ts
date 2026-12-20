@@ -41,10 +41,15 @@ export const WRONG_CURRENT_PASSWORD_MESSAGE =
 
 // Built with RegExp so the ES5 TypeScript target accepts the `u` flag.
 /* eslint-disable prefer-regex-literals */
-// Control, format, surrogate, private-use, and unassigned code points, plus
-// line and paragraph separators, as the services refuse them.
-const HIDDEN = new RegExp('^[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{Cn}\\p{Zl}\\p{Zp}]$', 'u')
-const INVISIBLE_OR_SPACE = new RegExp('^[\\p{C}\\p{Z}\\s]$', 'u')
+// Control, format, surrogate, and private-use code points, plus line and
+// paragraph separators, as the services refuse them. Unassigned code points
+// (Cn) are not included: browsers' Unicode data lags, so a newer emoji can look
+// unassigned here. Names accept them, as the auth service does; emails refuse
+// them as well.
+const HIDDEN = new RegExp('^[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{Zl}\\p{Zp}]$', 'u')
+const UNASSIGNED = new RegExp('^\\p{Cn}$', 'u')
+// Not a visible joiner neighbour. Unassigned code points count as visible.
+const INVISIBLE_OR_SPACE = new RegExp('^[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{Z}\\s]$', 'u')
 // Variation selectors: VS1-VS16, VS17-VS256, and the Mongolian free variation selectors.
 const VARIATION_SELECTOR = new RegExp('^[\\uFE00-\\uFE0F\\u{E0100}-\\u{E01EF}\\u180B-\\u180D\\u180F]$', 'u')
 /* eslint-enable prefer-regex-literals */
@@ -144,12 +149,13 @@ function isAllowedJoiner (characters: string[], index: number): boolean {
  * joiner.
  */
 export function hasHiddenCharacter (value: string): boolean {
-  return Array.from(value).some((character) => HIDDEN.test(character))
+  return Array.from(value).some((character) => HIDDEN.test(character) || UNASSIGNED.test(character))
 }
 
 /**
  * True when the text has a character the service refuses in a one-line name.
- * Like `hasHiddenCharacter`, except that a zero-width joiner or non-joiner is
+ * Like `hasHiddenCharacter`, except that unassigned code points are accepted
+ * (and count as visible), and a zero-width joiner or non-joiner is
  * allowed between two visible characters (Sinhala conjuncts, emoji sequences)
  * or right after a virama. A joiner at the start, next to whitespace, a blank
  * filler, or another hidden character is otherwise refused.

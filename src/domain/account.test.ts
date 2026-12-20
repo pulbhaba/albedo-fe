@@ -69,7 +69,6 @@ describe('pen name characters', () => {
     ['joiner next to a right-to-left override', 'Do\u202E\u200Dra'],
     ['lone joiner', '\u200C'],
     ['private-use character', 'Do\uE000ra'],
-    ['unassigned code point', 'Do\u0378ra'],
     ['word joiner', 'Dora\u2060Writes'],
     ['left-to-right isolate', 'Dora\u2066Writes'],
     ['right-to-left isolate', 'Dora\u2067Writes'],
@@ -111,6 +110,20 @@ describe('pen name characters', () => {
     expect(hasDisallowedCharacter('\u2764\uFE0F\u200D\u{1F525}')).toBe(false)
   })
 
+  it('accepts unassigned code points, which may be newer emoji the browser does not know yet', () => {
+    expect(hasDisallowedCharacter('Do\u0378ra')).toBe(false)
+    expect(validateProfile(form({ displayName: 'Do\u0378ra' })).displayName).toBeUndefined()
+  })
+
+  it.each([
+    ['before an unassigned code point', 'Do\u200D\u0378ra'],
+    ['after an unassigned code point', 'Do\u0378\u200Cra'],
+    ['between unassigned code points', '\u0378\u200D\u0379']
+  ])('allows a joiner %s', (_, value) => {
+    expect(hasDisallowedCharacter(value)).toBe(false)
+    expect(validateProfile(form({ displayName: value })).displayName).toBeUndefined()
+  })
+
   it.each([
     ['Malayalam chillu before a space', 'അവന\u0d4d\u200d പോയി'],
     ['Kannada joiner at the end', 'ಕ\u0ccd\u200d'],
@@ -129,6 +142,7 @@ describe('hidden characters in email addresses', () => {
     ['zero-width space', 'do\u200Bra@example.com'],
     ['right-to-left override', 'do\u202Era@example.com'],
     ['private-use character', 'do\uE000ra@example.com'],
+    ['unassigned code point', 'Do\u0378ra@example.com'],
     ['joiner after a virama', 'क\u094d\u200dष@example.com']
   ])('rejects a %s', (_, value) => {
     expect(hasHiddenCharacter(value)).toBe(true)
