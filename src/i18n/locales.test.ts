@@ -61,6 +61,27 @@ describe('locale files', () => {
     expect(messages.filter((message) => String(message).includes('ඇතුලු'))).toEqual([])
   })
 
+  describe('agreed Sinhala terms', () => {
+    const sinhala = locales.find((locale) => locale.name === 'si')
+    const translated = flatten(sinhala ? sinhala.messages : {})
+    const messages = Object.entries(translated)
+
+    it('never uses "පුරනය" for sign in', () => {
+      expect(messages.filter(([, message]) => String(message).includes('පුරනය')).map(([key]) => key)).toEqual([])
+      expect(translated['login.loginBtn']).toBe('ඇතුළු වන්න')
+    })
+
+    it('calls the display name "පෙන්වන නාමය"', () => {
+      expect(translated['signUp.displayName']).toBe('පෙන්වන නාමය')
+    })
+
+    it('uses the shared terms for pen name, entering a value, and readers', () => {
+      expect(translated['account.penName']).toBe('කතෘ නාමය')
+      expect(translated['login.usernamePrompt']).toContain('ඇතුළත් කරන්න')
+      expect(translated['signUp.displayNameHint']).toContain('පාඨකයන්')
+    })
+  })
+
   for (const locale of locales) {
     describe(locale.name, () => {
       const translated = flatten(locale.messages)
