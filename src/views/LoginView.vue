@@ -4,10 +4,10 @@
       <AppAlert v-if="notice === 'expired'" tone="info">{{ $t('login.sessionExpired') }}</AppAlert>
       <AppAlert v-else-if="notice === 'password-changed'" tone="success">{{ $t('login.passwordChanged') }}</AppAlert>
       <AppAlert v-else-if="notice === 'registered'" tone="success">{{ $t('login.registered') }}</AppAlert>
-      <AppAlert v-if="errorMessage" tone="error">{{ errorMessage }}</AppAlert>
+      <AppAlert v-if="loginFailed" tone="error">{{ $t('login.errorMessage') }}</AppAlert>
     </div>
 
-    <form class="space-y-5" :class="notice || errorMessage ? 'mt-5' : ''" @submit.prevent="handleLogin">
+    <form class="space-y-5" :class="notice || loginFailed ? 'mt-5' : ''" @submit.prevent="handleLogin">
       <FormField
         id="username"
         v-model="username"
@@ -44,7 +44,6 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppAlert from '@/components/AppAlert.vue'
@@ -57,11 +56,11 @@ import { useAuthStore } from '@/store/auth'
 const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
 
 const username = ref(typeof route.query.username === 'string' ? route.query.username : '')
 const password = ref('')
-const errorMessage = ref('')
+// Shown with $t at render, so it follows a language switch.
+const loginFailed = ref(false)
 const submitting = ref(false)
 
 const redirectTarget = computed(() => safeRedirectTarget(route.query.redirect))
@@ -98,13 +97,13 @@ async function handleLogin (): Promise<void> {
   }
 
   submitting.value = true
-  errorMessage.value = ''
+  loginFailed.value = false
 
   try {
     await authStore.login({ username: username.value.trim(), password: password.value })
     await router.replace(landingPath())
   } catch {
-    errorMessage.value = t('login.errorMessage')
+    loginFailed.value = true
   } finally {
     submitting.value = false
   }

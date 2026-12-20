@@ -13,5 +13,160 @@
         "sessionExpired": "Your session has ended. Sign in again to continue.",
         "registered": "Your account is ready. Sign in to start reading.",
         "passwordChanged": "Password changed — sign in with your new password. Your other devices were signed out too."
+    },
+    "app": {
+        "name": "Siththara",
+        "documentTitle": "{page} · {app}",
+        "skipToContent": "Skip to content"
+    },
+    "language": {
+        "label": "Language"
+    },
+    "common": {
+        "optional": "(optional)",
+        "loading": "Loading…",
+        "tryAgain": "Try again",
+        "saving": "Saving…",
+        "discardChanges": "Discard changes",
+        "goHome": "Go to your home page"
+    },
+    "nav": {
+        "main": "Main",
+        "novels": "Novels",
+        "library": "Library",
+        "myNovels": "My novels",
+        "becomeWriter": "Become a writer",
+        "admin": "Admin",
+        "yourAccount": "Your account",
+        "yourAccountPrefix": "Your account: ",
+        "accountTitleWithUsername": "{name} ({username}) · Your account",
+        "signedInAs": "Signed in as {name}",
+        "signOut": "Sign out",
+        "openMenu": "Open menu",
+        "closeMenu": "Close menu"
+    },
+    "routes": {
+        "login": "Sign in",
+        "signUp": "Create an account",
+        "novels": "Novels",
+        "novel": "Novel",
+        "chapter": "Chapter",
+        "library": "Library",
+        "becomeWriter": "Become a writer",
+        "myNovels": "My novels",
+        "newNovel": "New novel",
+        "novelDashboard": "Novel dashboard",
+        "editChapter": "Edit chapter",
+        "adminUsers": "Users",
+        "adminUser": "User",
+        "adminRequests": "Writer requests",
+        "adminNovels": "Novels",
+        "adminNovel": "Novel",
+        "adminChapter": "Chapter",
+        "adminGenres": "Genres",
+        "account": "Your account",
+        "forbidden": "Access denied",
+        "notFound": "Page not found"
+    },
+    "roles": {
+        "reader": "Reader",
+        "writer": "Writer",
+        "admin": "Administrator"
+    },
+    "errors": {
+        "network": "Could not reach the server. Check your connection and try again.",
+        "unauthorized": "Your session has ended. Sign in again to continue.",
+        "forbidden": "You do not have permission to do this.",
+        "notFound": "This item could not be found.",
+        "tooLarge": "This is too large to send.",
+        "rateLimited": "Too many requests. Wait a moment and try again.",
+        "server": "Something went wrong on the server. Try again in a moment.",
+        "invalidRequest": "The request was not accepted. Check the details and try again.",
+        "generic": "Something went wrong. Try again."
+    },
+    "validation": {
+        "maxLength": "Use at most {max} characters.",
+        "singleLine": "Use a single line of text.",
+        "invisibleCharacters": "Remove line breaks and invisible formatting characters (such as direction marks or zero-width spaces).",
+        "invalidValue": "Check this value.",
+        "usernameRequired": "Choose a username.",
+        "usernameRule": "Username must be {min} to {max} characters of ASCII letters, digits, '_', '-' or '.', start with a letter or digit, and not contain '..' or end with '.'.",
+        "usernameNotAvailable": "This username is not available.",
+        "emailRequired": "Enter your email address.",
+        "emailInvalid": "Enter a valid email address.",
+        "emailInUse": "This email address is already used by another account.",
+        "accountConflict": "An account with this username or email address already exists.",
+        "passwordRule": "Use at least {min} characters with an uppercase letter, a lowercase letter, a digit, and a symbol.",
+        "passwordAgain": "Enter your password again.",
+        "passwordMismatch": "The passwords do not match."
+    },
+    "signUp": {
+        "title": "Create your account",
+        "description": "Read novels on Siththara. You can ask to become a writer after signing up.",
+        "username": "Username",
+        "usernameHint": "Used to sign in. {min}–{max} letters (A–Z), digits, '_', '-' or '.', starting with a letter or digit.",
+        "displayName": "Display name",
+        "displayNameHint": "Shown to other readers instead of your username. Up to {max} characters.",
+        "emailAddress": "Email address",
+        "password": "Password",
+        "confirmPassword": "Confirm password",
+        "submit": "Create account",
+        "submitting": "Creating account…",
+        "haveAccount": "Already have an account?",
+        "signInLink": "Sign in",
+        "errors": {
+            "network": "Could not reach the sign-up service. Check your connection and try again.",
+            "failed": "Could not create your account. Please try again."
+        }
+    },
+    "account": {
+        "eyebrow": "Account",
+        "title": "Your account",
+        "description": "Your profile and password. Every signed-in account has this page, whatever its roles.",
+        "loading": "Loading your account…",
+        "loadFailedTitle": "Could not load your account",
+        "profile": "Profile",
+        "username": "Username",
+        "usernameHint": "Used to sign in; cannot be changed.",
+        "roles": "Roles",
+        "yourRoles": "Your roles",
+        "noRoles": "No roles",
+        "memberSince": "Member since",
+        "penName": "Pen name",
+        "penNameHint": "Shown as the author name on your novels. Up to {max} characters; leave empty to use your username.",
+        "firstName": "First name",
+        "lastName": "Last name",
+        "emailAddress": "Email address",
+        "saveProfile": "Save profile",
+        "profileSaved": "Your profile is saved.",
+        "profileSavedRefreshLater": "Your profile is saved. The header shows the new pen name after you next sign in.",
+        "password": "Password",
+        "passwordDescription": "Changing your password signs you out on every device, including this one. You then sign in again with the new password.",
+        "currentPassword": "Current password",
+        "newPassword": "New password",
+        "confirmNewPassword": "Confirm new password",
+        "changePassword": "Change password",
+        "changingPassword": "Changing password…",
+        "errors": {
+            "loadFailed": "The account service did not answer. Check your connection and try again.",
+            "network": "Could not reach the account service. Check your connection and try again.",
+            "saveFailed": "Could not save your profile. Please try again.",
+            "readOnlyFields": "Some of these details cannot be changed here.",
+            "emailRequired": "Enter your email address. It cannot be removed.",
+            "currentPasswordRequired": "Enter your current password.",
+            "newPasswordAgain": "Enter the new password again.",
+            "wrongCurrentPassword": "Current password is incorrect. Repeated failed attempts can lock your account.",
+            "passwordLocked": "Your account cannot change its password right now. It may be locked after too many failed attempts; try again later or ask an administrator.",
+            "passwordFailed": "Could not change your password. Please try again."
+        }
+    },
+    "forbidden": {
+        "eyebrow": "Access denied",
+        "title": "This page needs a different role",
+        "description": "Reading, writing, and administration are separate permissions. Ask an administrator if you need access."
+    },
+    "notFound": {
+        "title": "Page not found",
+        "description": "There is nothing at {path}. Check the address, or go back to a page you know."
     }
 }

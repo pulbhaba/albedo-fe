@@ -4,12 +4,12 @@ import type { MyAccount } from '@/api/account'
 import {
   buildProfileUpdate,
   codePointLength,
-  EMAIL_IN_USE_MESSAGE,
+  emailInUse,
   formatMemberSince,
   hasDisallowedCharacter,
   hasHiddenCharacter,
-  INVISIBLE_CHARACTER_MESSAGE,
-  PASSWORD_RULE,
+  invisibleCharacterMessage,
+  passwordRule,
   PasswordForm,
   passwordErrorFromApi,
   ProfileForm,
@@ -17,9 +17,20 @@ import {
   profileFormFrom,
   validatePasswordChange,
   validateProfile,
-  WRONG_CURRENT_PASSWORD_MESSAGE
+  wrongCurrentPasswordMessage
 } from './account'
-import { PASSWORD_RULE as REGISTRATION_PASSWORD_RULE } from './registration'
+import { setLocale } from '@/i18n'
+import { isMessage, translate } from '@/i18n/message'
+import { passwordRule as registrationPasswordRule } from './registration'
+
+/** Messages as the user sees them, in the current language. */
+function shown (value: unknown): unknown {
+  if (isMessage(value)) return translate(value)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, isMessage(item) ? translate(item) : item]))
+  }
+  return value
+}
 
 const ACCOUNT: MyAccount = {
   id: 7,
@@ -41,12 +52,12 @@ function apiError (status: number, message?: string) {
 describe('pen name characters', () => {
   it('counts code points, not UTF-16 units', () => {
     expect(codePointLength('😀'.repeat(50))).toBe(50)
-    expect(validateProfile(form({ displayName: '😀'.repeat(50) }))).toEqual({})
-    expect(validateProfile(form({ displayName: '😀'.repeat(51) })).displayName).toBe('Use at most 50 characters.')
+    expect(shown(validateProfile(form({ displayName: '😀'.repeat(50) })))).toEqual({})
+    expect(shown(validateProfile(form({ displayName: '😀'.repeat(51) })).displayName)).toBe('Use at most 50 characters.')
   })
 
   it('trims before counting', () => {
-    expect(validateProfile(form({ displayName: `  ${'a'.repeat(50)}  ` }))).toEqual({})
+    expect(shown(validateProfile(form({ displayName: `  ${'a'.repeat(50)}  ` })))).toEqual({})
   })
 
   it.each([
@@ -88,7 +99,7 @@ describe('pen name characters', () => {
     ['joiner after a standalone Mongolian variation selector', '\u180B\u200Dra']
   ])('rejects a %s', (_, value) => {
     expect(hasDisallowedCharacter(value)).toBe(true)
-    expect(validateProfile(form({ displayName: value })).displayName).toBe(INVISIBLE_CHARACTER_MESSAGE)
+    expect(shown(validateProfile(form({ displayName: value })).displayName)).toBe(translate(invisibleCharacterMessage()))
   })
 
   it('allows a zero-width joiner between visible characters', () => {
@@ -102,7 +113,7 @@ describe('pen name characters', () => {
     const withNonJoiner = 'සිත්\u200Cතර'
     expect(hasDisallowedCharacter(withJoiner)).toBe(false)
     expect(hasDisallowedCharacter(withNonJoiner)).toBe(false)
-    expect(validateProfile(form({ displayName: withJoiner, firstName: withNonJoiner }))).toEqual({})
+    expect(shown(validateProfile(form({ displayName: withJoiner, firstName: withNonJoiner })))).toEqual({})
   })
 
   it('allows an emoji sequence with a variation selector', () => {
@@ -112,7 +123,7 @@ describe('pen name characters', () => {
 
   it('accepts unassigned code points, which may be newer emoji the browser does not know yet', () => {
     expect(hasDisallowedCharacter('Do\u0378ra')).toBe(false)
-    expect(validateProfile(form({ displayName: 'Do\u0378ra' })).displayName).toBeUndefined()
+    expect(shown(validateProfile(form({ displayName: 'Do\u0378ra' })).displayName)).toBeUndefined()
   })
 
   it.each([
@@ -121,7 +132,7 @@ describe('pen name characters', () => {
     ['between unassigned code points', '\u0378\u200D\u0379']
   ])('allows a joiner %s', (_, value) => {
     expect(hasDisallowedCharacter(value)).toBe(false)
-    expect(validateProfile(form({ displayName: value })).displayName).toBeUndefined()
+    expect(shown(validateProfile(form({ displayName: value })).displayName)).toBeUndefined()
   })
 
   it.each([
@@ -131,7 +142,7 @@ describe('pen name characters', () => {
     ['Sinhala joiner after al-lakuna', 'ශ්\u200Dරී']
   ])('allows a joiner right after a virama: %s', (_, value) => {
     expect(hasDisallowedCharacter(value)).toBe(false)
-    expect(validateProfile(form({ displayName: value })).displayName).toBeUndefined()
+    expect(shown(validateProfile(form({ displayName: value })).displayName)).toBeUndefined()
   })
 })
 
@@ -146,7 +157,7 @@ describe('hidden characters in email addresses', () => {
     ['joiner after a virama', 'क\u094d\u200dष@example.com']
   ])('rejects a %s', (_, value) => {
     expect(hasHiddenCharacter(value)).toBe(true)
-    expect(validateProfile(form({ emailAddress: value })).emailAddress).toBe('Enter a valid email address.')
+    expect(shown(validateProfile(form({ emailAddress: value })).emailAddress)).toBe('Enter a valid email address.')
   })
 
   it('accepts a plain address', () => {
@@ -156,19 +167,19 @@ describe('hidden characters in email addresses', () => {
 
 describe('profile validation', () => {
   it('accepts the loaded account and blank optional fields', () => {
-    expect(validateProfile(form())).toEqual({})
-    expect(validateProfile(form({ displayName: '  ', firstName: '', lastName: '' }))).toEqual({})
+    expect(shown(validateProfile(form()))).toEqual({})
+    expect(shown(validateProfile(form({ displayName: '  ', firstName: '', lastName: '' })))).toEqual({})
   })
 
   it('limits first and last names to 100 characters', () => {
     const errors = validateProfile(form({ firstName: 'a'.repeat(101), lastName: 'b'.repeat(100) }))
-    expect(errors).toEqual({ firstName: 'Use at most 100 characters.' })
+    expect(shown(errors)).toEqual({ firstName: 'Use at most 100 characters.' })
   })
 
   it('requires a valid email address', () => {
-    expect(validateProfile(form({ emailAddress: '  ' })).emailAddress).toMatch(/cannot be removed/)
-    expect(validateProfile(form({ emailAddress: 'not-an-address' })).emailAddress).toBe('Enter a valid email address.')
-    expect(validateProfile(form({ emailAddress: `${'a'.repeat(250)}@b.cd` })).emailAddress).toBe('Enter a valid email address.')
+    expect(shown(validateProfile(form({ emailAddress: '  ' })).emailAddress)).toMatch(/cannot be removed/)
+    expect(shown(validateProfile(form({ emailAddress: 'not-an-address' })).emailAddress)).toBe('Enter a valid email address.')
+    expect(shown(validateProfile(form({ emailAddress: `${'a'.repeat(250)}@b.cd` })).emailAddress)).toBe('Enter a valid email address.')
   })
 })
 
@@ -188,23 +199,29 @@ describe('profile update body', () => {
 
 describe('profile errors from the service', () => {
   it('shows a 409 on the email field', () => {
-    expect(profileErrorFromApi(apiError(409, EMAIL_IN_USE_MESSAGE))).toEqual({ emailAddress: EMAIL_IN_USE_MESSAGE })
+    expect(shown(profileErrorFromApi(apiError(409, translate(emailInUse()))))).toEqual({ emailAddress: translate(emailInUse()) })
   })
 
   it('maps 400 messages to their fields', () => {
-    expect(profileErrorFromApi(apiError(400, 'displayName must be at most 50 characters.')))
-      .toEqual({ displayName: 'Pen name must be at most 50 characters.' })
-    expect(profileErrorFromApi(apiError(400, 'lastName must not contain control or invisible formatting characters.')))
-      .toEqual({ lastName: INVISIBLE_CHARACTER_MESSAGE })
-    expect(profileErrorFromApi(apiError(400, 'emailAddress must be a valid email address.')))
+    expect(shown(profileErrorFromApi(apiError(400, 'displayName must be at most 50 characters.'))))
+      .toEqual({ displayName: 'Use at most 50 characters.' })
+    expect(shown(profileErrorFromApi(apiError(400, 'lastName must not contain control or invisible formatting characters.'))))
+      .toEqual({ lastName: translate(invisibleCharacterMessage()) })
+    expect(shown(profileErrorFromApi(apiError(400, 'emailAddress must be a valid email address.'))))
       .toEqual({ emailAddress: 'Enter a valid email address.' })
-    expect(profileErrorFromApi(apiError(400, 'These fields cannot be changed here: username.')))
-      .toEqual({ form: 'These fields cannot be changed here: username.' })
+    expect(shown(profileErrorFromApi(apiError(400, 'These fields cannot be changed here: username.'))))
+      .toEqual({ form: 'Some of these details cannot be changed here.' })
+  })
+
+  it('never shows the service text', () => {
+    expect(shown(profileErrorFromApi(apiError(400, 'Request body is missing or malformed.'))))
+      .toEqual({ form: 'The request was not accepted. Check the details and try again.' })
+    expect(shown(profileErrorFromApi(apiError(400, 'firstName is odd.')))).toEqual({ firstName: 'Check this value.' })
   })
 
   it('reports network and server failures on the form', () => {
-    expect(profileErrorFromApi(new Error('offline')).form).toMatch(/Could not reach/)
-    expect(profileErrorFromApi(apiError(500, 'boom')).form).toBe('Could not save your profile. Please try again.')
+    expect(shown(profileErrorFromApi(new Error('offline')).form)).toMatch(/Could not reach/)
+    expect(shown(profileErrorFromApi(apiError(500, 'boom')).form)).toBe('Could not save your profile. Please try again.')
   })
 })
 
@@ -216,29 +233,29 @@ describe('password change', () => {
   }
 
   it('reuses the sign-up password rule', () => {
-    expect(PASSWORD_RULE).toBe(REGISTRATION_PASSWORD_RULE)
-    expect(validatePasswordChange(valid)).toEqual({})
-    expect(validatePasswordChange({ ...valid, newPassword: 'weak', confirmPassword: 'weak' }))
-      .toEqual({ newPassword: PASSWORD_RULE })
+    expect(translate(passwordRule())).toBe(translate(registrationPasswordRule()))
+    expect(shown(validatePasswordChange(valid))).toEqual({})
+    expect(shown(validatePasswordChange({ ...valid, newPassword: 'weak', confirmPassword: 'weak' })))
+      .toEqual({ newPassword: translate(passwordRule()) })
   })
 
   it('requires the current password and a matching confirmation', () => {
-    expect(validatePasswordChange({ currentPassword: '', newPassword: valid.newPassword, confirmPassword: 'other' }))
+    expect(shown(validatePasswordChange({ currentPassword: '', newPassword: valid.newPassword, confirmPassword: 'other' })))
       .toEqual({ currentPassword: 'Enter your current password.', confirmPassword: 'The passwords do not match.' })
-    expect(validatePasswordChange({ ...valid, confirmPassword: '' }).confirmPassword).toBe('Enter the new password again.')
+    expect(shown(validatePasswordChange({ ...valid, confirmPassword: '' }).confirmPassword)).toBe('Enter the new password again.')
   })
 
   it('maps service errors', () => {
-    expect(passwordErrorFromApi(apiError(403, 'Current password is incorrect.')))
-      .toEqual({ currentPassword: WRONG_CURRENT_PASSWORD_MESSAGE })
-    expect(passwordErrorFromApi(apiError(403, 'The account cannot change its password right now.')).form)
+    expect(shown(passwordErrorFromApi(apiError(403, 'Current password is incorrect.'))))
+      .toEqual({ currentPassword: translate(wrongCurrentPasswordMessage()) })
+    expect(shown(passwordErrorFromApi(apiError(403, 'The account cannot change its password right now.')).form))
       .toMatch(/locked/)
-    expect(passwordErrorFromApi(apiError(400, 'Password must be at least 12 characters and contain an uppercase letter.')))
-      .toEqual({ newPassword: 'Password must be at least 12 characters and contain an uppercase letter.' })
-    expect(passwordErrorFromApi(apiError(400, 'currentPassword is required.')))
+    expect(shown(passwordErrorFromApi(apiError(400, 'Password must be at least 12 characters and contain an uppercase letter.'))))
+      .toEqual({ newPassword: translate(passwordRule()) })
+    expect(shown(passwordErrorFromApi(apiError(400, 'currentPassword is required.'))))
       .toEqual({ currentPassword: 'Enter your current password.' })
-    expect(passwordErrorFromApi(new Error('offline')).form).toMatch(/Could not reach/)
-    expect(passwordErrorFromApi(apiError(502)).form).toBe('Could not change your password. Please try again.')
+    expect(shown(passwordErrorFromApi(new Error('offline')).form)).toMatch(/Could not reach/)
+    expect(shown(passwordErrorFromApi(apiError(502)).form)).toBe('Could not change your password. Please try again.')
   })
 })
 
@@ -247,5 +264,16 @@ describe('member since', () => {
     expect(formatMemberSince(ACCOUNT.createdTime)).toBe('March 1, 2026')
     expect(formatMemberSince(null)).toBe('')
     expect(formatMemberSince('garbage')).toBe('')
+  })
+
+  it('follows the selected language', () => {
+    setLocale('si')
+    try {
+      expect(formatMemberSince(ACCOUNT.createdTime)).toBe(new Intl.DateTimeFormat('si-LK', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(Date.UTC(2026, 2, 1)))
+      expect(formatMemberSince(ACCOUNT.createdTime)).not.toBe('March 1, 2026')
+      expect(shown(passwordErrorFromApi(new Error('offline')).form)).not.toMatch(/[A-Za-z]{3}/)
+    } finally {
+      setLocale('en')
+    }
   })
 })

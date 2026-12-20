@@ -107,7 +107,8 @@ export function resolveAccess (to: AccessTarget, session: AccessSession): Access
 }
 
 export interface NavItem {
-  label: string
+  /** Locale key of the label. */
+  labelKey: string
   to: string
   requiresRoles: readonly string[]
   /** Hide the item when the user already holds any of these roles. */
@@ -115,11 +116,11 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Novels', to: READER_HOME, requiresRoles: READER_ROLES },
-  { label: 'Library', to: '/library', requiresRoles: READER_ROLES },
-  { label: 'My novels', to: WRITER_HOME, requiresRoles: WRITER_ROLES },
-  { label: 'Become a writer', to: '/dashboard', requiresRoles: READER_ROLES, hiddenForRoles: WRITER_ROLES },
-  { label: 'Admin', to: ADMIN_AREA, requiresRoles: ADMIN_ROLES }
+  { labelKey: 'nav.novels', to: READER_HOME, requiresRoles: READER_ROLES },
+  { labelKey: 'nav.library', to: '/library', requiresRoles: READER_ROLES },
+  { labelKey: 'nav.myNovels', to: WRITER_HOME, requiresRoles: WRITER_ROLES },
+  { labelKey: 'nav.becomeWriter', to: '/dashboard', requiresRoles: READER_ROLES, hiddenForRoles: WRITER_ROLES },
+  { labelKey: 'nav.admin', to: ADMIN_AREA, requiresRoles: ADMIN_ROLES }
 ]
 
 /** Navigation entries the user's roles allow. */

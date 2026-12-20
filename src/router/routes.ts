@@ -22,6 +22,7 @@ declare module 'vue-router' {
     guestOnly?: boolean
     /** Render without the app shell. */
     bare?: boolean
+    /** Locale key of the page title, shown in the browser tab. */
     title?: string
   }
 }
@@ -61,22 +62,22 @@ export const routes: RouteRecordRaw[] = [
       return authStore.isAuthenticated ? homeRouteFor(authStore.roles) : '/login'
     }
   },
-  { path: '/login', name: 'Login', component: LoginView, meta: { guestOnly: true, bare: true, title: 'Sign in' } },
-  { path: '/signup', name: 'SignUp', component: SignUpView, meta: { guestOnly: true, bare: true, title: 'Create an account' } },
+  { path: '/login', name: 'Login', component: LoginView, meta: { guestOnly: true, bare: true, title: 'routes.login' } },
+  { path: '/signup', name: 'SignUp', component: SignUpView, meta: { guestOnly: true, bare: true, title: 'routes.signUp' } },
 
   // Reader (ROLE_USER)
-  { path: '/novels', name: 'Novels', component: BooksView, meta: { requiresRoles: READER_ROLES, title: 'Novels' } },
-  { path: '/novels/:novelId', name: 'Novel', component: NovelView, meta: { requiresRoles: READER_ROLES, title: 'Novel' } },
-  { path: '/novels/:novelId/chapters/:chapterId', name: 'NovelChapter', component: ChapterReaderView, meta: { requiresRoles: READER_ROLES, title: 'Chapter' } },
-  { path: '/library', name: 'Library', component: LibraryView, meta: { requiresRoles: READER_ROLES, title: 'Library' } },
-  { path: '/dashboard', name: 'BecomeWriter', component: DashboardView, meta: { requiresRoles: READER_ROLES, title: 'Become a writer' } },
+  { path: '/novels', name: 'Novels', component: BooksView, meta: { requiresRoles: READER_ROLES, title: 'routes.novels' } },
+  { path: '/novels/:novelId', name: 'Novel', component: NovelView, meta: { requiresRoles: READER_ROLES, title: 'routes.novel' } },
+  { path: '/novels/:novelId/chapters/:chapterId', name: 'NovelChapter', component: ChapterReaderView, meta: { requiresRoles: READER_ROLES, title: 'routes.chapter' } },
+  { path: '/library', name: 'Library', component: LibraryView, meta: { requiresRoles: READER_ROLES, title: 'routes.library' } },
+  { path: '/dashboard', name: 'BecomeWriter', component: DashboardView, meta: { requiresRoles: READER_ROLES, title: 'routes.becomeWriter' } },
 
   // Writer (ROLE_EDITOR)
-  { path: '/write', name: 'Writing', component: WriterHomeView, meta: { requiresRoles: WRITER_ROLES, title: 'My novels' } },
-  { path: '/write/new', name: 'WritingNewNovel', component: NovelCreateView, meta: { requiresRoles: WRITER_ROLES, title: 'New novel' } },
-  { path: '/write/:novelId', name: 'WritingNovel', component: NovelDashboardView, meta: { requiresRoles: WRITER_ROLES, title: 'Novel dashboard' } },
+  { path: '/write', name: 'Writing', component: WriterHomeView, meta: { requiresRoles: WRITER_ROLES, title: 'routes.myNovels' } },
+  { path: '/write/new', name: 'WritingNewNovel', component: NovelCreateView, meta: { requiresRoles: WRITER_ROLES, title: 'routes.newNovel' } },
+  { path: '/write/:novelId', name: 'WritingNovel', component: NovelDashboardView, meta: { requiresRoles: WRITER_ROLES, title: 'routes.novelDashboard' } },
   // The editor is a full-page writing surface without the app header.
-  { path: '/write/:novelId/chapters/:chapterId', name: 'WritingChapter', component: ChapterEditorView, meta: { requiresRoles: WRITER_ROLES, bare: true, title: 'Edit chapter' } },
+  { path: '/write/:novelId/chapters/:chapterId', name: 'WritingChapter', component: ChapterEditorView, meta: { requiresRoles: WRITER_ROLES, bare: true, title: 'routes.editChapter' } },
 
   // Administration (ROLE_ADMIN). Children share the admin sub-navigation.
   {
@@ -85,20 +86,20 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresRoles: ADMIN_ROLES },
     children: [
       { path: '', redirect: ADMIN_HOME },
-      { path: 'users', name: 'AdminUsers', component: AdminUsersView, meta: { requiresRoles: ADMIN_ROLES, title: 'Users' } },
-      { path: 'users/:username', name: 'AdminUser', component: AdminUserDetailView, meta: { requiresRoles: ADMIN_ROLES, title: 'User' } },
-      { path: 'requests', name: 'AdminRequests', component: PromotionApprovalsView, meta: { requiresRoles: ADMIN_ROLES, title: 'Writer requests' } },
-      { path: 'novels', name: 'AdminNovels', component: AdminNovelsView, meta: { requiresRoles: ADMIN_ROLES, title: 'Novels' } },
-      { path: 'novels/:novelId', name: 'AdminNovel', component: AdminNovelDetailView, meta: { requiresRoles: ADMIN_ROLES, title: 'Novel' } },
-      { path: 'novels/:novelId/chapters/:chapterId', name: 'AdminNovelChapter', component: AdminChapterView, meta: { requiresRoles: ADMIN_ROLES, title: 'Chapter' } },
-      { path: 'genres', name: 'AdminGenres', component: AdminGenresView, meta: { requiresRoles: ADMIN_ROLES, title: 'Genres' } }
+      { path: 'users', name: 'AdminUsers', component: AdminUsersView, meta: { requiresRoles: ADMIN_ROLES, title: 'routes.adminUsers' } },
+      { path: 'users/:username', name: 'AdminUser', component: AdminUserDetailView, meta: { requiresRoles: ADMIN_ROLES, title: 'routes.adminUser' } },
+      { path: 'requests', name: 'AdminRequests', component: PromotionApprovalsView, meta: { requiresRoles: ADMIN_ROLES, title: 'routes.adminRequests' } },
+      { path: 'novels', name: 'AdminNovels', component: AdminNovelsView, meta: { requiresRoles: ADMIN_ROLES, title: 'routes.adminNovels' } },
+      { path: 'novels/:novelId', name: 'AdminNovel', component: AdminNovelDetailView, meta: { requiresRoles: ADMIN_ROLES, title: 'routes.adminNovel' } },
+      { path: 'novels/:novelId/chapters/:chapterId', name: 'AdminNovelChapter', component: AdminChapterView, meta: { requiresRoles: ADMIN_ROLES, title: 'routes.adminChapter' } },
+      { path: 'genres', name: 'AdminGenres', component: AdminGenresView, meta: { requiresRoles: ADMIN_ROLES, title: 'routes.adminGenres' } }
     ]
   },
 
   // Every signed-in user, whatever their roles.
-  { path: '/account', name: 'Account', component: AccountView, meta: { requiresAuth: true, title: 'Your account' } },
+  { path: '/account', name: 'Account', component: AccountView, meta: { requiresAuth: true, title: 'routes.account' } },
 
-  { path: '/forbidden', name: 'Forbidden', component: ForbiddenView, meta: { requiresAuth: true, title: 'Access denied' } },
+  { path: '/forbidden', name: 'Forbidden', component: ForbiddenView, meta: { requiresAuth: true, title: 'routes.forbidden' } },
 
   // Paths used before the route rename.
   { path: '/books', redirect: '/novels' },
@@ -107,5 +108,5 @@ export const routes: RouteRecordRaw[] = [
   { path: '/writing/manuscripts/:novelId', redirect: (to) => ({ name: 'WritingNovel', params: { novelId: to.params.novelId } }) },
   { path: '/promotions', redirect: { name: 'AdminRequests' } },
 
-  { path: '/:pathMatch(.*)*', name: 'NotFound', component: NotFoundView, meta: { title: 'Page not found' } }
+  { path: '/:pathMatch(.*)*', name: 'NotFound', component: NotFoundView, meta: { title: 'routes.notFound' } }
 ]

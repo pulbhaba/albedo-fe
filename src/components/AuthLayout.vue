@@ -1,7 +1,10 @@
 <template>
   <div class="flex min-h-screen items-start justify-center px-4 py-10 sm:items-center">
     <div class="w-full max-w-md">
-      <p class="mb-6 text-center text-2xl font-semibold tracking-normal text-gray-1">Siththara</p>
+      <div class="mb-6 flex items-center justify-between gap-4">
+        <p class="text-2xl font-semibold tracking-normal text-gray-1">{{ $t('app.name') }}</p>
+        <LanguageSwitch id="language-switch-auth" />
+      </div>
       <AppCard class="p-6 shadow-card sm:p-8" :padded="false">
         <h1 class="text-2xl font-bold text-gray-1">{{ title }}</h1>
         <p v-if="description" class="mt-2 text-sm text-gray-2">{{ description }}</p>
@@ -18,6 +21,7 @@
 
 <script setup lang="ts">
 import AppCard from './AppCard.vue'
+import LanguageSwitch from './LanguageSwitch.vue'
 
 withDefaults(defineProps<{
   title: string

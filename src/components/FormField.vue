@@ -2,7 +2,7 @@
   <div>
     <label :for="id" class="block text-sm font-medium text-gray-2">
       {{ label }}
-      <span v-if="optional" class="font-normal text-gray-2/80">(optional)</span>
+      <span v-if="optional" class="font-normal text-gray-2/80">{{ $t('common.optional') }}</span>
     </label>
     <input
       :id="id"
