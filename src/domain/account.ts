@@ -41,43 +41,125 @@ export const WRONG_CURRENT_PASSWORD_MESSAGE =
 
 // Built with RegExp so the ES5 TypeScript target accepts the `u` flag.
 /* eslint-disable prefer-regex-literals */
-const LINE_BREAKING_OR_CONTROL = new RegExp('[\\p{Cc}\\p{Zl}\\p{Zp}\\p{Cs}]', 'u')
-const FORMAT = new RegExp('^\\p{Cf}$', 'u')
+// Control, format, surrogate, private-use, and unassigned code points, plus
+// line and paragraph separators, as the services refuse them.
+const HIDDEN = new RegExp('^[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{Cn}\\p{Zl}\\p{Zp}]$', 'u')
+const INVISIBLE_OR_SPACE = new RegExp('^[\\p{C}\\p{Z}\\s]$', 'u')
+// Variation selectors: VS1-VS16, VS17-VS256, and the Mongolian free variation selectors.
+const VARIATION_SELECTOR = new RegExp('^[\\uFE00-\\uFE0F\\u{E0100}-\\u{E01EF}\\u180B-\\u180D\\u180F]$', 'u')
 /* eslint-enable prefer-regex-literals */
 
+const ZERO_WIDTH_NON_JOINER = '\u200C'
 const ZERO_WIDTH_JOINER = '\u200D'
+
+/**
+ * Letters and marks that render as blank, so they do not count as a visible
+ * neighbour of a joiner: Hangul fillers, the Braille blank, and the combining
+ * grapheme joiner.
+ */
+const INVISIBLE_FILLERS = new Set(['\u115F', '\u1160', '\u3164', '\uFFA0', '\u2800', '\u034F'])
+
+/**
+ * Viramas (canonical combining class 9, Unicode 15). A joiner right after one
+ * selects a conjunct form in Indic scripts, so it is allowed there even at the
+ * end of a word.
+ */
+const VIRAMA_CODE_POINTS = [
+  0x094D, 0x09CD, 0x0A4D, 0x0ACD, 0x0B4D, 0x0BCD, 0x0C4D, 0x0CCD, 0x0D3B,
+  0x0D3C, 0x0D4D, 0x0DCA, 0x0E3A, 0x0EBA, 0x0F84, 0x1039, 0x103A, 0x1714,
+  0x1715, 0x1734, 0x17D2, 0x1A60, 0x1B44, 0x1BAA, 0x1BAB, 0x1BF2, 0x1BF3,
+  0x2D7F, 0xA806, 0xA82C, 0xA8C4, 0xA953, 0xA9C0, 0xAAF6, 0xABED, 0x10A3F,
+  0x11046, 0x11070, 0x1107F, 0x110B9, 0x11133, 0x11134, 0x111C0, 0x11235,
+  0x112EA, 0x1134D, 0x11442, 0x114C2, 0x115BF, 0x1163F, 0x116B6, 0x1172B,
+  0x11839, 0x1193D, 0x1193E, 0x119E0, 0x11A34, 0x11A47, 0x11A99, 0x11C3F,
+  0x11D44, 0x11D45, 0x11D97, 0x11F41, 0x11F42
+]
+
+const VIRAMA = new RegExp(`^[${VIRAMA_CODE_POINTS.map((codePoint) => `\\u{${codePoint.toString(16)}}`).join('')}]$`, 'u')
+
+function isVirama (character: string | undefined): boolean {
+  return character !== undefined && VIRAMA.test(character)
+}
 
 /** Length in Unicode code points, as the service counts it. */
 export function codePointLength (value: string): number {
   return Array.from(value).length
 }
 
+function isJoiner (character: string | undefined): boolean {
+  return character === ZERO_WIDTH_JOINER || character === ZERO_WIDTH_NON_JOINER
+}
+
+/** A letter, mark, number, punctuation, or symbol that is not blank. */
+function isVisibleCharacter (character: string | undefined): boolean {
+  return character !== undefined &&
+    !INVISIBLE_OR_SPACE.test(character) &&
+    !INVISIBLE_FILLERS.has(character) &&
+    !VARIATION_SELECTOR.test(character)
+}
+
 /**
- * True when the text has a character the service refuses in a one-line name:
- * control characters, line or paragraph separators, lone surrogates, or format
- * characters (bidi controls, zero-width spaces, BOM). A zero-width joiner is
- * allowed only between two visible characters, so emoji sequences still work.
+ * True when `characters[index]` shows something. A variation selector counts
+ * only when it modifies a visible character, as in an emoji + VS16 sequence.
+ */
+function isVisibleAt (characters: string[], index: number): boolean {
+  const character = characters[index]
+
+  if (character !== undefined && VARIATION_SELECTOR.test(character)) {
+    return isVisibleCharacter(characters[index - 1])
+  }
+
+  return isVisibleCharacter(character)
+}
+
+/**
+ * True when the joiner at `index` is allowed: between two visible characters,
+ * or right after a virama (alone or as ZWNJ + ZWJ), whatever follows.
+ */
+function isAllowedJoiner (characters: string[], index: number): boolean {
+  const character = characters[index]
+
+  if (!isJoiner(character) || index === 0) {
+    return false
+  }
+
+  const previous = characters[index - 1]
+
+  if (isVirama(previous)) {
+    return true
+  }
+
+  if (character === ZERO_WIDTH_JOINER && previous === ZERO_WIDTH_NON_JOINER && isVirama(characters[index - 2])) {
+    return true
+  }
+
+  return isVisibleAt(characters, index - 1) && isVisibleAt(characters, index + 1)
+}
+
+/**
+ * True when the text has a character that can hide or reorder text: control
+ * characters, line or paragraph separators, lone surrogates, private-use or
+ * unassigned code points, or format characters (bidi controls, zero-width
+ * spaces and joiners, BOM). Used for email addresses, which never need a
+ * joiner.
+ */
+export function hasHiddenCharacter (value: string): boolean {
+  return Array.from(value).some((character) => HIDDEN.test(character))
+}
+
+/**
+ * True when the text has a character the service refuses in a one-line name.
+ * Like `hasHiddenCharacter`, except that a zero-width joiner or non-joiner is
+ * allowed between two visible characters (Sinhala conjuncts, emoji sequences)
+ * or right after a virama. A joiner at the start, next to whitespace, a blank
+ * filler, or another hidden character is otherwise refused.
  */
 export function hasDisallowedCharacter (value: string): boolean {
   const characters = Array.from(value)
 
-  return characters.some((character, index) => {
-    if (LINE_BREAKING_OR_CONTROL.test(character)) {
-      return true
-    }
-
-    if (!FORMAT.test(character)) {
-      return false
-    }
-
-    return !(
-      character === ZERO_WIDTH_JOINER &&
-      index > 0 &&
-      index < characters.length - 1 &&
-      !FORMAT.test(characters[index - 1]) &&
-      !FORMAT.test(characters[index + 1])
-    )
-  })
+  return characters.some((character, index) =>
+    HIDDEN.test(character) && !isAllowedJoiner(characters, index)
+  )
 }
 
 function optionalTextError (value: string, maximum: number): string | undefined {
@@ -130,7 +212,7 @@ export function validateProfile (form: ProfileForm): ProfileErrors {
     errors.emailAddress = 'Enter your email address. It cannot be removed.'
   } else if (
     emailAddress.length > EMAIL_MAX_LENGTH ||
-    hasDisallowedCharacter(emailAddress) ||
+    hasHiddenCharacter(emailAddress) ||
     !/^[^@\s]+@[^@\s]+$/.test(emailAddress)
   ) {
     errors.emailAddress = 'Enter a valid email address.'

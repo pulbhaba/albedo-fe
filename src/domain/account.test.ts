@@ -7,6 +7,7 @@ import {
   EMAIL_IN_USE_MESSAGE,
   formatMemberSince,
   hasDisallowedCharacter,
+  hasHiddenCharacter,
   INVISIBLE_CHARACTER_MESSAGE,
   PASSWORD_RULE,
   PasswordForm,
@@ -58,7 +59,34 @@ describe('pen name characters', () => {
     ['lone surrogate', 'Dora\uD800'],
     ['leading zero-width joiner', '\u200DDora'],
     ['trailing zero-width joiner', 'Dora\u200D'],
-    ['joiner next to a format character', 'Do\u200D\u200Bra']
+    ['joiner next to a format character', 'Do\u200D\u200Bra'],
+    ['leading zero-width non-joiner', '\u200Cසිත්තර'],
+    ['trailing zero-width non-joiner', 'සිත්තර\u200C'],
+    ['doubled joiner', 'සිත්\u200D\u200Dතර'],
+    ['joiner followed by a non-joiner', 'සිත්\u200D\u200Cතර'],
+    ['joiner after a space', 'Dora \u200DWrites'],
+    ['non-joiner before a space', 'Dora\u200C Writes'],
+    ['joiner next to a right-to-left override', 'Do\u202E\u200Dra'],
+    ['lone joiner', '\u200C'],
+    ['private-use character', 'Do\uE000ra'],
+    ['unassigned code point', 'Do\u0378ra'],
+    ['word joiner', 'Dora\u2060Writes'],
+    ['left-to-right isolate', 'Dora\u2066Writes'],
+    ['right-to-left isolate', 'Dora\u2067Writes'],
+    ['first strong isolate', 'Dora\u2068Writes'],
+    ['pop directional isolate', 'Dora\u2069Writes'],
+    ['tag character', 'Dora\u{E0041}Writes'],
+    ['joiner at the start before a virama', '\u200D\u094Dष'],
+    ['joiner after a Hangul filler', 'Do\u3164\u200Dra'],
+    ['joiner before a Hangul choseong filler', 'Do\u200D\u115Fra'],
+    ['joiner after a Hangul jungseong filler', 'Do\u1160\u200Dra'],
+    ['joiner before a halfwidth Hangul filler', 'Do\u200D\uFFA0ra'],
+    ['joiner after a Braille blank', 'Do\u2800\u200Dra'],
+    ['joiner before a combining grapheme joiner', 'Do\u200D\u034Fra'],
+    ['joiner after a standalone variation selector', '\uFE0F\u200Dra'],
+    ['joiner before a variation selector', 'Do\u200D\uFE0Fra'],
+    ['joiner after doubled variation selectors', 'Do\uFE0F\uFE0F\u200Dra'],
+    ['joiner after a standalone Mongolian variation selector', '\u180B\u200Dra']
   ])('rejects a %s', (_, value) => {
     expect(hasDisallowedCharacter(value)).toBe(true)
     expect(validateProfile(form({ displayName: value })).displayName).toBe(INVISIBLE_CHARACTER_MESSAGE)
@@ -68,6 +96,47 @@ describe('pen name characters', () => {
     const family = '👩\u200D👩\u200D👧'
     expect(hasDisallowedCharacter(family)).toBe(false)
     expect(hasDisallowedCharacter('සිත්\u200Dතර')).toBe(false)
+  })
+
+  it('allows Sinhala pen names with a joiner or non-joiner between letters', () => {
+    const withJoiner = 'ශ්\u200Dරී ලංකා'
+    const withNonJoiner = 'සිත්\u200Cතර'
+    expect(hasDisallowedCharacter(withJoiner)).toBe(false)
+    expect(hasDisallowedCharacter(withNonJoiner)).toBe(false)
+    expect(validateProfile(form({ displayName: withJoiner, firstName: withNonJoiner }))).toEqual({})
+  })
+
+  it('allows an emoji sequence with a variation selector', () => {
+    expect(hasDisallowedCharacter('\u{1F3F3}\uFE0F\u200D\u{1F308}')).toBe(false)
+    expect(hasDisallowedCharacter('\u2764\uFE0F\u200D\u{1F525}')).toBe(false)
+  })
+
+  it.each([
+    ['Malayalam chillu before a space', 'അവന\u0d4d\u200d പോയി'],
+    ['Kannada joiner at the end', 'ಕ\u0ccd\u200d'],
+    ['Devanagari non-joiner and joiner pair', 'क\u094d\u200c\u200dष'],
+    ['Sinhala joiner after al-lakuna', 'ශ්\u200Dරී']
+  ])('allows a joiner right after a virama: %s', (_, value) => {
+    expect(hasDisallowedCharacter(value)).toBe(false)
+    expect(validateProfile(form({ displayName: value })).displayName).toBeUndefined()
+  })
+})
+
+describe('hidden characters in email addresses', () => {
+  it.each([
+    ['zero-width joiner', 'do\u200Dra@example.com'],
+    ['zero-width non-joiner', 'do\u200Cra@example.com'],
+    ['zero-width space', 'do\u200Bra@example.com'],
+    ['right-to-left override', 'do\u202Era@example.com'],
+    ['private-use character', 'do\uE000ra@example.com'],
+    ['joiner after a virama', 'क\u094d\u200dष@example.com']
+  ])('rejects a %s', (_, value) => {
+    expect(hasHiddenCharacter(value)).toBe(true)
+    expect(validateProfile(form({ emailAddress: value })).emailAddress).toBe('Enter a valid email address.')
+  })
+
+  it('accepts a plain address', () => {
+    expect(hasHiddenCharacter('dora@example.com')).toBe(false)
   })
 })
 
