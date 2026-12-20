@@ -1,6 +1,7 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
 import type { AdminRole, AdminUser, AdminUserListParams } from '@/api/adminUsers'
+import { t } from '@/i18n'
 
 export const ADMIN_USERS_PAGE_SIZE = 20
 
@@ -139,8 +140,16 @@ export function userDisplayName (user: Pick<AdminUser, 'displayName' | 'firstNam
   return [user.firstName, user.lastName].map((part) => part?.trim()).filter(Boolean).join(' ')
 }
 
+const ROLE_LABEL_KEYS: Record<string, string> = {
+  ROLE_USER: 'roles.reader',
+  ROLE_EDITOR: 'roles.writer',
+  ROLE_ADMIN: 'roles.admin'
+}
+
+/** The role's name in the current language; an unknown role shows its code. */
 export function roleLabel (role: string): string {
-  return ROLE_OPTIONS.find((option) => option.role === role)?.label || role.replace(/^ROLE_/, '')
+  const key = ROLE_LABEL_KEYS[role]
+  return key ? t(key) : role.replace(/^ROLE_/, '')
 }
 
 export interface AccountState {

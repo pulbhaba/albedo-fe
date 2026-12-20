@@ -147,10 +147,29 @@ modal on the native `<dialog>` element). Colour tokens (`black-1`…`black-5`, `
 `tailwind.config.js`; the dark theme is the default. Every focusable element
 shows a visible focus outline.
 
-The default locale is English. `src/i18n/si.json` holds the Sinhala sign-in
-strings, using the same terms as the Android app (for example "ඇතුළු වන්න"
-for sign in and "ඇතුළත් කරන්න" for entering a value). `src/i18n/locales.test.ts`
-checks that every locale file has the keys and placeholders of `en.json`.
+### Languages
+
+The app is in English and Sinhala. A language menu in the header (and on the
+sign-in and sign-up pages) switches between them; the choice is kept in
+`localStorage` (`siththara.locale`). Without a saved choice the app starts in
+Sinhala when the browser's preferred language is Sinhala, otherwise in English.
+`<html lang>` follows the selected language.
+
+- Text lives in `src/i18n/en.json` and `src/i18n/si.json`. Templates use
+  `$t('key')`; TypeScript modules call `t()` from `@/i18n` when the text is
+  needed, never at module load, so it follows the current language. Counts use
+  vue-i18n plural forms (`"one | many"`), called with `t(key, { ... }, count)`.
+- Numbers and dates use the helpers in `src/i18n/format.ts`, which format with
+  `Intl` in the selected language rather than the browser default.
+- Service error text is English and is never shown. Map statuses and fields to
+  localised messages with `src/i18n/serverErrors.ts`.
+- Sinhala uses the terms shared with the Android and iOS apps, for example
+  "ඇතුළු වන්න" (sign in), "ඇතුළත් කරන්න" (enter a value), "කතෘ නාමය" (pen
+  name), "කතෘ" (author), "ලේඛකයින්" (writers), "පාඨකයන්" (readers),
+  "සෙවුම් පාඨ" (search text) and "පළ කරන්න" (publish).
+- `src/i18n/locales.test.ts` checks that every locale file has the keys and
+  placeholders of `en.json`. `src/i18n/hardcoded.test.ts` fails when a
+  component template has text that does not come from the locale files.
 
 ### TypeScript migration
 

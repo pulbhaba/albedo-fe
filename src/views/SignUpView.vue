@@ -1,14 +1,14 @@
 <template>
-  <AuthLayout title="Create your account" description="Read novels on Siththara. You can ask to become a writer after signing up.">
+  <AuthLayout :title="$t('signUp.title')" :description="$t('signUp.description')">
     <AppAlert v-if="errors.form" tone="error" class="mb-5">{{ errors.form }}</AppAlert>
 
     <form class="space-y-5" novalidate @submit.prevent="handleSubmit">
       <FormField
         id="signup-username"
         v-model="form.username"
-        label="Username"
+        :label="$t('signUp.username')"
         autocomplete="username"
-        hint="Used to sign in. 3–32 letters (A–Z), digits, '_', '-' or '.', starting with a letter or digit."
+        :hint="$t('signUp.usernameHint', { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH })"
         :maxlength="USERNAME_MAX_LENGTH"
         :error="errors.username"
         required
@@ -16,9 +16,9 @@
       <FormField
         id="signup-display-name"
         v-model="form.displayName"
-        label="Display name"
+        :label="$t('signUp.displayName')"
         autocomplete="nickname"
-        hint="Shown to other readers instead of your username. Up to 50 characters."
+        :hint="$t('signUp.displayNameHint', { max: DISPLAY_NAME_MAX_LENGTH })"
         :maxlength="DISPLAY_NAME_MAX_LENGTH"
         :error="errors.displayName"
         optional
@@ -27,7 +27,7 @@
         id="signup-email"
         v-model="form.emailAddress"
         type="email"
-        label="Email address"
+        :label="$t('signUp.emailAddress')"
         autocomplete="email"
         :maxlength="EMAIL_MAX_LENGTH"
         :error="errors.emailAddress"
@@ -37,9 +37,9 @@
         id="signup-password"
         v-model="form.password"
         type="password"
-        label="Password"
+        :label="$t('signUp.password')"
         autocomplete="new-password"
-        :hint="PASSWORD_RULE"
+        :hint="passwordRule()"
         :error="errors.password"
         required
       />
@@ -47,21 +47,21 @@
         id="signup-confirm-password"
         v-model="form.confirmPassword"
         type="password"
-        label="Confirm password"
+        :label="$t('signUp.confirmPassword')"
         autocomplete="new-password"
         :error="errors.confirmPassword"
         required
       />
 
       <AppButton type="submit" size="lg" block :loading="submitting">
-        {{ submitting ? 'Creating account…' : 'Create account' }}
+        {{ submitting ? $t('signUp.submitting') : $t('signUp.submit') }}
       </AppButton>
     </form>
 
     <template #footer>
-      Already have an account?
+      {{ $t('signUp.haveAccount') }}
       <router-link :to="{ name: 'Login', query: redirectQuery }" class="rounded font-medium text-blue-3 hover:text-blue-2">
-        Sign in
+        {{ $t('signUp.signInLink') }}
       </router-link>
     </template>
   </AuthLayout>
@@ -79,11 +79,12 @@ import FormField from '@/components/FormField.vue'
 import {
   DISPLAY_NAME_MAX_LENGTH,
   EMAIL_MAX_LENGTH,
-  PASSWORD_RULE,
+  passwordRule,
   RegistrationErrors,
   registrationErrorFromApi,
   RegistrationForm,
   USERNAME_MAX_LENGTH,
+  USERNAME_MIN_LENGTH,
   validateRegistration
 } from '@/domain/registration'
 import { homeRouteFor, resolveAccess, safeRedirectTarget } from '@/router/access'

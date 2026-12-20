@@ -6,9 +6,11 @@
  */
 
 import type { MyAccount, MyAccountUpdate } from '@/api/account'
-import { DISPLAY_NAME_MAX_LENGTH, EMAIL_MAX_LENGTH, validatePassword } from './registration'
+import { intlLocale, t } from '@/i18n'
+import { httpStatus, isNetworkError, serverMessage } from '@/i18n/serverErrors'
+import { DISPLAY_NAME_MAX_LENGTH, EMAIL_MAX_LENGTH, emailInUse, maxLengthMessage, passwordRule, validatePassword } from './registration'
 
-export { DISPLAY_NAME_MAX_LENGTH, EMAIL_MAX_LENGTH, PASSWORD_RULE } from './registration'
+export { DISPLAY_NAME_MAX_LENGTH, EMAIL_MAX_LENGTH, emailInUse, passwordRule } from './registration'
 
 export const PERSON_NAME_MAX_LENGTH = 100
 
@@ -31,13 +33,13 @@ export interface PasswordForm {
 export type PasswordField = keyof PasswordForm
 export type PasswordErrors = Partial<Record<PasswordField | 'form', string>>
 
-export const INVISIBLE_CHARACTER_MESSAGE =
-  'Remove line breaks and invisible formatting characters (such as direction marks or zero-width spaces).'
+export function invisibleCharacterMessage (): string {
+  return t('validation.invisibleCharacters')
+}
 
-export const EMAIL_IN_USE_MESSAGE = 'This email address is already used by another account.'
-
-export const WRONG_CURRENT_PASSWORD_MESSAGE =
-  'Current password is incorrect. Repeated failed attempts can lock your account.'
+export function wrongCurrentPasswordMessage (): string {
+  return t('account.errors.wrongCurrentPassword')
+}
 
 // Built with RegExp so the ES5 TypeScript target accepts the `u` flag.
 /* eslint-disable prefer-regex-literals */
@@ -176,11 +178,11 @@ function optionalTextError (value: string, maximum: number): string | undefined 
   }
 
   if (codePointLength(trimmed) > maximum) {
-    return `Use at most ${maximum} characters.`
+    return maxLengthMessage(maximum)
   }
 
   if (hasDisallowedCharacter(trimmed)) {
-    return INVISIBLE_CHARACTER_MESSAGE
+    return invisibleCharacterMessage()
   }
 
   return undefined
@@ -215,13 +217,13 @@ export function validateProfile (form: ProfileForm): ProfileErrors {
   }
 
   if (!emailAddress) {
-    errors.emailAddress = 'Enter your email address. It cannot be removed.'
+    errors.emailAddress = t('account.errors.emailRequired')
   } else if (
     emailAddress.length > EMAIL_MAX_LENGTH ||
     hasHiddenCharacter(emailAddress) ||
     !/^[^@\s]+@[^@\s]+$/.test(emailAddress)
   ) {
-    errors.emailAddress = 'Enter a valid email address.'
+    errors.emailAddress = t('validation.emailInvalid')
   }
 
   return errors
@@ -254,73 +256,64 @@ export function buildProfileUpdate (account: MyAccount, form: ProfileForm): MyAc
   return update
 }
 
-interface ApiErrorShape {
-  status?: number
-  message: string
+const PROFILE_FIELDS: readonly ProfileField[] = ['displayName', 'firstName', 'lastName', 'emailAddress']
+
+const PROFILE_FIELD_LIMITS: Record<Exclude<ProfileField, 'emailAddress'>, number> = {
+  displayName: DISPLAY_NAME_MAX_LENGTH,
+  firstName: PERSON_NAME_MAX_LENGTH,
+  lastName: PERSON_NAME_MAX_LENGTH
 }
 
-function apiError (error: unknown): ApiErrorShape | null {
-  const response = (error as { response?: { status?: number, data?: unknown } } | null)?.response
-
-  if (!response) {
-    return null
-  }
-
-  const data = response.data as { message?: unknown } | string | undefined
-  const message = typeof data === 'string'
-    ? data.trim()
-    : typeof data?.message === 'string' ? data.message.trim() : ''
-
-  return { status: response.status, message }
-}
-
-const FIELD_LABELS: Record<ProfileField, string> = {
-  displayName: 'Pen name',
-  firstName: 'First name',
-  lastName: 'Last name',
-  emailAddress: 'Email address'
-}
-
-/** Places a profile update error next to the field it concerns. */
+/**
+ * Places a profile update error next to the field it concerns. The service's
+ * English text is only matched to choose a localised message.
+ */
 export function profileErrorFromApi (error: unknown): ProfileErrors {
-  const failure = apiError(error)
-
-  if (!failure) {
-    return { form: 'Could not reach the account service. Check your connection and try again.' }
+  if (isNetworkError(error)) {
+    return { form: t('account.errors.network') }
   }
 
-  const { status, message } = failure
+  const status = httpStatus(error)
+  const message = serverMessage(error)
 
   if (status === 409) {
-    return { emailAddress: EMAIL_IN_USE_MESSAGE }
+    return { emailAddress: emailInUse() }
   }
 
   if (status !== 400 || !message) {
-    return { form: 'Could not save your profile. Please try again.' }
+    return { form: t('account.errors.saveFailed') }
   }
 
-  const field = (Object.keys(FIELD_LABELS) as ProfileField[]).find((name) => message.startsWith(name))
+  const field = PROFILE_FIELDS.find((name) => message.startsWith(name))
 
   if (field === 'emailAddress') {
-    return { emailAddress: 'Enter a valid email address.' }
+    return { emailAddress: t('validation.emailInvalid') }
   }
 
   if (field && /control or invisible formatting/.test(message)) {
-    return { [field]: INVISIBLE_CHARACTER_MESSAGE }
+    return { [field]: invisibleCharacterMessage() }
+  }
+
+  if (field && /at most/.test(message)) {
+    return { [field]: maxLengthMessage(PROFILE_FIELD_LIMITS[field]) }
   }
 
   if (field) {
-    return { [field]: message.replace(field, FIELD_LABELS[field]) }
+    return { [field]: t('validation.invalidValue') }
   }
 
-  return { form: message }
+  if (/cannot be changed/.test(message)) {
+    return { form: t('account.errors.readOnlyFields') }
+  }
+
+  return { form: t('errors.invalidRequest') }
 }
 
 export function validatePasswordChange (form: PasswordForm): PasswordErrors {
   const errors: PasswordErrors = {}
 
   if (!form.currentPassword) {
-    errors.currentPassword = 'Enter your current password.'
+    errors.currentPassword = t('account.errors.currentPasswordRequired')
   }
 
   const newPasswordError = validatePassword(form.newPassword)
@@ -329,9 +322,9 @@ export function validatePasswordChange (form: PasswordForm): PasswordErrors {
   }
 
   if (!form.confirmPassword) {
-    errors.confirmPassword = 'Enter the new password again.'
+    errors.confirmPassword = t('account.errors.newPasswordAgain')
   } else if (form.confirmPassword !== form.newPassword) {
-    errors.confirmPassword = 'The passwords do not match.'
+    errors.confirmPassword = t('validation.passwordMismatch')
   }
 
   return errors
@@ -339,42 +332,42 @@ export function validatePasswordChange (form: PasswordForm): PasswordErrors {
 
 /** Places a password change error next to the field it concerns. */
 export function passwordErrorFromApi (error: unknown): PasswordErrors {
-  const failure = apiError(error)
-
-  if (!failure) {
-    return { form: 'Could not reach the account service. Check your connection and try again.' }
+  if (isNetworkError(error)) {
+    return { form: t('account.errors.network') }
   }
 
-  const { status, message } = failure
+  const status = httpStatus(error)
+  const message = serverMessage(error)
 
   if (status === 403) {
     if (!message || /current password is incorrect/i.test(message)) {
-      return { currentPassword: WRONG_CURRENT_PASSWORD_MESSAGE }
+      return { currentPassword: wrongCurrentPasswordMessage() }
     }
 
-    return { form: 'Your account cannot change its password right now. It may be locked after too many failed attempts; try again later or ask an administrator.' }
+    return { form: t('account.errors.passwordLocked') }
   }
 
   if (status === 400 && message) {
     if (/^currentPassword/.test(message)) {
-      return { currentPassword: 'Enter your current password.' }
+      return { currentPassword: t('account.errors.currentPasswordRequired') }
     }
 
     if (/^password/i.test(message)) {
-      return { newPassword: message }
+      return { newPassword: passwordRule() }
     }
 
-    return { form: message }
+    return { form: t('errors.invalidRequest') }
   }
 
-  return { form: 'Could not change your password. Please try again.' }
+  return { form: t('account.errors.passwordFailed') }
 }
 
 /**
- * "March 1, 2026" from the service's zone-less `createdTime`. The date part is
- * read as a calendar date, so the day never shifts with the browser time zone.
+ * "March 1, 2026" from the service's zone-less `createdTime`, in the current
+ * language. The date part is read as a calendar date, so the day never shifts
+ * with the browser time zone.
  */
-export function formatMemberSince (createdTime?: string | null, locale = 'en-US'): string {
+export function formatMemberSince (createdTime?: string | null, locale = intlLocale()): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(createdTime ?? '')
 
   if (!match) {

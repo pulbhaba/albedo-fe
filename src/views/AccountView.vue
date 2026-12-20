@@ -1,34 +1,34 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      eyebrow="Account"
-      title="Your account"
-      description="Your profile and password. Every signed-in account has this page, whatever its roles."
+      :eyebrow="$t('account.eyebrow')"
+      :title="$t('account.title')"
+      :description="$t('account.description')"
     />
 
-    <LoadingState v-if="isLoading" label="Loading your account…" />
+    <LoadingState v-if="isLoading" :label="$t('account.loading')" />
 
-    <AppAlert v-else-if="loadError" tone="error" title="Could not load your account">
+    <AppAlert v-else-if="loadError" tone="error" :title="$t('account.loadFailedTitle')">
       {{ loadError }}
       <template #actions>
-        <AppButton variant="secondary" size="sm" @click="loadAccount">Try again</AppButton>
+        <AppButton variant="secondary" size="sm" @click="loadAccount">{{ $t('common.tryAgain') }}</AppButton>
       </template>
     </AppAlert>
 
     <div v-else-if="account" class="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <AppCard>
-        <h2 class="text-lg font-semibold text-gray-1">Profile</h2>
+        <h2 class="text-lg font-semibold text-gray-1">{{ $t('account.profile') }}</h2>
 
         <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-3">
           <div class="min-w-0">
-            <dt class="text-gray-2">Username</dt>
+            <dt class="text-gray-2">{{ $t('account.username') }}</dt>
             <dd class="mt-1 break-all font-medium text-gray-1">{{ account.username }}</dd>
-            <dd class="mt-0.5 text-xs text-gray-2">Used to sign in; cannot be changed.</dd>
+            <dd class="mt-0.5 text-xs text-gray-2">{{ $t('account.usernameHint') }}</dd>
           </div>
           <div>
-            <dt class="text-gray-2">Roles</dt>
+            <dt class="text-gray-2">{{ $t('account.roles') }}</dt>
             <dd class="mt-1">
-              <ul class="flex flex-wrap gap-1.5" aria-label="Your roles">
+              <ul class="flex flex-wrap gap-1.5" :aria-label="$t('account.yourRoles')">
                 <li
                   v-for="role in account.roles"
                   :key="role"
@@ -37,13 +37,13 @@
                   {{ roleLabel(role) }}
                 </li>
                 <li v-if="!account.roles.length" class="rounded-full bg-black-3 px-2.5 py-0.5 text-xs font-medium text-gray-2">
-                  No roles
+                  {{ $t('account.noRoles') }}
                 </li>
               </ul>
             </dd>
           </div>
           <div v-if="memberSince">
-            <dt class="text-gray-2">Member since</dt>
+            <dt class="text-gray-2">{{ $t('account.memberSince') }}</dt>
             <dd class="mt-1 text-gray-1">{{ memberSince }}</dd>
           </div>
         </dl>
@@ -57,9 +57,9 @@
             <FormField
               id="account-display-name"
               v-model="profile.displayName"
-              label="Pen name"
+              :label="$t('account.penName')"
               autocomplete="nickname"
-              :hint="`Shown as the author name on your novels. Up to ${DISPLAY_NAME_MAX_LENGTH} characters; leave empty to use your username.`"
+              :hint="$t('account.penNameHint', { max: DISPLAY_NAME_MAX_LENGTH })"
               :error="profileErrors.displayName"
               optional
             />
@@ -67,7 +67,7 @@
               <FormField
                 id="account-first-name"
                 v-model="profile.firstName"
-                label="First name"
+                :label="$t('account.firstName')"
                 autocomplete="given-name"
                 :error="profileErrors.firstName"
                 optional
@@ -75,7 +75,7 @@
               <FormField
                 id="account-last-name"
                 v-model="profile.lastName"
-                label="Last name"
+                :label="$t('account.lastName')"
                 autocomplete="family-name"
                 :error="profileErrors.lastName"
                 optional
@@ -85,7 +85,7 @@
               id="account-email"
               v-model="profile.emailAddress"
               type="email"
-              label="Email address"
+              :label="$t('account.emailAddress')"
               autocomplete="email"
               :maxlength="EMAIL_MAX_LENGTH"
               :error="profileErrors.emailAddress"
@@ -94,19 +94,18 @@
 
             <div class="flex flex-wrap items-center gap-3">
               <AppButton type="submit" :loading="savingProfile" :disabled="!hasProfileChanges">
-                {{ savingProfile ? 'Saving…' : 'Save profile' }}
+                {{ savingProfile ? $t('common.saving') : $t('account.saveProfile') }}
               </AppButton>
-              <AppButton v-if="hasProfileChanges && !savingProfile" variant="ghost" @click="resetProfile">Discard changes</AppButton>
+              <AppButton v-if="hasProfileChanges && !savingProfile" variant="ghost" @click="resetProfile">{{ $t('common.discardChanges') }}</AppButton>
             </div>
           </fieldset>
         </form>
       </AppCard>
 
       <AppCard>
-        <h2 class="text-lg font-semibold text-gray-1">Password</h2>
+        <h2 class="text-lg font-semibold text-gray-1">{{ $t('account.password') }}</h2>
         <p class="mt-1 text-sm text-gray-2">
-          Changing your password signs you out on every device, including this one. You then sign in again
-          with the new password.
+          {{ $t('account.passwordDescription') }}
         </p>
 
         <form ref="passwordFormElement" class="mt-5" novalidate @submit.prevent="savePassword">
@@ -117,7 +116,7 @@
               id="account-current-password"
               v-model="password.currentPassword"
               type="password"
-              label="Current password"
+              :label="$t('account.currentPassword')"
               autocomplete="current-password"
               :error="passwordErrors.currentPassword"
               required
@@ -126,9 +125,9 @@
               id="account-new-password"
               v-model="password.newPassword"
               type="password"
-              label="New password"
+              :label="$t('account.newPassword')"
               autocomplete="new-password"
-              :hint="PASSWORD_RULE"
+              :hint="passwordRule()"
               :error="passwordErrors.newPassword"
               required
             />
@@ -136,14 +135,14 @@
               id="account-confirm-password"
               v-model="password.confirmPassword"
               type="password"
-              label="Confirm new password"
+              :label="$t('account.confirmNewPassword')"
               autocomplete="new-password"
               :error="passwordErrors.confirmPassword"
               required
             />
 
             <AppButton type="submit" :loading="savingPassword">
-              {{ savingPassword ? 'Changing password…' : 'Change password' }}
+              {{ savingPassword ? $t('account.changingPassword') : $t('account.changePassword') }}
             </AppButton>
           </fieldset>
         </form>
@@ -154,6 +153,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { changeMyPassword, getMyAccount, MyAccount, updateMyAccount } from '@/api/account'
@@ -168,7 +168,7 @@ import {
   DISPLAY_NAME_MAX_LENGTH,
   EMAIL_MAX_LENGTH,
   formatMemberSince,
-  PASSWORD_RULE,
+  passwordRule,
   PasswordErrors,
   passwordErrorFromApi,
   PasswordForm,
@@ -184,6 +184,7 @@ import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
 const router = useRouter()
+const { t } = useI18n()
 
 const account = ref<MyAccount | null>(null)
 const isLoading = ref(true)
@@ -200,6 +201,7 @@ const passwordErrors = ref<PasswordErrors>({})
 const savingPassword = ref(false)
 const passwordFormElement = ref<HTMLFormElement | null>(null)
 
+// Formatted in the current language; recomputed when it changes.
 const memberSince = computed(() => formatMemberSince(account.value?.createdTime))
 const hasProfileChanges = computed(() => {
   return Boolean(account.value) && Object.keys(buildProfileUpdate(account.value as MyAccount, profile)).length > 0
@@ -217,7 +219,7 @@ async function loadAccount (): Promise<void> {
   try {
     showAccount(await getMyAccount())
   } catch {
-    loadError.value = 'The account service did not answer. Check your connection and try again.'
+    loadError.value = t('account.errors.loadFailed')
   } finally {
     isLoading.value = false
   }
@@ -263,7 +265,7 @@ async function saveProfile (): Promise<void> {
     return
   }
 
-  let notice = 'Your profile is saved.'
+  let notice = t('account.profileSaved')
 
   if ('displayName' in update) {
     // The header reads the pen name from the access token's `name` claim,
@@ -271,7 +273,7 @@ async function saveProfile (): Promise<void> {
     try {
       await authStore.refreshToken()
     } catch {
-      notice = 'Your profile is saved. The header shows the new pen name after you next sign in.'
+      notice = t('account.profileSavedRefreshLater')
     }
   }
 

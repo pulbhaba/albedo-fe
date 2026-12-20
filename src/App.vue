@@ -4,7 +4,7 @@
       href="#main"
       class="sr-only z-50 rounded-md bg-blue-2 px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
     >
-      Skip to content
+      {{ $t('app.skipToContent') }}
     </a>
 
     <div v-if="bare" class="min-h-screen bg-black-1 text-gray-1">
@@ -17,10 +17,10 @@
       <header class="sticky top-0 z-30 border-b border-black-4 bg-black-2">
         <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4">
           <router-link :to="homePath" class="shrink-0 rounded-md text-lg font-semibold tracking-normal text-gray-1">
-            Siththara
+            {{ $t('app.name') }}
           </router-link>
 
-          <nav aria-label="Main" class="hidden flex-1 items-center gap-1 md:flex">
+          <nav :aria-label="$t('nav.main')" class="hidden flex-1 items-center gap-1 md:flex">
             <router-link
               v-for="item in navItems"
               :key="item.to"
@@ -29,11 +29,12 @@
               :class="isActive(item.to) ? 'bg-blue-2/10 text-blue-3' : 'text-gray-2 hover:bg-black-3 hover:text-gray-1'"
               :aria-current="isActive(item.to) ? 'page' : undefined"
             >
-              {{ item.label }}
+              {{ $t(item.labelKey) }}
             </router-link>
           </nav>
 
           <div class="hidden items-center gap-3 md:flex">
+            <LanguageSwitch id="language-switch-header" />
             <router-link
               :to="{ name: 'Account' }"
               class="max-w-[12rem] truncate rounded-md px-2 py-1 text-sm transition"
@@ -41,9 +42,9 @@
               :title="accountTitle"
               :aria-current="isActive('/account') ? 'page' : undefined"
             >
-              <span class="sr-only">Your account: </span>{{ displayName }}
+              <span class="sr-only">{{ $t('nav.yourAccountPrefix') }}</span>{{ displayName }}
             </router-link>
-            <AppButton variant="secondary" size="sm" @click="handleLogout">Sign out</AppButton>
+            <AppButton variant="secondary" size="sm" @click="handleLogout">{{ $t('nav.signOut') }}</AppButton>
           </div>
 
           <button
@@ -53,7 +54,7 @@
             :aria-expanded="menuOpen ? 'true' : 'false'"
             @click="menuOpen = !menuOpen"
           >
-            <span class="sr-only">{{ menuOpen ? 'Close menu' : 'Open menu' }}</span>
+            <span class="sr-only">{{ menuOpen ? $t('nav.closeMenu') : $t('nav.openMenu') }}</span>
             <svg v-if="!menuOpen" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" />
             </svg>
@@ -64,7 +65,7 @@
         </div>
 
         <div v-show="menuOpen" id="mobile-menu" class="border-t border-black-4 md:hidden">
-          <nav aria-label="Main" class="flex flex-col gap-1 px-4 py-3">
+          <nav :aria-label="$t('nav.main')" class="flex flex-col gap-1 px-4 py-3">
             <router-link
               v-for="item in navItems"
               :key="item.to"
@@ -73,19 +74,22 @@
               :class="isActive(item.to) ? 'bg-blue-2/10 text-blue-3' : 'text-gray-1 hover:bg-black-3'"
               :aria-current="isActive(item.to) ? 'page' : undefined"
             >
-              {{ item.label }}
+              {{ $t(item.labelKey) }}
             </router-link>
           </nav>
+          <div class="border-t border-black-4 px-4 py-3">
+            <LanguageSwitch id="language-switch-menu" />
+          </div>
           <div class="flex items-center justify-between gap-3 border-t border-black-4 px-4 py-3">
             <router-link
               :to="{ name: 'Account' }"
               class="min-w-0 rounded-md text-sm"
               :aria-current="isActive('/account') ? 'page' : undefined"
             >
-              <span class="block truncate text-gray-2">Signed in as {{ displayName }}</span>
-              <span class="block font-medium text-blue-3">Your account</span>
+              <span class="block truncate text-gray-2">{{ $t('nav.signedInAs', { name: displayName }) }}</span>
+              <span class="block font-medium text-blue-3">{{ $t('nav.yourAccount') }}</span>
             </router-link>
-            <AppButton variant="secondary" size="sm" @click="handleLogout">Sign out</AppButton>
+            <AppButton variant="secondary" size="sm" @click="handleLogout">{{ $t('nav.signOut') }}</AppButton>
           </div>
         </div>
       </header>
@@ -100,15 +104,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
+import LanguageSwitch from '@/components/LanguageSwitch.vue'
+import { documentTitle } from '@/i18n'
 import { homeRouteFor, navItemsFor } from '@/router/access'
 import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const { t, locale } = useI18n()
 const { isAuthenticated, username, displayName, roles } = storeToRefs(authStore)
 
 const menuOpen = ref(false)
@@ -118,8 +126,8 @@ const navItems = computed(() => navItemsFor(roles.value))
 const homePath = computed(() => homeRouteFor(roles.value))
 const accountTitle = computed(() => {
   return displayName.value && displayName.value !== username.value
-    ? `${displayName.value} (${username.value}) · Your account`
-    : 'Your account'
+    ? t('nav.accountTitleWithUsername', { name: displayName.value, username: username.value })
+    : t('nav.yourAccount')
 })
 
 function isActive (path: string): boolean {
@@ -137,6 +145,11 @@ async function handleLogout (): Promise<void> {
   await authStore.logout()
   await router.push({ name: 'Login' })
 }
+
+// The tab title follows the page and the language.
+watch([() => route.meta.title, locale], () => {
+  document.title = documentTitle(route.meta.title)
+}, { immediate: true })
 
 watch(() => route.fullPath, () => {
   menuOpen.value = false

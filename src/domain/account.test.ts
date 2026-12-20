@@ -4,12 +4,12 @@ import type { MyAccount } from '@/api/account'
 import {
   buildProfileUpdate,
   codePointLength,
-  EMAIL_IN_USE_MESSAGE,
+  emailInUse,
   formatMemberSince,
   hasDisallowedCharacter,
   hasHiddenCharacter,
-  INVISIBLE_CHARACTER_MESSAGE,
-  PASSWORD_RULE,
+  invisibleCharacterMessage,
+  passwordRule,
   PasswordForm,
   passwordErrorFromApi,
   ProfileForm,
@@ -17,9 +17,10 @@ import {
   profileFormFrom,
   validatePasswordChange,
   validateProfile,
-  WRONG_CURRENT_PASSWORD_MESSAGE
+  wrongCurrentPasswordMessage
 } from './account'
-import { PASSWORD_RULE as REGISTRATION_PASSWORD_RULE } from './registration'
+import { setLocale } from '@/i18n'
+import { passwordRule as registrationPasswordRule } from './registration'
 
 const ACCOUNT: MyAccount = {
   id: 7,
@@ -88,7 +89,7 @@ describe('pen name characters', () => {
     ['joiner after a standalone Mongolian variation selector', '\u180B\u200Dra']
   ])('rejects a %s', (_, value) => {
     expect(hasDisallowedCharacter(value)).toBe(true)
-    expect(validateProfile(form({ displayName: value })).displayName).toBe(INVISIBLE_CHARACTER_MESSAGE)
+    expect(validateProfile(form({ displayName: value })).displayName).toBe(invisibleCharacterMessage())
   })
 
   it('allows a zero-width joiner between visible characters', () => {
@@ -188,18 +189,24 @@ describe('profile update body', () => {
 
 describe('profile errors from the service', () => {
   it('shows a 409 on the email field', () => {
-    expect(profileErrorFromApi(apiError(409, EMAIL_IN_USE_MESSAGE))).toEqual({ emailAddress: EMAIL_IN_USE_MESSAGE })
+    expect(profileErrorFromApi(apiError(409, emailInUse()))).toEqual({ emailAddress: emailInUse() })
   })
 
   it('maps 400 messages to their fields', () => {
     expect(profileErrorFromApi(apiError(400, 'displayName must be at most 50 characters.')))
-      .toEqual({ displayName: 'Pen name must be at most 50 characters.' })
+      .toEqual({ displayName: 'Use at most 50 characters.' })
     expect(profileErrorFromApi(apiError(400, 'lastName must not contain control or invisible formatting characters.')))
-      .toEqual({ lastName: INVISIBLE_CHARACTER_MESSAGE })
+      .toEqual({ lastName: invisibleCharacterMessage() })
     expect(profileErrorFromApi(apiError(400, 'emailAddress must be a valid email address.')))
       .toEqual({ emailAddress: 'Enter a valid email address.' })
     expect(profileErrorFromApi(apiError(400, 'These fields cannot be changed here: username.')))
-      .toEqual({ form: 'These fields cannot be changed here: username.' })
+      .toEqual({ form: 'Some of these details cannot be changed here.' })
+  })
+
+  it('never shows the service text', () => {
+    expect(profileErrorFromApi(apiError(400, 'Request body is missing or malformed.')))
+      .toEqual({ form: 'The request was not accepted. Check the details and try again.' })
+    expect(profileErrorFromApi(apiError(400, 'firstName is odd.'))).toEqual({ firstName: 'Check this value.' })
   })
 
   it('reports network and server failures on the form', () => {
@@ -216,10 +223,10 @@ describe('password change', () => {
   }
 
   it('reuses the sign-up password rule', () => {
-    expect(PASSWORD_RULE).toBe(REGISTRATION_PASSWORD_RULE)
+    expect(passwordRule()).toBe(registrationPasswordRule())
     expect(validatePasswordChange(valid)).toEqual({})
     expect(validatePasswordChange({ ...valid, newPassword: 'weak', confirmPassword: 'weak' }))
-      .toEqual({ newPassword: PASSWORD_RULE })
+      .toEqual({ newPassword: passwordRule() })
   })
 
   it('requires the current password and a matching confirmation', () => {
@@ -230,11 +237,11 @@ describe('password change', () => {
 
   it('maps service errors', () => {
     expect(passwordErrorFromApi(apiError(403, 'Current password is incorrect.')))
-      .toEqual({ currentPassword: WRONG_CURRENT_PASSWORD_MESSAGE })
+      .toEqual({ currentPassword: wrongCurrentPasswordMessage() })
     expect(passwordErrorFromApi(apiError(403, 'The account cannot change its password right now.')).form)
       .toMatch(/locked/)
     expect(passwordErrorFromApi(apiError(400, 'Password must be at least 12 characters and contain an uppercase letter.')))
-      .toEqual({ newPassword: 'Password must be at least 12 characters and contain an uppercase letter.' })
+      .toEqual({ newPassword: passwordRule() })
     expect(passwordErrorFromApi(apiError(400, 'currentPassword is required.')))
       .toEqual({ currentPassword: 'Enter your current password.' })
     expect(passwordErrorFromApi(new Error('offline')).form).toMatch(/Could not reach/)
@@ -247,5 +254,16 @@ describe('member since', () => {
     expect(formatMemberSince(ACCOUNT.createdTime)).toBe('March 1, 2026')
     expect(formatMemberSince(null)).toBe('')
     expect(formatMemberSince('garbage')).toBe('')
+  })
+
+  it('follows the selected language', () => {
+    setLocale('si')
+    try {
+      expect(formatMemberSince(ACCOUNT.createdTime)).toBe(new Intl.DateTimeFormat('si-LK', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(Date.UTC(2026, 2, 1)))
+      expect(formatMemberSince(ACCOUNT.createdTime)).not.toBe('March 1, 2026')
+      expect(passwordErrorFromApi(new Error('offline')).form).not.toMatch(/[A-Za-z]{3}/)
+    } finally {
+      setLocale('en')
+    }
   })
 })

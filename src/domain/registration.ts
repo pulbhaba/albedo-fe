@@ -1,8 +1,12 @@
 /**
  * Client-side checks for the sign-up form. They mirror the auth service rules
  * (`UsernamePolicy`, `PasswordPolicy`, `AccountFieldPolicy`) so most mistakes are reported before
- * a request is sent; the service remains the authority.
+ * a request is sent; the service remains the authority. Messages are localised
+ * when they are produced, so they follow the current language.
  */
+
+import { t } from '@/i18n'
+import { httpStatus, isNetworkError, serverMessage } from '@/i18n/serverErrors'
 
 export interface RegistrationForm {
   username: string
@@ -22,16 +26,32 @@ export const DISPLAY_NAME_MAX_LENGTH = 50
 export const EMAIL_MAX_LENGTH = 254
 export const PASSWORD_MIN_LENGTH = 12
 
-export const PASSWORD_RULE =
-  'Use at least 12 characters with an uppercase letter, a lowercase letter, a digit, and a symbol.'
+export function passwordRule (): string {
+  return t('validation.passwordRule', { min: PASSWORD_MIN_LENGTH })
+}
 
-/** The auth service's `UsernamePolicy.INVALID_MESSAGE`, capitalised. */
-export const USERNAME_RULE =
-  `Username must be ${USERNAME_MIN_LENGTH} to ${USERNAME_MAX_LENGTH} characters of ASCII letters, digits, '_', '-' or '.', ` +
-  "start with a letter or digit, and not contain '..' or end with '.'."
+/** The auth service's `UsernamePolicy.INVALID_MESSAGE`. */
+export function usernameRule (): string {
+  return t('validation.usernameRule', { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH })
+}
 
 /** The auth service's `UsernamePolicy.NOT_AVAILABLE_MESSAGE`. */
-export const USERNAME_NOT_AVAILABLE = 'This username is not available.'
+export function usernameNotAvailable (): string {
+  return t('validation.usernameNotAvailable')
+}
+
+export function emailInUse (): string {
+  return t('validation.emailInUse')
+}
+
+export function accountConflict (): string {
+  return t('validation.accountConflict')
+}
+
+/** "Use at most {max} characters." */
+export function maxLengthMessage (max: number): string {
+  return t('validation.maxLength', { max })
+}
 
 /** Names that would be ambiguous in URLs (`UsernamePolicy.RESERVED`), compared ignoring case. */
 export const RESERVED_USERNAMES: readonly string[] = [
@@ -47,14 +67,14 @@ const USERNAME_PATTERN = /^(?=.{3,32}$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]*[A-Za
  */
 export function validateUsername (username: string): string | undefined {
   if (!username) {
-    return 'Choose a username.'
+    return t('validation.usernameRequired')
   }
 
   if (RESERVED_USERNAMES.includes(username.toLowerCase())) {
-    return USERNAME_NOT_AVAILABLE
+    return usernameNotAvailable()
   }
 
-  return USERNAME_PATTERN.test(username) ? undefined : USERNAME_RULE
+  return USERNAME_PATTERN.test(username) ? undefined : usernameRule()
 }
 
 // Unicode property escapes are built with RegExp so the TypeScript target
@@ -81,7 +101,7 @@ export function validatePassword (password: string): string | undefined {
     !DIGIT.test(password) ||
     ONLY_LETTERS_AND_DIGITS.test(password)
   ) {
-    return PASSWORD_RULE
+    return passwordRule()
   }
 
   return undefined
@@ -99,15 +119,15 @@ export function validateRegistration (form: RegistrationForm): RegistrationError
   }
 
   if (displayName && characterCount(displayName) > DISPLAY_NAME_MAX_LENGTH) {
-    errors.displayName = `Use at most ${DISPLAY_NAME_MAX_LENGTH} characters.`
+    errors.displayName = maxLengthMessage(DISPLAY_NAME_MAX_LENGTH)
   } else if (CONTROL_CHARACTERS.test(displayName)) {
-    errors.displayName = 'Use a single line of text.'
+    errors.displayName = t('validation.singleLine')
   }
 
   if (!emailAddress) {
-    errors.emailAddress = 'Enter your email address.'
+    errors.emailAddress = t('validation.emailRequired')
   } else if (emailAddress.length > EMAIL_MAX_LENGTH || !/^[^@\s]+@[^@\s]+$/.test(emailAddress)) {
-    errors.emailAddress = 'Enter a valid email address.'
+    errors.emailAddress = t('validation.emailInvalid')
   }
 
   const passwordError = validatePassword(form.password)
@@ -116,66 +136,60 @@ export function validateRegistration (form: RegistrationForm): RegistrationError
   }
 
   if (!form.confirmPassword) {
-    errors.confirmPassword = 'Enter your password again.'
+    errors.confirmPassword = t('validation.passwordAgain')
   } else if (form.confirmPassword !== form.password) {
-    errors.confirmPassword = 'The passwords do not match.'
+    errors.confirmPassword = t('validation.passwordMismatch')
   }
 
   return errors
 }
 
-export const ACCOUNT_CONFLICT_MESSAGE = 'An account with this username or email address already exists.'
-
 /**
- * Places an auth service error message next to the field it concerns. The
- * service reports one problem at a time as `{ message }`: 400 for invalid
- * input and 409 when the username or email address is already taken. Messages
- * other than the invalid-format ones are shown as the service wrote them.
+ * Places an auth service error next to the field it concerns. The service
+ * reports one problem at a time as `{ message }`: 400 for invalid input and
+ * 409 when the username or email address is already taken. Its English text
+ * is only matched, never shown: each case maps to a localised message, and
+ * anything unrecognised gets a generic one.
  */
 export function registrationErrorFromApi (error: unknown): RegistrationErrors {
-  const response = (error as { response?: { status?: number, data?: unknown } } | undefined)?.response
-  const data = response?.data as { message?: unknown } | string | undefined
-  const message = typeof data === 'string'
-    ? data
-    : typeof data?.message === 'string' ? data.message.trim() : ''
-
-  if (!response) {
-    return { form: 'Could not reach the sign-up service. Check your connection and try again.' }
+  if (isNetworkError(error)) {
+    return { form: t('signUp.errors.network') }
   }
 
-  const status = response.status
+  const status = httpStatus(error)
+  const message = serverMessage(error)
 
-  if (status === 409 && !message) {
-    return { form: ACCOUNT_CONFLICT_MESSAGE }
+  if (status === 409) {
+    if (/email/i.test(message)) {
+      return { emailAddress: emailInUse() }
+    }
+
+    if (/username/i.test(message)) {
+      return { username: usernameNotAvailable() }
+    }
+
+    return { form: accountConflict() }
   }
 
   if (!message || status === undefined || status >= 500) {
-    return { form: 'Could not create your account. Please try again.' }
+    return { form: t('signUp.errors.failed') }
   }
 
   if (/^password/i.test(message)) {
-    return { password: message }
+    return { password: passwordRule() }
   }
 
   if (/displayName/.test(message)) {
-    return { displayName: message.replace(/^displayName/, 'Display name') }
-  }
-
-  if (/^emailAddress must be a valid email address/.test(message)) {
-    return { emailAddress: 'Enter a valid email address.' }
+    return { displayName: /at most|characters long/i.test(message) ? maxLengthMessage(DISPLAY_NAME_MAX_LENGTH) : t('validation.singleLine') }
   }
 
   if (/email/i.test(message)) {
-    return { emailAddress: message.replace(/^emailAddress/, 'Email address') }
-  }
-
-  if (/^username must be /i.test(message)) {
-    return { username: USERNAME_RULE }
+    return { emailAddress: /already|in use|taken|exists/i.test(message) ? emailInUse() : t('validation.emailInvalid') }
   }
 
   if (/username/i.test(message)) {
-    return { username: message }
+    return { username: /not available|already|taken|exists/i.test(message) ? usernameNotAvailable() : usernameRule() }
   }
 
-  return { form: message }
+  return { form: t('errors.invalidRequest') }
 }

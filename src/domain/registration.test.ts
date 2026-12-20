@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  ACCOUNT_CONFLICT_MESSAGE,
-  PASSWORD_RULE,
+  accountConflict,
+  emailInUse,
+  passwordRule,
   RegistrationForm,
   registrationErrorFromApi,
-  USERNAME_NOT_AVAILABLE,
-  USERNAME_RULE,
+  usernameNotAvailable,
+  usernameRule,
   validatePassword,
   validateRegistration,
   validateUsername
@@ -28,11 +29,11 @@ describe('sign-up validation', () => {
 
   it('mirrors the auth service password policy', () => {
     expect(validatePassword('Correct-horse-1')).toBeUndefined()
-    expect(validatePassword('Short-1a')).toBe(PASSWORD_RULE)
-    expect(validatePassword('alllowercase-123')).toBe(PASSWORD_RULE)
-    expect(validatePassword('NoDigitsHere-abc')).toBe(PASSWORD_RULE)
-    expect(validatePassword('NoSymbols12345abc')).toBe(PASSWORD_RULE)
-    expect(validatePassword('Has space-123abc')).toBe(PASSWORD_RULE)
+    expect(validatePassword('Short-1a')).toBe(passwordRule())
+    expect(validatePassword('alllowercase-123')).toBe(passwordRule())
+    expect(validatePassword('NoDigitsHere-abc')).toBe(passwordRule())
+    expect(validatePassword('NoSymbols12345abc')).toBe(passwordRule())
+    expect(validatePassword('Has space-123abc')).toBe(passwordRule())
   })
 
   it('reports each invalid field', () => {
@@ -55,9 +56,9 @@ describe('sign-up validation', () => {
   })
 
   it('rejects reserved usernames ignoring case', () => {
-    expect(validateRegistration({ ...valid, username: 'Me' }).username).toBe(USERNAME_NOT_AVAILABLE)
+    expect(validateRegistration({ ...valid, username: 'Me' }).username).toBe(usernameNotAvailable())
     for (const name of ['api', 'USER', 'users', 'Public', 'oauth2', 'login', 'logout', 'null', 'Undefined']) {
-      expect(validateUsername(name)).toBe(USERNAME_NOT_AVAILABLE)
+      expect(validateUsername(name)).toBe(usernameNotAvailable())
     }
   })
 
@@ -67,7 +68,7 @@ describe('sign-up validation', () => {
     }
 
     for (const name of ['ab', 'a'.repeat(33), '_dora', '-dora', '.dora', 'dora.', 'do..ra', 'two words', 'dóra', 'dora!', 'do/ra', 'dora\n']) {
-      expect(validateUsername(name)).toBe(USERNAME_RULE)
+      expect(validateUsername(name)).toBe(usernameRule())
     }
 
     expect(validateUsername('')).toBe('Choose a username.')
@@ -83,48 +84,48 @@ describe('sign-up service errors', () => {
 
   it('maps service messages to fields', () => {
     expect(registrationErrorFromApi(apiError(400, 'This username is not available.'))).toEqual({
-      username: 'This username is not available.'
+      username: usernameNotAvailable()
     })
     expect(registrationErrorFromApi(apiError(400, 'Password must be at least 12 characters.')).password).toBeTruthy()
     expect(registrationErrorFromApi(apiError(400, 'displayName must be at most 50 characters.'))).toEqual({
-      displayName: 'Display name must be at most 50 characters.'
+      displayName: 'Use at most 50 characters.'
     })
     expect(registrationErrorFromApi(apiError(400, 'emailAddress must be a valid email address.')).emailAddress).toBeTruthy()
   })
 
-  it('shows the service username rule with a capital letter', () => {
+  it('shows the username rule for a malformed username', () => {
     expect(registrationErrorFromApi(apiError(400,
       "username must be 3 to 32 characters of ASCII letters, digits, '_', '-' or '.', start with a letter or digit, and not contain '..' or end with '.'."
-    ))).toEqual({ username: USERNAME_RULE })
-    expect(USERNAME_RULE).toBe(
+    ))).toEqual({ username: usernameRule() })
+    expect(usernameRule()).toBe(
       "Username must be 3 to 32 characters of ASCII letters, digits, '_', '-' or '.', start with a letter or digit, and not contain '..' or end with '.'."
     )
   })
 
   it('shows a taken email address as taken, not as invalid', () => {
     expect(registrationErrorFromApi(apiError(409, 'This email address is already used by another account.'))).toEqual({
-      emailAddress: 'This email address is already used by another account.'
+      emailAddress: emailInUse()
     })
   })
 
   it('places a duplicate username conflict on the username field', () => {
     expect(registrationErrorFromApi(apiError(409, 'This username is already taken.'))).toEqual({
-      username: 'This username is already taken.'
+      username: usernameNotAvailable()
     })
   })
 
   it('shows a generic conflict as a form-level error', () => {
     expect(registrationErrorFromApi(apiError(409, 'An account with these details already exists.'))).toEqual({
-      form: 'An account with these details already exists.'
+      form: accountConflict()
     })
-    expect(registrationErrorFromApi(apiError(409))).toEqual({ form: ACCOUNT_CONFLICT_MESSAGE })
+    expect(registrationErrorFromApi(apiError(409))).toEqual({ form: accountConflict() })
   })
 
   it('falls back to a form-level message', () => {
     expect(registrationErrorFromApi(apiError(500)).form).toBeTruthy()
     expect(registrationErrorFromApi(new Error('offline')).form).toMatch(/reach/)
     expect(registrationErrorFromApi(apiError(400, 'Request body is missing or malformed.'))).toEqual({
-      form: 'Request body is missing or malformed.'
+      form: 'The request was not accepted. Check the details and try again.'
     })
   })
 })

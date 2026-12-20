@@ -157,18 +157,18 @@ describe('role-appropriate home', () => {
 })
 
 describe('navigation by role', () => {
-  const labels = (roles: readonly string[]) => navItemsFor(roles).map((item) => item.label)
+  const labels = (roles: readonly string[]) => navItemsFor(roles).map((item) => item.labelKey)
 
   it('shows only reader items and the writer request to a reader', () => {
-    expect(labels(PEOPLE.reader)).toEqual(['Novels', 'Library', 'Become a writer'])
+    expect(labels(PEOPLE.reader)).toEqual(['nav.novels', 'nav.library', 'nav.becomeWriter'])
   })
 
   it('shows only writing to a writer without other roles', () => {
-    expect(labels(PEOPLE.writer)).toEqual(['My novels'])
+    expect(labels(PEOPLE.writer)).toEqual(['nav.myNovels'])
   })
 
   it('shows only administration to an administrator without other roles', () => {
-    expect(labels(PEOPLE.admin)).toEqual(['Admin'])
+    expect(labels(PEOPLE.admin)).toEqual(['nav.admin'])
   })
 
   it('shows nothing to a signed-in user without roles', () => {
@@ -176,7 +176,7 @@ describe('navigation by role', () => {
   })
 
   it('shows every area, without the writer request, to someone with all roles', () => {
-    expect(labels(PEOPLE.everything)).toEqual(['Novels', 'Library', 'My novels', 'Admin'])
+    expect(labels(PEOPLE.everything)).toEqual(['nav.novels', 'nav.library', 'nav.myNovels', 'nav.admin'])
   })
 })
 
