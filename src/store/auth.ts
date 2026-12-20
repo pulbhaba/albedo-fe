@@ -41,6 +41,14 @@ interface Credentials {
 
 export const TOKEN_STORAGE_KEY = 'albedo.auth.tokens'
 
+/**
+ * Scopes requested at sign-in. Without a `scope` parameter auth grants every
+ * scope of the client, including `openid`, and the refresh-token grant then
+ * fails for that session. The app needs only the API scopes; refreshed tokens
+ * keep the scopes granted at sign-in.
+ */
+export const TOKEN_SCOPE = 'read write'
+
 /** Requests that must never trigger a token refresh or retry. */
 const SESSION_ENDPOINTS = ['/oauth2/token', '/oauth2/revoke', '/user/logout']
 
@@ -261,7 +269,8 @@ export const useAuthStore = defineStore('auth', {
       const response = await requestToken({
         grant_type: 'password',
         username: credentials.username,
-        password: credentials.password
+        password: credentials.password,
+        scope: TOKEN_SCOPE
       })
 
       this.setTokens(response.data)
