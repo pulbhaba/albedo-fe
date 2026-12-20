@@ -196,8 +196,12 @@ Writing needs only `ROLE_EDITOR`; writers see and change only their own novels
   progress bar and **Cancel upload**; `400`, `413`, and `415` show a message.
   **Remove uploaded cover** (`DELETE`) asks first. An uploaded image is shown
   instead of the cover URL; the service re-encodes it and may downscale it. On
-  **New novel**, the chosen file uploads right after the novel is created; if
-  that fails, the novel stays and its **Settings** tab opens with the reason.
+  **New novel**, the chosen file uploads right after the novel is created,
+  with progress and **Cancel cover upload**. If the upload fails or is
+  cancelled, the novel stays and its **Settings** tab opens with the reason;
+  leaving the page during the upload asks first, then stops it. While an
+  uploaded cover exists, the Settings preview shows a loading state, then the
+  author's copy (or the generated cover if it cannot load), never the URL.
 - **Dashboard** (`/write/:novelId`): chapters in order with number, title,
   status (Draft, Published, or Changes not published), word count, and
   dates. Actions: Edit, Publish or Publish changes, Unpublish, and Delete,

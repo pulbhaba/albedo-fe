@@ -67,8 +67,11 @@ Nginx, the `covers` location (albedo-infrastructure#28).
 5. **Remove uploaded cover**, confirm: the cover URL (or the generated cover)
    returns everywhere after a reload.
 6. On **New novel**, choose an image and create: the dashboard shows the cover.
-   With the novels service rejecting the upload, the novel is still created
-   and its **Settings** tab explains that the cover was not uploaded.
+   With the novels service rejecting the upload, or after **Cancel cover
+   upload** on a throttled connection, the novel is still created and its
+   **Settings** tab explains that the cover was not uploaded. Following a
+   header link during the upload asks first; leaving stops the upload and
+   does not bring you back.
 
 ## Editor safety
 
