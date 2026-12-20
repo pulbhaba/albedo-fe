@@ -255,11 +255,14 @@ export async function getNovelChapterContent (
   return response.data
 }
 
-/** The caller's reading progress in a novel, or `null` when there is none (`404`). */
+/**
+ * The caller's reading progress in a novel, or `null` when there is none:
+ * `204 No Content`, or `404` from services that predate the `204` answer.
+ */
 export async function getReadingProgress (novelId: string | number): Promise<ReadingProgress | null> {
   try {
-    const response = await axios.get<ReadingProgress>(endpoint(`/novels/${encoded(novelId)}/progress`))
-    return response.data
+    const response = await axios.get<ReadingProgress | ''>(endpoint(`/novels/${encoded(novelId)}/progress`))
+    return response.status === 204 || !response.data ? null : response.data
   } catch (error) {
     if (responseStatus(error) === 404) {
       return null
