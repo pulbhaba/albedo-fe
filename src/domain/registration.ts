@@ -1,11 +1,11 @@
 /**
  * Client-side checks for the sign-up form. They mirror the auth service rules
  * (`UsernamePolicy`, `PasswordPolicy`, `AccountFieldPolicy`) so most mistakes are reported before
- * a request is sent; the service remains the authority. Messages are localised
- * when they are produced, so they follow the current language.
+ * a request is sent; the service remains the authority. Messages are
+ * `Message` values, translated when shown, so they follow a language switch.
  */
 
-import { t } from '@/i18n'
+import { Message, msg } from '@/i18n/message'
 import { httpStatus, isNetworkError, serverMessage } from '@/i18n/serverErrors'
 
 export interface RegistrationForm {
@@ -18,7 +18,7 @@ export interface RegistrationForm {
 
 export type RegistrationField = keyof RegistrationForm
 
-export type RegistrationErrors = Partial<Record<RegistrationField | 'form', string>>
+export type RegistrationErrors = Partial<Record<RegistrationField | 'form', Message>>
 
 export const USERNAME_MIN_LENGTH = 3
 export const USERNAME_MAX_LENGTH = 32
@@ -26,31 +26,31 @@ export const DISPLAY_NAME_MAX_LENGTH = 50
 export const EMAIL_MAX_LENGTH = 254
 export const PASSWORD_MIN_LENGTH = 12
 
-export function passwordRule (): string {
-  return t('validation.passwordRule', { min: PASSWORD_MIN_LENGTH })
+export function passwordRule (): Message {
+  return msg('validation.passwordRule', { min: PASSWORD_MIN_LENGTH })
 }
 
 /** The auth service's `UsernamePolicy.INVALID_MESSAGE`. */
-export function usernameRule (): string {
-  return t('validation.usernameRule', { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH })
+export function usernameRule (): Message {
+  return msg('validation.usernameRule', { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH })
 }
 
 /** The auth service's `UsernamePolicy.NOT_AVAILABLE_MESSAGE`. */
-export function usernameNotAvailable (): string {
-  return t('validation.usernameNotAvailable')
+export function usernameNotAvailable (): Message {
+  return msg('validation.usernameNotAvailable')
 }
 
-export function emailInUse (): string {
-  return t('validation.emailInUse')
+export function emailInUse (): Message {
+  return msg('validation.emailInUse')
 }
 
-export function accountConflict (): string {
-  return t('validation.accountConflict')
+export function accountConflict (): Message {
+  return msg('validation.accountConflict')
 }
 
 /** "Use at most {max} characters." */
-export function maxLengthMessage (max: number): string {
-  return t('validation.maxLength', { max })
+export function maxLengthMessage (max: number): Message {
+  return msg('validation.maxLength', { max })
 }
 
 /** Names that would be ambiguous in URLs (`UsernamePolicy.RESERVED`), compared ignoring case. */
@@ -65,9 +65,9 @@ const USERNAME_PATTERN = /^(?=.{3,32}$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]*[A-Za
  * Checks a username against the auth service rule, in the service's order:
  * reserved names first, then the format.
  */
-export function validateUsername (username: string): string | undefined {
+export function validateUsername (username: string): Message | undefined {
   if (!username) {
-    return t('validation.usernameRequired')
+    return msg('validation.usernameRequired')
   }
 
   if (RESERVED_USERNAMES.includes(username.toLowerCase())) {
@@ -92,7 +92,7 @@ function characterCount (value: string): number {
   return Array.from(value).length
 }
 
-export function validatePassword (password: string): string | undefined {
+export function validatePassword (password: string): Message | undefined {
   if (
     password.length < PASSWORD_MIN_LENGTH ||
     /\s/.test(password) ||
@@ -121,13 +121,13 @@ export function validateRegistration (form: RegistrationForm): RegistrationError
   if (displayName && characterCount(displayName) > DISPLAY_NAME_MAX_LENGTH) {
     errors.displayName = maxLengthMessage(DISPLAY_NAME_MAX_LENGTH)
   } else if (CONTROL_CHARACTERS.test(displayName)) {
-    errors.displayName = t('validation.singleLine')
+    errors.displayName = msg('validation.singleLine')
   }
 
   if (!emailAddress) {
-    errors.emailAddress = t('validation.emailRequired')
+    errors.emailAddress = msg('validation.emailRequired')
   } else if (emailAddress.length > EMAIL_MAX_LENGTH || !/^[^@\s]+@[^@\s]+$/.test(emailAddress)) {
-    errors.emailAddress = t('validation.emailInvalid')
+    errors.emailAddress = msg('validation.emailInvalid')
   }
 
   const passwordError = validatePassword(form.password)
@@ -136,9 +136,9 @@ export function validateRegistration (form: RegistrationForm): RegistrationError
   }
 
   if (!form.confirmPassword) {
-    errors.confirmPassword = t('validation.passwordAgain')
+    errors.confirmPassword = msg('validation.passwordAgain')
   } else if (form.confirmPassword !== form.password) {
-    errors.confirmPassword = t('validation.passwordMismatch')
+    errors.confirmPassword = msg('validation.passwordMismatch')
   }
 
   return errors
@@ -153,7 +153,7 @@ export function validateRegistration (form: RegistrationForm): RegistrationError
  */
 export function registrationErrorFromApi (error: unknown): RegistrationErrors {
   if (isNetworkError(error)) {
-    return { form: t('signUp.errors.network') }
+    return { form: msg('signUp.errors.network') }
   }
 
   const status = httpStatus(error)
@@ -172,7 +172,7 @@ export function registrationErrorFromApi (error: unknown): RegistrationErrors {
   }
 
   if (!message || status === undefined || status >= 500) {
-    return { form: t('signUp.errors.failed') }
+    return { form: msg('signUp.errors.failed') }
   }
 
   if (/^password/i.test(message)) {
@@ -180,16 +180,16 @@ export function registrationErrorFromApi (error: unknown): RegistrationErrors {
   }
 
   if (/displayName/.test(message)) {
-    return { displayName: /at most|characters long/i.test(message) ? maxLengthMessage(DISPLAY_NAME_MAX_LENGTH) : t('validation.singleLine') }
+    return { displayName: /at most|characters long/i.test(message) ? maxLengthMessage(DISPLAY_NAME_MAX_LENGTH) : msg('validation.singleLine') }
   }
 
   if (/email/i.test(message)) {
-    return { emailAddress: /already|in use|taken|exists/i.test(message) ? emailInUse() : t('validation.emailInvalid') }
+    return { emailAddress: /already|in use|taken|exists/i.test(message) ? emailInUse() : msg('validation.emailInvalid') }
   }
 
   if (/username/i.test(message)) {
     return { username: /not available|already|taken|exists/i.test(message) ? usernameNotAvailable() : usernameRule() }
   }
 
-  return { form: t('errors.invalidRequest') }
+  return { form: msg('errors.invalidRequest') }
 }

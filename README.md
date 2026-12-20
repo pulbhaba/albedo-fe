@@ -159,6 +159,11 @@ Sinhala when the browser's preferred language is Sinhala, otherwise in English.
   `$t('key')`; TypeScript modules call `t()` from `@/i18n` when the text is
   needed, never at module load, so it follows the current language. Counts use
   vue-i18n plural forms (`"one | many"`), called with `t(key, { ... }, count)`.
+- Text kept in component state (validation errors, notices, request errors)
+  is stored as a `Message` (`msg(key, params)` from `src/i18n/message.ts`)
+  and shown with `translate()`, so it follows a language switch. Domain rules
+  return `Message` values. A page that shows its own browser tab title sets
+  `pageTitle` from `@/i18n`.
 - Numbers and dates use the helpers in `src/i18n/format.ts`, which format with
   `Intl` in the selected language rather than the browser default.
 - Service error text is English and is never shown. Map statuses and fields to

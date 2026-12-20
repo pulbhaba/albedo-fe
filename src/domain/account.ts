@@ -6,7 +6,8 @@
  */
 
 import type { MyAccount, MyAccountUpdate } from '@/api/account'
-import { intlLocale, t } from '@/i18n'
+import { intlLocale } from '@/i18n'
+import { Message, msg } from '@/i18n/message'
 import { httpStatus, isNetworkError, serverMessage } from '@/i18n/serverErrors'
 import { DISPLAY_NAME_MAX_LENGTH, EMAIL_MAX_LENGTH, emailInUse, maxLengthMessage, passwordRule, validatePassword } from './registration'
 
@@ -22,7 +23,7 @@ export interface ProfileForm {
 }
 
 export type ProfileField = keyof ProfileForm
-export type ProfileErrors = Partial<Record<ProfileField | 'form', string>>
+export type ProfileErrors = Partial<Record<ProfileField | 'form', Message>>
 
 export interface PasswordForm {
   currentPassword: string
@@ -31,14 +32,14 @@ export interface PasswordForm {
 }
 
 export type PasswordField = keyof PasswordForm
-export type PasswordErrors = Partial<Record<PasswordField | 'form', string>>
+export type PasswordErrors = Partial<Record<PasswordField | 'form', Message>>
 
-export function invisibleCharacterMessage (): string {
-  return t('validation.invisibleCharacters')
+export function invisibleCharacterMessage (): Message {
+  return msg('validation.invisibleCharacters')
 }
 
-export function wrongCurrentPasswordMessage (): string {
-  return t('account.errors.wrongCurrentPassword')
+export function wrongCurrentPasswordMessage (): Message {
+  return msg('account.errors.wrongCurrentPassword')
 }
 
 // Built with RegExp so the ES5 TypeScript target accepts the `u` flag.
@@ -170,7 +171,7 @@ export function hasDisallowedCharacter (value: string): boolean {
   )
 }
 
-function optionalTextError (value: string, maximum: number): string | undefined {
+function optionalTextError (value: string, maximum: number): Message | undefined {
   const trimmed = value.trim()
 
   if (!trimmed) {
@@ -217,13 +218,13 @@ export function validateProfile (form: ProfileForm): ProfileErrors {
   }
 
   if (!emailAddress) {
-    errors.emailAddress = t('account.errors.emailRequired')
+    errors.emailAddress = msg('account.errors.emailRequired')
   } else if (
     emailAddress.length > EMAIL_MAX_LENGTH ||
     hasHiddenCharacter(emailAddress) ||
     !/^[^@\s]+@[^@\s]+$/.test(emailAddress)
   ) {
-    errors.emailAddress = t('validation.emailInvalid')
+    errors.emailAddress = msg('validation.emailInvalid')
   }
 
   return errors
@@ -270,7 +271,7 @@ const PROFILE_FIELD_LIMITS: Record<Exclude<ProfileField, 'emailAddress'>, number
  */
 export function profileErrorFromApi (error: unknown): ProfileErrors {
   if (isNetworkError(error)) {
-    return { form: t('account.errors.network') }
+    return { form: msg('account.errors.network') }
   }
 
   const status = httpStatus(error)
@@ -281,13 +282,13 @@ export function profileErrorFromApi (error: unknown): ProfileErrors {
   }
 
   if (status !== 400 || !message) {
-    return { form: t('account.errors.saveFailed') }
+    return { form: msg('account.errors.saveFailed') }
   }
 
   const field = PROFILE_FIELDS.find((name) => message.startsWith(name))
 
   if (field === 'emailAddress') {
-    return { emailAddress: t('validation.emailInvalid') }
+    return { emailAddress: msg('validation.emailInvalid') }
   }
 
   if (field && /control or invisible formatting/.test(message)) {
@@ -299,21 +300,21 @@ export function profileErrorFromApi (error: unknown): ProfileErrors {
   }
 
   if (field) {
-    return { [field]: t('validation.invalidValue') }
+    return { [field]: msg('validation.invalidValue') }
   }
 
   if (/cannot be changed/.test(message)) {
-    return { form: t('account.errors.readOnlyFields') }
+    return { form: msg('account.errors.readOnlyFields') }
   }
 
-  return { form: t('errors.invalidRequest') }
+  return { form: msg('errors.invalidRequest') }
 }
 
 export function validatePasswordChange (form: PasswordForm): PasswordErrors {
   const errors: PasswordErrors = {}
 
   if (!form.currentPassword) {
-    errors.currentPassword = t('account.errors.currentPasswordRequired')
+    errors.currentPassword = msg('account.errors.currentPasswordRequired')
   }
 
   const newPasswordError = validatePassword(form.newPassword)
@@ -322,9 +323,9 @@ export function validatePasswordChange (form: PasswordForm): PasswordErrors {
   }
 
   if (!form.confirmPassword) {
-    errors.confirmPassword = t('account.errors.newPasswordAgain')
+    errors.confirmPassword = msg('account.errors.newPasswordAgain')
   } else if (form.confirmPassword !== form.newPassword) {
-    errors.confirmPassword = t('validation.passwordMismatch')
+    errors.confirmPassword = msg('validation.passwordMismatch')
   }
 
   return errors
@@ -333,7 +334,7 @@ export function validatePasswordChange (form: PasswordForm): PasswordErrors {
 /** Places a password change error next to the field it concerns. */
 export function passwordErrorFromApi (error: unknown): PasswordErrors {
   if (isNetworkError(error)) {
-    return { form: t('account.errors.network') }
+    return { form: msg('account.errors.network') }
   }
 
   const status = httpStatus(error)
@@ -344,22 +345,22 @@ export function passwordErrorFromApi (error: unknown): PasswordErrors {
       return { currentPassword: wrongCurrentPasswordMessage() }
     }
 
-    return { form: t('account.errors.passwordLocked') }
+    return { form: msg('account.errors.passwordLocked') }
   }
 
   if (status === 400 && message) {
     if (/^currentPassword/.test(message)) {
-      return { currentPassword: t('account.errors.currentPasswordRequired') }
+      return { currentPassword: msg('account.errors.currentPasswordRequired') }
     }
 
     if (/^password/i.test(message)) {
       return { newPassword: passwordRule() }
     }
 
-    return { form: t('errors.invalidRequest') }
+    return { form: msg('errors.invalidRequest') }
   }
 
-  return { form: t('account.errors.passwordFailed') }
+  return { form: msg('account.errors.passwordFailed') }
 }
 
 /**

@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import en from './en.json'
@@ -42,8 +43,17 @@ function storage (): Storage | null {
  * The language to start in: the one chosen before, else Sinhala when the
  * browser prefers it, else English.
  */
+/** The saved language, or `null` when there is none or storage cannot be read. */
+export function savedLocale (): string | null {
+  try {
+    return storage()?.getItem(LOCALE_STORAGE_KEY) ?? null
+  } catch {
+    return null
+  }
+}
+
 export function initialLocale (
-  saved: string | null = storage()?.getItem(LOCALE_STORAGE_KEY) ?? null,
+  saved: string | null = savedLocale(),
   browserLanguages: readonly string[] = typeof navigator === 'undefined' ? [] : (navigator.languages || [navigator.language])
 ): AppLocale {
   if (isSupportedLocale(saved)) {
@@ -118,10 +128,18 @@ export function t (key: string, params?: TranslateParams | number, count?: numbe
   return params ? translate(key, params) : translate(key)
 }
 
-/** The browser tab title for a page title key. */
-export function documentTitle (titleKey?: string): string {
+/**
+ * A page's own title for the browser tab, such as a novel's name, in place of
+ * its route title. The app shell clears it on navigation and keeps it when the
+ * language changes.
+ */
+export const pageTitle = ref<string | null>(null)
+
+/** The browser tab title: the page's own title, else its route title key. */
+export function documentTitle (titleKey?: string, ownTitle: string | null = null): string {
   const app = t('app.name')
-  return titleKey ? t('app.documentTitle', { page: t(titleKey), app }) : app
+  const page = ownTitle || (titleKey ? t(titleKey) : '')
+  return page ? t('app.documentTitle', { page, app }) : app
 }
 
 export default i18n

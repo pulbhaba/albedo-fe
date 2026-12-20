@@ -9,7 +9,7 @@
     <LoadingState v-if="isLoading" :label="$t('account.loading')" />
 
     <AppAlert v-else-if="loadError" tone="error" :title="$t('account.loadFailedTitle')">
-      {{ loadError }}
+      {{ translate(loadError) }}
       <template #actions>
         <AppButton variant="secondary" size="sm" @click="loadAccount">{{ $t('common.tryAgain') }}</AppButton>
       </template>
@@ -51,8 +51,8 @@
         <form ref="profileFormElement" class="mt-6 border-t border-black-4 pt-6" novalidate @submit.prevent="saveProfile">
           <!-- Locked while saving: the saved account replaces the form values. -->
           <fieldset class="min-w-0 space-y-5" :disabled="savingProfile" :aria-busy="savingProfile ? 'true' : undefined">
-            <AppAlert v-if="profileNotice" tone="success">{{ profileNotice }}</AppAlert>
-            <AppAlert v-if="profileErrors.form" tone="error">{{ profileErrors.form }}</AppAlert>
+            <AppAlert v-if="profileNotice" tone="success">{{ translate(profileNotice) }}</AppAlert>
+            <AppAlert v-if="profileErrors.form" tone="error">{{ translate(profileErrors.form) }}</AppAlert>
 
             <FormField
               id="account-display-name"
@@ -60,7 +60,7 @@
               :label="$t('account.penName')"
               autocomplete="nickname"
               :hint="$t('account.penNameHint', { max: DISPLAY_NAME_MAX_LENGTH })"
-              :error="profileErrors.displayName"
+              :error="translate(profileErrors.displayName)"
               optional
             />
             <div class="grid gap-5 sm:grid-cols-2">
@@ -69,7 +69,7 @@
                 v-model="profile.firstName"
                 :label="$t('account.firstName')"
                 autocomplete="given-name"
-                :error="profileErrors.firstName"
+                :error="translate(profileErrors.firstName)"
                 optional
               />
               <FormField
@@ -77,7 +77,7 @@
                 v-model="profile.lastName"
                 :label="$t('account.lastName')"
                 autocomplete="family-name"
-                :error="profileErrors.lastName"
+                :error="translate(profileErrors.lastName)"
                 optional
               />
             </div>
@@ -88,7 +88,7 @@
               :label="$t('account.emailAddress')"
               autocomplete="email"
               :maxlength="EMAIL_MAX_LENGTH"
-              :error="profileErrors.emailAddress"
+              :error="translate(profileErrors.emailAddress)"
               required
             />
 
@@ -110,7 +110,7 @@
 
         <form ref="passwordFormElement" class="mt-5" novalidate @submit.prevent="savePassword">
           <fieldset class="min-w-0 space-y-5" :disabled="savingPassword" :aria-busy="savingPassword ? 'true' : undefined">
-            <AppAlert v-if="passwordErrors.form" tone="error">{{ passwordErrors.form }}</AppAlert>
+            <AppAlert v-if="passwordErrors.form" tone="error">{{ translate(passwordErrors.form) }}</AppAlert>
 
             <FormField
               id="account-current-password"
@@ -118,7 +118,7 @@
               type="password"
               :label="$t('account.currentPassword')"
               autocomplete="current-password"
-              :error="passwordErrors.currentPassword"
+              :error="translate(passwordErrors.currentPassword)"
               required
             />
             <FormField
@@ -127,8 +127,8 @@
               type="password"
               :label="$t('account.newPassword')"
               autocomplete="new-password"
-              :hint="passwordRule()"
-              :error="passwordErrors.newPassword"
+              :hint="translate(passwordRule())"
+              :error="translate(passwordErrors.newPassword)"
               required
             />
             <FormField
@@ -137,7 +137,7 @@
               type="password"
               :label="$t('account.confirmNewPassword')"
               autocomplete="new-password"
-              :error="passwordErrors.confirmPassword"
+              :error="translate(passwordErrors.confirmPassword)"
               required
             />
 
@@ -153,7 +153,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { changeMyPassword, getMyAccount, MyAccount, updateMyAccount } from '@/api/account'
@@ -180,19 +179,19 @@ import {
   validateProfile
 } from '@/domain/account'
 import { roleLabel } from '@/domain/adminUsers'
+import { Message, msg, translate } from '@/i18n/message'
 import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
 const router = useRouter()
-const { t } = useI18n()
 
 const account = ref<MyAccount | null>(null)
 const isLoading = ref(true)
-const loadError = ref('')
+const loadError = ref<Message | null>(null)
 
 const profile = reactive<ProfileForm>({ displayName: '', firstName: '', lastName: '', emailAddress: '' })
 const profileErrors = ref<ProfileErrors>({})
-const profileNotice = ref('')
+const profileNotice = ref<Message | null>(null)
 const savingProfile = ref(false)
 const profileFormElement = ref<HTMLFormElement | null>(null)
 
@@ -214,12 +213,12 @@ function showAccount (value: MyAccount): void {
 
 async function loadAccount (): Promise<void> {
   isLoading.value = true
-  loadError.value = ''
+  loadError.value = null
 
   try {
     showAccount(await getMyAccount())
   } catch {
-    loadError.value = t('account.errors.loadFailed')
+    loadError.value = msg('account.errors.loadFailed')
   } finally {
     isLoading.value = false
   }
@@ -242,7 +241,7 @@ async function saveProfile (): Promise<void> {
     return
   }
 
-  profileNotice.value = ''
+  profileNotice.value = null
   profileErrors.value = validateProfile(profile)
   if (Object.keys(profileErrors.value).length) {
     await focusFirstError(profileFormElement.value)
@@ -265,7 +264,7 @@ async function saveProfile (): Promise<void> {
     return
   }
 
-  let notice = t('account.profileSaved')
+  let notice = msg('account.profileSaved')
 
   if ('displayName' in update) {
     // The header reads the pen name from the access token's `name` claim,
@@ -273,7 +272,7 @@ async function saveProfile (): Promise<void> {
     try {
       await authStore.refreshToken()
     } catch {
-      notice = t('account.profileSavedRefreshLater')
+      notice = msg('account.profileSavedRefreshLater')
     }
   }
 

@@ -1,6 +1,6 @@
 <template>
   <AuthLayout :title="$t('signUp.title')" :description="$t('signUp.description')">
-    <AppAlert v-if="errors.form" tone="error" class="mb-5">{{ errors.form }}</AppAlert>
+    <AppAlert v-if="errors.form" tone="error" class="mb-5">{{ translate(errors.form) }}</AppAlert>
 
     <form class="space-y-5" novalidate @submit.prevent="handleSubmit">
       <FormField
@@ -10,7 +10,7 @@
         autocomplete="username"
         :hint="$t('signUp.usernameHint', { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH })"
         :maxlength="USERNAME_MAX_LENGTH"
-        :error="errors.username"
+        :error="translate(errors.username)"
         required
       />
       <FormField
@@ -20,7 +20,7 @@
         autocomplete="nickname"
         :hint="$t('signUp.displayNameHint', { max: DISPLAY_NAME_MAX_LENGTH })"
         :maxlength="DISPLAY_NAME_MAX_LENGTH"
-        :error="errors.displayName"
+        :error="translate(errors.displayName)"
         optional
       />
       <FormField
@@ -30,7 +30,7 @@
         :label="$t('signUp.emailAddress')"
         autocomplete="email"
         :maxlength="EMAIL_MAX_LENGTH"
-        :error="errors.emailAddress"
+        :error="translate(errors.emailAddress)"
         required
       />
       <FormField
@@ -39,8 +39,8 @@
         type="password"
         :label="$t('signUp.password')"
         autocomplete="new-password"
-        :hint="passwordRule()"
-        :error="errors.password"
+        :hint="translate(passwordRule())"
+        :error="translate(errors.password)"
         required
       />
       <FormField
@@ -49,7 +49,7 @@
         type="password"
         :label="$t('signUp.confirmPassword')"
         autocomplete="new-password"
-        :error="errors.confirmPassword"
+        :error="translate(errors.confirmPassword)"
         required
       />
 
@@ -87,6 +87,7 @@ import {
   USERNAME_MIN_LENGTH,
   validateRegistration
 } from '@/domain/registration'
+import { translate } from '@/i18n/message'
 import { homeRouteFor, resolveAccess, safeRedirectTarget } from '@/router/access'
 import { useAuthStore } from '@/store/auth'
 

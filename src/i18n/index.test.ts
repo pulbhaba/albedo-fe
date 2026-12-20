@@ -7,6 +7,7 @@ import i18n, {
   intlLocale,
   LOCALE_NAMES,
   LOCALE_STORAGE_KEY,
+  savedLocale,
   setLocale,
   SUPPORTED_LOCALES,
   t
@@ -92,6 +93,14 @@ describe('language switch', () => {
     expect(currentLocale()).toBe('si')
   })
 
+  it('starts in English when reading storage throws', () => {
+    vi.stubGlobal('localStorage', { ...memoryStorage(), getItem: () => { throw new Error('blocked') } })
+
+    expect(savedLocale()).toBeNull()
+    expect(() => initialLocale(undefined, ['en'])).not.toThrow()
+    expect(initialLocale(undefined, ['en'])).toBe('en')
+  })
+
   it('uses the agreed Sinhala terms', () => {
     setLocale('si')
 
@@ -107,6 +116,7 @@ describe('language switch', () => {
     setLocale('si')
 
     expect(documentTitle('routes.library')).toBe('පුස්තකාලය · සිත්තරා')
+    expect(documentTitle('routes.novel', 'The Long Tide')).toBe('The Long Tide · සිත්තරා')
   })
 })
 

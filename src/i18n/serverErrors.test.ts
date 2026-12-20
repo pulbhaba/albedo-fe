@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { setLocale } from './index'
+import { translate } from './message'
 import { errorMessageFor, httpStatus, isNetworkError, serverField, serverMessage } from './serverErrors'
 
 const failure = (status: number, data?: unknown) => ({ response: { status, data } })
@@ -32,17 +33,17 @@ describe('service errors', () => {
     for (const locale of ['en', 'si'] as const) {
       setLocale(locale)
       for (const [error, key] of cases) {
-        const message = errorMessageFor(error)
+        const message = translate(errorMessageFor(error))
         expect(message, key).not.toBe(key)
         expect(message).not.toMatch(/Unauthorized|Access is denied|Not Found|Unavailable|must not be blank/)
       }
     }
 
     setLocale('si')
-    expect(errorMessageFor(failure(500))).not.toMatch(/[A-Za-z]/)
+    expect(translate(errorMessageFor(failure(500)))).not.toMatch(/[A-Za-z]/)
   })
 
   it('uses the caller fallback for errors without a specific meaning', () => {
-    expect(errorMessageFor(failure(400), 'account.errors.saveFailed')).toBe('Could not save your profile. Please try again.')
+    expect(translate(errorMessageFor(failure(400), 'account.errors.saveFailed'))).toBe('Could not save your profile. Please try again.')
   })
 })

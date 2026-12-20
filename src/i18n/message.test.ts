@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { passwordErrorFromApi, profileErrorFromApi, validateProfile } from '@/domain/account'
+import { registrationErrorFromApi, validateRegistration } from '@/domain/registration'
+import { setLocale } from './index'
+import { msg, translate, translateAll } from './message'
+
+const SINHALA = /[\u0D80-\u0DFF]/
+
+describe('messages translated when shown', () => {
+  afterEach(() => setLocale('en'))
+
+  it('formats numbers and nested messages in the current language', () => {
+    expect(translate(msg('validation.maxLength', { max: 4000 }))).toBe('Use at most 4,000 characters.')
+    expect(translate(msg('signUp.usernameHint', { min: 3, max: 32 }))).toContain('3–32')
+    expect(translate('Plain title')).toBe('Plain title')
+    expect(translate(null)).toBe('')
+  })
+
+  it('shows a validation error kept from before a language switch in the new language', () => {
+    const errors = validateRegistration({ username: '', displayName: '', emailAddress: 'x', password: 'weak', confirmPassword: '' })
+    const english = translateAll(errors)
+
+    expect(english.username).toBe('Choose a username.')
+
+    setLocale('si')
+    const sinhala = translateAll(errors)
+
+    for (const field of Object.keys(errors) as (keyof typeof errors)[]) {
+      expect(sinhala[field], field).toMatch(SINHALA)
+      expect(sinhala[field]).not.toBe(english[field])
+    }
+  })
+
+  it('switches service errors and account notices too', () => {
+    const offline = new Error('Network Error')
+    const kept = [
+      registrationErrorFromApi(offline).form,
+      profileErrorFromApi({ response: { status: 409 } }).emailAddress,
+      passwordErrorFromApi({ response: { status: 403 } }).currentPassword,
+      validateProfile({ displayName: '', firstName: '', lastName: '', emailAddress: '' }).emailAddress,
+      msg('account.profileSaved')
+    ]
+
+    expect(kept.map(translate).every((text) => /[A-Za-z]/.test(text))).toBe(true)
+
+    setLocale('si')
+
+    expect(kept.map(translate).filter((text) => !SINHALA.test(text))).toEqual([])
+  })
+})

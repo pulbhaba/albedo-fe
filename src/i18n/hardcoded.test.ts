@@ -110,10 +110,13 @@ function literalsIn (expression: string): string[] {
 }
 
 function scan (file: string): Finding[] {
-  const { descriptor } = parse(readFileSync(file, 'utf8'), { filename: file })
+  return scanSource(readFileSync(file, 'utf8'), relative(SOURCE, file))
+}
+
+function scanSource (source: string, name: string): Finding[] {
+  const { descriptor } = parse(source, { filename: name })
   const root = descriptor.template?.ast as AstNode | undefined
   const findings: Finding[] = []
-  const name = relative(SOURCE, file)
 
   function visit (node: AstNode, inCode: boolean): void {
     const line = node.loc.start.line
@@ -137,9 +140,16 @@ function scan (file: string): Finding[] {
       if (prop.type === 7 && prop.name === 'bind' && prop.arg?.content && TEXT_ATTRIBUTE.test(prop.arg.content)) {
         literalsIn(prop.exp?.content ?? '').forEach((text) => findings.push({ file: name, line: prop.loc.start.line, text }))
       }
+
+      // v-text and v-html replace the element's content.
+      if (prop.type === 7 && (prop.name === 'text' || prop.name === 'html')) {
+        literalsIn(prop.exp?.content ?? '').forEach((text) => findings.push({ file: name, line: prop.loc.start.line, text }))
+      }
     }
 
-    const code = inCode || node.tag === 'code' || node.tag === 'svg'
+    // Code samples and drawing paths are not text, but an SVG <title> is
+    // read out as the image's name.
+    const code = node.tag === 'title' ? false : inCode || node.tag === 'code' || node.tag === 'svg'
     node.children?.forEach((child) => visit(child, code))
   }
 
@@ -171,5 +181,15 @@ describe('component templates', () => {
     expect(readsAsWords('medium')).toBe(false)
     expect(literalsIn("submitting ? 'Creating account…' : $t('signUp.submit')")).toEqual(['Creating account…'])
     expect(literalsIn('`Up to $' + '{max} characters`')).toEqual(['Up to '])
+  })
+
+  it('reads SVG titles and v-text but not drawing paths or code', () => {
+    const texts = (template: string) => scanSource(`<template>${template}</template>`, 'Example.vue').map((finding) => finding.text)
+
+    expect(texts('<svg><title>Close menu</title><path d="M4 7h16" /></svg>')).toEqual(['Close menu'])
+    expect(texts('<svg><title>{{ $t(\'nav.closeMenu\') }}</title></svg>')).toEqual([])
+    expect(texts('<span v-text="\'Saved just now\'" />')).toEqual(['Saved just now'])
+    expect(texts('<span v-text="$t(\'autosave.allSaved\')" />')).toEqual([])
+    expect(texts('<p>Text <code>npm test</code></p>')).toEqual(['Text'])
   })
 })

@@ -109,7 +109,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
-import { documentTitle } from '@/i18n'
+import { documentTitle, pageTitle } from '@/i18n'
 import { homeRouteFor, navItemsFor } from '@/router/access'
 import { useAuthStore } from '@/store/auth'
 
@@ -146,10 +146,15 @@ async function handleLogout (): Promise<void> {
   await router.push({ name: 'Login' })
 }
 
-// The tab title follows the page and the language.
-watch([() => route.meta.title, locale], () => {
-  document.title = documentTitle(route.meta.title)
+// The tab title follows the page and the language. A page that shows its own
+// title (a novel, a chapter) sets `pageTitle`, which is kept on a switch.
+watch([() => route.meta.title, pageTitle, locale], () => {
+  document.title = documentTitle(route.meta.title, pageTitle.value)
 }, { immediate: true })
+
+watch(() => route.path, () => {
+  pageTitle.value = null
+})
 
 watch(() => route.fullPath, () => {
   menuOpen.value = false

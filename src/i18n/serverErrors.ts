@@ -1,4 +1,4 @@
-import { t } from './index'
+import { Message, msg } from './message'
 
 /**
  * Reading errors from the services without showing their text. Service
@@ -46,33 +46,33 @@ export function serverField (error: unknown): string | undefined {
 }
 
 /**
- * A localised message for a failed request based on its status. `fallbackKey`
+ * A message for a failed request based on its status, translated when shown. `fallbackKey`
  * names the message for errors without a more specific meaning (such as
  * "Could not save the chapter").
  */
-export function errorMessageFor (error: unknown, fallbackKey = 'errors.generic'): string {
+export function errorMessageFor (error: unknown, fallbackKey = 'errors.generic'): Message {
   const response = responseOf(error)
 
   if (!response) {
-    return t('errors.network')
+    return msg('errors.network')
   }
 
   switch (response.status) {
   case 401:
-    return t('errors.unauthorized')
+    return msg('errors.unauthorized')
   case 403:
-    return t('errors.forbidden')
+    return msg('errors.forbidden')
   case 404:
-    return t('errors.notFound')
+    return msg('errors.notFound')
   case 413:
-    return t('errors.tooLarge')
+    return msg('errors.tooLarge')
   case 429:
-    return t('errors.rateLimited')
+    return msg('errors.rateLimited')
   }
 
   if (response.status !== undefined && response.status >= 500) {
-    return t('errors.server')
+    return msg('errors.server')
   }
 
-  return t(fallbackKey)
+  return msg(fallbackKey)
 }
