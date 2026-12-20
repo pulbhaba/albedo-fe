@@ -124,7 +124,6 @@ import {
   validateCoverDimensions,
   validateCoverFile
 } from '@/domain/covers'
-import { t } from '@/i18n'
 import { formatNumber } from '@/i18n/format'
 
 interface SelectedCover {
@@ -367,7 +366,7 @@ watch(() => [props.novelId, props.coverImageUrl] as const, async ([novelId, cove
   const controller = new AbortController()
   ownerController = controller
   ownerLoading.value = true
-  const failed = t('covers.errors.preview')
+  const failed = msg('covers.errors.preview')
 
   try {
     const blob = await getManuscriptCover(novelId, controller.signal)

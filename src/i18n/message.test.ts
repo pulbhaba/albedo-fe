@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { getLibraryAddError } from '@/api/library'
-import { getChapterApiError, getFieldError, getNovelApiError } from '@/api/novels'
+import { getChapterApiError, getFieldError, getManuscriptApiError, getNovelApiError } from '@/api/novels'
 import { validateCoverDimensions, validateCoverFile } from '@/domain/covers'
 import { emptyNovelForm, validateNovelForm } from '@/domain/manuscripts'
 import { passwordErrorFromApi, profileErrorFromApi, validateProfile } from '@/domain/account'
@@ -79,5 +79,18 @@ describe('messages translated when shown', () => {
     setLocale('si')
 
     expect(kept.map(translate).filter((text) => !SINHALA.test(text))).toEqual([])
+  })
+
+  it('shows the novel dashboard load error as text in each language', () => {
+    // NovelDashboardView keeps getManuscriptApiError(error) in loadError and renders translate(loadError).
+    const notFound = getManuscriptApiError({ response: { status: 404 } })
+    const offline = getManuscriptApiError(new Error('Network Error'))
+
+    expect(translate(notFound)).toBe('This novel could not be found.')
+    expect(translate(offline)).toBe('Could not reach the server. Check your connection and try again.')
+
+    setLocale('si')
+
+    expect([translate(notFound), translate(offline)].filter((text) => !SINHALA.test(text))).toEqual([])
   })
 })

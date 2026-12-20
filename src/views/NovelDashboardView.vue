@@ -7,7 +7,7 @@
     <LoadingState v-if="loading" :label="$t('novelPage.loading')" />
 
     <AppAlert v-else-if="loadError" tone="error" :title="forbidden ? $t('dashboard.forbiddenTitle') : $t('novelPage.loadFailedTitle')">
-      {{ forbidden ? $t('dashboard.forbidden') : loadError }}
+      {{ forbidden ? $t('dashboard.forbidden') : translate(loadError) }}
       <template #actions>
         <AppButton v-if="!forbidden" variant="danger" size="sm" @click="load">{{ $t('common.tryAgain') }}</AppButton>
         <AppButton variant="secondary" size="sm" :to="{ name: 'Writing' }">{{ $t('nav.myNovels') }}</AppButton>
