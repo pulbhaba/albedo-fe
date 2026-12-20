@@ -51,9 +51,9 @@ describe('cover file checks', () => {
     expect(validateCoverFile({ type: '', size: 10 })).toBe('Choose a JPEG, PNG, or WebP image.')
     expect(validateCoverFile({ type: 'image/png', size: 0 })).toBe('This file is empty. Choose another image.')
     expect(validateCoverFile({ type: 'image/png', size: MAX_COVER_BYTES + 1 }))
-      .toBe('This image is 2 MB. Choose one of 2 MB or less.')
+      .toBe('This image is 2.1 MB, larger than the 2 MB limit. Choose a smaller one.')
     expect(validateCoverFile({ type: 'image/png', size: 3.4 * 1024 * 1024 }))
-      .toBe('This image is 3.4 MB. Choose one of 2 MB or less.')
+      .toBe('This image is 3.4 MB, larger than the 2 MB limit. Choose a smaller one.')
   })
 
   it('checks each side against 200 to 4000 pixels', () => {
@@ -67,6 +67,9 @@ describe('cover file checks', () => {
     expect(formatFileSize(500)).toBe('1 KB')
     expect(formatFileSize(820 * 1024)).toBe('820 KB')
     expect(formatFileSize(1.5 * 1024 * 1024)).toBe('1.5 MB')
+    expect(formatFileSize(2 * 1024 * 1024)).toBe('2 MB')
+    expect(formatFileSize(2 * 1024 * 1024 + 1)).toBe('2.1 MB')
+    expect(formatFileSize(820 * 1024 + 1)).toBe('821 KB')
   })
 
   it('recognizes 2:3 portrait covers', () => {

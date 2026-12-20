@@ -179,6 +179,7 @@ const removing = ref(false)
 const removeError = ref('')
 const ownerUrl = ref<string | null>(null)
 const ownerError = ref('')
+const ownerLoading = ref(false)
 
 let uploadController: AbortController | null = null
 let ownerController: AbortController | null = null
@@ -187,7 +188,11 @@ let checkToken = 0
 const busy = computed(() => props.disabled || uploading.value || removing.value)
 
 watch(
-  () => ({ url: selected.value?.url ?? ownerUrl.value ?? null, chosen: Boolean(selected.value) }),
+  () => ({
+    url: selected.value?.url ?? ownerUrl.value ?? null,
+    chosen: Boolean(selected.value),
+    loading: !selected.value && ownerLoading.value
+  }),
   (preview) => emit('preview', preview),
   { immediate: true }
 )
@@ -216,6 +221,8 @@ async function choose (file: File | undefined): Promise<void> {
   const typeOrSize = validateCoverFile(file)
 
   if (typeOrSize) {
+    // Supersedes any check still decoding; its result is ignored.
+    checking.value = false
     fileError.value = typeOrSize
     return
   }
@@ -349,6 +356,7 @@ function releaseOwner (): void {
 watch(() => [props.novelId, props.coverImageUrl] as const, async ([novelId, coverImageUrl]) => {
   releaseOwner()
   ownerError.value = ''
+  ownerLoading.value = false
 
   if (novelId === undefined || !coverImageUrl) {
     return
@@ -356,16 +364,28 @@ watch(() => [props.novelId, props.coverImageUrl] as const, async ([novelId, cove
 
   const controller = new AbortController()
   ownerController = controller
+  ownerLoading.value = true
+  const failed = 'The uploaded cover could not be loaded for the preview.'
 
   try {
     const blob = await getManuscriptCover(novelId, controller.signal)
 
-    if (!controller.signal.aborted && blob) {
+    if (controller.signal.aborted) {
+      return
+    }
+
+    if (blob) {
       ownerUrl.value = URL.createObjectURL(blob)
+    } else {
+      ownerError.value = failed
     }
   } catch (error) {
     if (!controller.signal.aborted && !isCancelledRequest(error)) {
-      ownerError.value = 'The uploaded cover could not be loaded for the preview.'
+      ownerError.value = failed
+    }
+  } finally {
+    if (ownerController === controller) {
+      ownerLoading.value = false
     }
   }
 }, { immediate: true })

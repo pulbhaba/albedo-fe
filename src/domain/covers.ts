@@ -25,6 +25,8 @@ export interface CoverPreview {
   url: string | null
   /** The URL shows a chosen image that is not uploaded yet. */
   chosen: boolean
+  /** The current uploaded cover is still being fetched. */
+  loading: boolean
 }
 
 export type CoverSourceNovel = Pick<Novel, 'coverImageUrl' | 'coverUrl'>
@@ -54,13 +56,16 @@ export function isCoverMediaType (type: string): type is CoverMediaType {
   return (COVER_MEDIA_TYPES as readonly string[]).includes(type)
 }
 
-/** `1.4 MB`, `820 KB`: binary units, matching the 2 MiB limit shown as "2 MB". */
+/**
+ * `1.4 MB`, `820 KB`: binary units, matching the 2 MiB limit shown as "2 MB".
+ * Rounded up, so a file just over the limit never reads as "2 MB".
+ */
 export function formatFileSize (bytes: number): string {
   if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`
+    return `${(Math.ceil(bytes / (1024 * 1024) * 10) / 10).toFixed(1).replace(/\.0$/, '')} MB`
   }
 
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${Math.max(1, Math.ceil(bytes / 1024))} KB`
 }
 
 /**
@@ -77,7 +82,7 @@ export function validateCoverFile (file: { type: string, size: number }): string
   }
 
   if (file.size > MAX_COVER_BYTES) {
-    return `This image is ${formatFileSize(file.size)}. Choose one of ${formatFileSize(MAX_COVER_BYTES)} or less.`
+    return `This image is ${formatFileSize(file.size)}, larger than the ${formatFileSize(MAX_COVER_BYTES)} limit. Choose a smaller one.`
   }
 
   return null

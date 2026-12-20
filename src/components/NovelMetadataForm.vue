@@ -173,9 +173,17 @@
     <aside class="order-first lg:order-none" aria-label="Cover preview">
       <p class="mb-2 text-sm font-medium text-gray-2">Cover preview</p>
       <div class="w-36 lg:w-full">
+        <div
+          v-if="uploadPreview.loading"
+          class="aspect-[2/3] w-full animate-pulse rounded-md bg-black-3"
+          role="img"
+          aria-label="Loading the uploaded cover"
+          data-testid="cover-preview-loading"
+        />
         <NovelCover
+          v-else
           :novel="{ id: previewId, title: form.title.trim() || 'Untitled novel' }"
-          :src="uploadPreview.url ?? previewUrl"
+          :src="previewImage"
           :decorative="false"
         />
       </div>
@@ -266,7 +274,15 @@ const clientErrors = ref<NovelFormErrors>({})
 const errors = computed<NovelFormErrors>(() => ({ ...props.serverErrors, ...clientErrors.value }))
 const previewUrl = computed(() => safeCoverUrl(form.coverUrl.trim()))
 const coverFile = ref<File | null>(null)
-const uploadPreview = ref<CoverPreview>({ url: null, chosen: false })
+const uploadPreview = ref<CoverPreview>({ url: null, chosen: false, loading: false })
+
+/**
+ * An uploaded cover wins over the URL, so while one exists the preview never
+ * shows `coverUrl`: the owner's copy, or the generated cover if it fails.
+ */
+const previewImage = computed(() => (uploadPreview.value.url || props.coverImageUrl
+  ? uploadPreview.value.url
+  : previewUrl.value))
 const changed = computed(() => Object.keys(updateNovelPayload(form, props.initial)).length > 0 ||
   tagInput.value.trim() !== '' || coverFile.value !== null)
 
@@ -277,8 +293,16 @@ const previewSource = computed(() => {
       : 'Showing the chosen image. Upload it to use it.'
   }
 
+  if (uploadPreview.value.loading) {
+    return 'Loading the uploaded cover…'
+  }
+
   if (uploadPreview.value.url) {
     return 'Showing the uploaded cover.'
+  }
+
+  if (props.coverImageUrl) {
+    return 'The uploaded cover could not be loaded, so the generated cover is shown.'
   }
 
   if (form.coverUrl.trim() && !previewUrl.value) {
