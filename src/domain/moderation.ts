@@ -2,7 +2,8 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
 import type { ModerationState, ModeratedNovelListParams, NovelModeration } from '@/api/moderation'
 import type { Novel } from '@/api/novels'
-import { intlLocale } from '@/i18n'
+import { intlLocale, t } from '@/i18n'
+import { msg, Text } from '@/i18n/message'
 import { codePointLength } from './account'
 
 export const ADMIN_NOVELS_PAGE_SIZE = 20
@@ -23,10 +24,11 @@ export const GENRE_NAME_MAX = 60
 
 export type StateFilter = ModerationState | ''
 
-export const STATE_OPTIONS: readonly { value: StateFilter, label: string }[] = [
-  { value: '', label: 'All' },
-  { value: 'published', label: 'Published' },
-  { value: 'taken_down', label: 'Taken down' }
+/** State filters; each is labelled by `labelKey`. */
+export const STATE_OPTIONS: readonly { value: StateFilter, labelKey: string }[] = [
+  { value: '', labelKey: 'adminNovels.allStates' },
+  { value: 'published', labelKey: 'moderationState.published' },
+  { value: 'taken_down', labelKey: 'moderationState.taken_down' }
 ]
 
 /** Novels list filters as they appear in the page URL. `page` is one-based. */
@@ -106,7 +108,7 @@ export function novelFiltersToParams (filters: AdminNovelFilters, size = ADMIN_N
 }
 
 export function moderationStateLabel (state: ModerationState): string {
-  return state === 'taken_down' ? 'Taken down' : 'Published'
+  return t(state === 'taken_down' ? 'moderationState.taken_down' : 'moderationState.published')
 }
 
 /** Date and time such as "Dec 20, 2026, 10:00 AM" in the current language; the input for invalid values. */
@@ -125,18 +127,19 @@ export function moderationSummary (
   moderation: Pick<NovelModeration, 'state' | 'at' | 'by'>,
   format: (value: string) => string = formatDateTime
 ): string {
-  const by = moderation.by ? ` by ${moderation.by}` : ''
-  const at = moderation.at ? ` on ${format(moderation.at)}` : ''
+  // Which parts are known picks the sentence: by and on, by only, on only, or neither.
+  const variant = moderation.by && moderation.at ? 'ByOn' : moderation.by ? 'By' : moderation.at ? 'On' : ''
+  const params = { by: moderation.by ?? '', time: moderation.at ? format(moderation.at) : '' }
 
   if (moderation.state === 'taken_down') {
-    return `Taken down${by}${at}.`
+    return t(`moderation.summary.takenDown${variant}`, params)
   }
 
-  if (moderation.at || moderation.by) {
-    return `Visible to readers. Restored${by}${at}.`
+  if (variant) {
+    return t(`moderation.summary.restored${variant}`, params)
   }
 
-  return 'Visible to readers. No administrator has acted on this novel.'
+  return t('moderation.summary.neverActed')
 }
 
 /** Whether the author's novel is taken down (manuscript `moderation`). */
@@ -150,15 +153,15 @@ export function takedownReasonLength (reason: string): number {
 }
 
 /** Validation message for a takedown reason, or `''` when it can be sent. */
-export function takedownReasonError (reason: string): string {
+export function takedownReasonError (reason: string): Text {
   const length = takedownReasonLength(reason)
 
   if (!length) {
-    return 'Give a reason. The author sees it on their novel.'
+    return msg('moderation.errors.reasonRequired')
   }
 
   if (length > TAKEDOWN_REASON_MAX) {
-    return `Keep the reason to ${TAKEDOWN_REASON_MAX} characters or fewer.`
+    return msg('validation.maxLength', { max: TAKEDOWN_REASON_MAX })
   }
 
   return ''
@@ -184,31 +187,31 @@ export function suggestGenreSlug (name: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-export function genreSlugError (slug: string): string {
+export function genreSlugError (slug: string): Text {
   if (!slug) {
-    return 'Enter a slug.'
+    return msg('adminGenres.errors.slugRequired')
   }
 
   if (slug.length > GENRE_SLUG_MAX) {
-    return `Keep the slug to ${GENRE_SLUG_MAX} characters or fewer.`
+    return msg('validation.maxLength', { max: GENRE_SLUG_MAX })
   }
 
   if (!GENRE_SLUG_PATTERN.test(slug)) {
-    return 'Use lower-case letters and digits, with single hyphens between words.'
+    return msg('adminGenres.errors.slugFormat')
   }
 
   return ''
 }
 
-export function genreNameError (name: string): string {
+export function genreNameError (name: string): Text {
   const normalized = normalizeGenreName(name)
 
   if (!normalized) {
-    return 'Enter a name.'
+    return msg('adminGenres.errors.nameRequired')
   }
 
   if (codePointLength(normalized) > GENRE_NAME_MAX) {
-    return `Keep the name to ${GENRE_NAME_MAX} characters or fewer.`
+    return msg('validation.maxLength', { max: GENRE_NAME_MAX })
   }
 
   return ''

@@ -1,9 +1,9 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      eyebrow="Admin"
-      title="Writer requests"
-      description="Approve a request to give the reader writer access. Their other roles are kept, and the new role applies at their next sign-in or session refresh."
+      :eyebrow="$t('nav.admin')"
+      :title="$t('routes.adminRequests')"
+      :description="$t('requests.description')"
     >
       <template v-if="pendingLabel" #actions>
         <span class="rounded-md border border-blue-2/30 bg-blue-2/10 px-4 py-2 text-sm font-medium text-blue-3" aria-live="polite">
@@ -12,23 +12,23 @@
       </template>
     </PageHeader>
 
-    <AppAlert v-if="actionError" tone="error">{{ actionError }}</AppAlert>
+    <AppAlert v-if="actionError" tone="error">{{ translate(actionError) }}</AppAlert>
 
     <div ref="region" tabindex="-1" class="space-y-6 focus:outline-none">
-      <LoadingState v-if="status === 'loading'" label="Loading writer requests…" />
+      <LoadingState v-if="status === 'loading'" :label="$t('requests.loading')" />
 
-      <AppAlert v-else-if="status === 'error'" tone="error" title="Could not load writer requests">
-        {{ loadError }}
+      <AppAlert v-else-if="status === 'error'" tone="error" :title="$t('requests.loadFailedTitle')">
+        {{ translate(loadError) }}
         <template #actions>
-          <AppButton variant="secondary" size="sm" @click="retry">Try again</AppButton>
+          <AppButton variant="secondary" size="sm" @click="retry">{{ $t('common.tryAgain') }}</AppButton>
         </template>
       </AppAlert>
 
       <EmptyState
         v-else-if="status === 'empty'"
         icon="inbox"
-        title="No writer requests yet"
-        description="When a reader asks to become a writer, the request appears here for review."
+        :title="$t('requests.emptyTitle')"
+        :description="$t('requests.empty')"
       />
 
       <template v-else>
@@ -36,10 +36,10 @@
           v-if="!pendingRequests.length"
           compact
           icon="inbox"
-          title="Nothing waiting for review"
-          description="Every writer request has been answered. Earlier decisions are listed below."
+          :title="$t('requests.noneWaitingTitle')"
+          :description="$t('requests.noneWaiting')"
         />
-        <ul class="space-y-3" aria-label="Writer requests">
+        <ul class="space-y-3" :aria-label="$t('routes.adminRequests')">
           <li v-for="request in orderedRequests" :key="request.id">
             <AppCard class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div class="min-w-0 space-y-2">
@@ -47,7 +47,7 @@
                   <p class="font-medium text-gray-1">{{ displayName(request) }}</p>
                   <span v-if="displayName(request) !== request.username" class="text-sm text-gray-2">{{ request.username }}</span>
                   <span class="rounded-full bg-blue-2/10 px-2.5 py-0.5 text-xs font-medium text-blue-3">
-                    {{ request.requestedRole === 'ROLE_EDITOR' ? 'Writer' : request.requestedRole }}
+                    {{ roleLabel(request.requestedRole) }}
                   </span>
                   <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="statusClass(request.status)">
                     {{ statusLabel(request.status) }}
@@ -63,14 +63,14 @@
                     :disabled="resolvingRequestId === request.id"
                     @click="rejectRequest(request)"
                   >
-                    Reject
+                    {{ $t('requests.reject') }}
                   </AppButton>
                   <AppButton
                     size="sm"
                     :loading="resolvingRequestId === request.id"
                     @click="approveRequest(request)"
                   >
-                    Approve
+                    {{ $t('requests.approve') }}
                   </AppButton>
                 </div>
                 <p v-else class="text-sm text-gray-2">{{ resolvedLabel(request) }}</p>
@@ -84,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
+import { Text, translate } from '@/i18n/message'
 import { computed, onMounted, ref } from 'vue'
 import AppAlert from '@/components/AppAlert.vue'
 import AppButton from '@/components/AppButton.vue'
@@ -100,12 +100,15 @@ import {
   ROLE_REQUEST_STATUS,
   RoleRequest
 } from '@/api/roleRequests'
+import { roleLabel } from '@/domain/adminUsers'
 import { listStatus, pendingFirst, pendingSummary } from '@/domain/listState'
+import { t } from '@/i18n'
+import { formatDate } from '@/i18n/format'
 
 const requests = ref<RoleRequest[] | null>(null)
 const isLoading = ref(false)
-const loadError = ref('')
-const actionError = ref('')
+const loadError = ref<Text>('')
+const actionError = ref<Text>('')
 const region = ref<HTMLElement | null>(null)
 const resolvingRequestId = ref<string | number | null>(null)
 
@@ -125,7 +128,7 @@ async function loadRequests () {
     requests.value = await listPromotionRequests()
   } catch (error) {
     requests.value = null
-    loadError.value = translate(getApiErrorMessage(error, 'Could not load writer requests.'))
+    loadError.value = getApiErrorMessage(error, 'requests.errors.load')
   } finally {
     isLoading.value = false
   }
@@ -161,7 +164,7 @@ async function resolveRequest (
     const updatedRequest = await action(request.id, reason)
     replaceRequest(updatedRequest)
   } catch (error) {
-    actionError.value = translate(getApiErrorMessage(error, 'Could not resolve this request.'))
+    actionError.value = getApiErrorMessage(error, 'requests.errors.resolve')
   } finally {
     resolvingRequestId.value = null
   }
@@ -178,11 +181,8 @@ function displayName (request: RoleRequest): string {
 }
 
 function statusLabel (status: string): string {
-  if (!status) {
-    return ''
-  }
-
-  return status.charAt(0) + status.slice(1).toLowerCase()
+  const known = ['PENDING', 'APPROVED', 'REJECTED'].includes(status)
+  return known ? t(`requests.status.${status}`) : status
 }
 
 function resolvedLabel (request: RoleRequest): string {
@@ -190,10 +190,7 @@ function resolvedLabel (request: RoleRequest): string {
     return ''
   }
 
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(new Date(request.resolvedAt))
+  return formatDate(new Date(request.resolvedAt), { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 function statusClass (status: string): string {

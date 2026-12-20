@@ -13,27 +13,28 @@ export const MAX_PAGE = 100000
 
 export interface RoleOption {
   role: AdminRole
-  label: string
-  /** What the role lets its holder do. */
-  grants: string
+  /** Locale key of the role's name. */
+  labelKey: string
+  /** Locale key of what the role lets its holder do. */
+  grantsKey: string
 }
 
 /** Roles are independent: none implies another. */
 export const ROLE_OPTIONS: readonly RoleOption[] = [
   {
     role: 'ROLE_USER',
-    label: 'Reader',
-    grants: 'Browse the catalog, read published chapters, and keep a library.'
+    labelKey: 'roles.reader',
+    grantsKey: 'roles.grants.reader'
   },
   {
     role: 'ROLE_EDITOR',
-    label: 'Writer',
-    grants: 'Create novels and write, publish, and edit their own chapters. Does not include reading other novels.'
+    labelKey: 'roles.writer',
+    grantsKey: 'roles.grants.writer'
   },
   {
     role: 'ROLE_ADMIN',
-    label: 'Administrator',
-    grants: 'Manage accounts, roles, and writer requests. Does not include reading or writing.'
+    labelKey: 'roles.admin',
+    grantsKey: 'roles.grants.admin'
   }
 ]
 
@@ -140,31 +141,26 @@ export function userDisplayName (user: Pick<AdminUser, 'displayName' | 'firstNam
   return [user.firstName, user.lastName].map((part) => part?.trim()).filter(Boolean).join(' ')
 }
 
-const ROLE_LABEL_KEYS: Record<string, string> = {
-  ROLE_USER: 'roles.reader',
-  ROLE_EDITOR: 'roles.writer',
-  ROLE_ADMIN: 'roles.admin'
-}
-
 /** The role's name in the current language; an unknown role shows its code. */
 export function roleLabel (role: string): string {
-  const key = ROLE_LABEL_KEYS[role]
+  const key = ROLE_OPTIONS.find((option) => option.role === role)?.labelKey
   return key ? t(key) : role.replace(/^ROLE_/, '')
 }
 
 export interface AccountState {
-  label: string
+  /** Locale key of the state's name. */
+  labelKey: string
   tone: 'active' | 'disabled' | 'locked'
 }
 
 /** Account states to show as badges; a disabled account may also be locked. */
 export function accountStates (user: Pick<AdminUser, 'enabled' | 'locked'>): AccountState[] {
   const states: AccountState[] = [
-    user.enabled ? { label: 'Enabled', tone: 'active' } : { label: 'Disabled', tone: 'disabled' }
+    user.enabled ? { labelKey: 'accountState.enabled', tone: 'active' } : { labelKey: 'accountState.disabled', tone: 'disabled' }
   ]
 
   if (user.locked) {
-    states.push({ label: 'Locked', tone: 'locked' })
+    states.push({ labelKey: 'accountState.locked', tone: 'locked' })
   }
 
   return states

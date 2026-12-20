@@ -25,11 +25,6 @@ export function genreName (slug: string, genres: readonly Genre[] = []): string 
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : slug
 }
 
-/** English-only count; being replaced by `countLabel` as pages are localised. */
-export function pluralize (count: number, singular: string, plural = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : plural}`
-}
-
 /**
  * A count with its noun in the current language, such as "3 chapters", from a
  * plural message under `counts.<key>` ("{count} chapter | {count} chapters").

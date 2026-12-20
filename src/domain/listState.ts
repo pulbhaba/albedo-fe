@@ -108,7 +108,8 @@ export type ListStatus = 'loading' | 'error' | 'empty' | 'ready'
 
 export interface ListStateInput {
   loading: boolean
-  error?: string | null
+  /** Anything truthy, such as a message, means the list failed. */
+  error?: unknown
   /** The items shown, or `null` before the first answer. */
   items: readonly unknown[] | null | undefined
 }

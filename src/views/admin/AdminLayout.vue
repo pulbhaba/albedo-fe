@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <nav aria-label="Administration" class="-mx-4 overflow-x-auto border-b border-black-4 px-4 sm:mx-0 sm:px-0">
+    <nav :aria-label="$t('admin.sections')" class="-mx-4 overflow-x-auto border-b border-black-4 px-4 sm:mx-0 sm:px-0">
       <ul class="flex gap-1">
         <li v-for="item in ADMIN_SECTIONS" :key="item.to">
           <router-link
@@ -9,7 +9,7 @@
             :class="isActive(item.to) ? 'border-blue-2 text-blue-3' : 'border-transparent text-gray-2 hover:text-gray-1'"
             :aria-current="isActive(item.to) ? 'page' : undefined"
           >
-            {{ item.label }}
+            {{ $t(item.labelKey) }}
           </router-link>
         </li>
       </ul>
@@ -23,10 +23,10 @@
 import { useRoute } from 'vue-router'
 
 const ADMIN_SECTIONS = [
-  { label: 'Users', to: '/admin/users' },
-  { label: 'Writer requests', to: '/admin/requests' },
-  { label: 'Novels', to: '/admin/novels' },
-  { label: 'Genres', to: '/admin/genres' }
+  { labelKey: 'routes.adminUsers', to: '/admin/users' },
+  { labelKey: 'routes.adminRequests', to: '/admin/requests' },
+  { labelKey: 'routes.adminNovels', to: '/admin/novels' },
+  { labelKey: 'routes.adminGenres', to: '/admin/genres' }
 ] as const
 
 const route = useRoute()

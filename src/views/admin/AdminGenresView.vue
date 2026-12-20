@@ -1,66 +1,65 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      eyebrow="Admin"
-      title="Genres"
-      description="Genres writers choose for their novels. Add new ones, rename them, or retire those that should no longer be chosen."
+      :eyebrow="$t('nav.admin')"
+      :title="$t('routes.adminGenres')"
+      :description="$t('adminGenres.description')"
     />
 
     <!-- Create -->
     <AppCard>
-      <h2 class="text-lg font-semibold text-gray-1">Add a genre</h2>
-      <p class="mt-1 text-sm text-gray-2">New genres appear at the end of the list. The slug is permanent.</p>
+      <h2 class="text-lg font-semibold text-gray-1">{{ $t('adminGenres.addTitle') }}</h2>
+      <p class="mt-1 text-sm text-gray-2">{{ $t('adminGenres.addHint') }}</p>
       <form class="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-start" novalidate @submit.prevent="submitCreate">
         <FormField
           id="genre-name"
           v-model="createName"
-          label="Name"
-          placeholder="Slice of Life"
-          :error="createErrors.name"
+          :label="$t('adminGenres.name')"
+          :placeholder="$t('adminGenres.namePlaceholder')"
+          :error="translate(createErrors.name)"
           @update:model-value="onNameInput"
         />
         <FormField
           id="genre-slug"
           v-model="createSlug"
-          label="Slug"
+          :label="$t('adminGenres.slug')"
           placeholder="slice-of-life"
           :maxlength="GENRE_SLUG_MAX + 10"
-          hint="Lower-case letters and digits, with hyphens between words."
-          :error="createErrors.slug"
+          :hint="$t('adminGenres.slugHint')"
+          :error="translate(createErrors.slug)"
           @update:model-value="onSlugInput"
         />
         <div class="sm:pt-7">
-          <AppButton type="submit" :loading="creating" block>Add genre</AppButton>
+          <AppButton type="submit" :loading="creating" block>{{ $t('adminGenres.add') }}</AppButton>
         </div>
       </form>
-      <AppAlert v-if="createErrors.form" tone="error" class="mt-4">{{ createErrors.form }}</AppAlert>
+      <AppAlert v-if="createErrors.form" tone="error" class="mt-4">{{ translate(createErrors.form) }}</AppAlert>
     </AppCard>
 
-    <AppAlert v-if="message" tone="success">{{ message }}</AppAlert>
+    <AppAlert v-if="message" tone="success">{{ translate(message) }}</AppAlert>
 
-    <LoadingState v-if="isLoading && !genres.length" label="Loading genres…" />
-
-    <AppAlert v-else-if="loadError" tone="error" title="Could not load genres">
-      {{ loadError }}
+    <LoadingState v-if="isLoading && !genres.length" :label="$t('novelForm.loadingGenres')" />
+    <AppAlert v-else-if="loadError" tone="error" :title="$t('adminGenres.loadFailedTitle')">
+      {{ translate(loadError) }}
       <template #actions>
-        <AppButton variant="secondary" size="sm" @click="loadGenres">Try again</AppButton>
+        <AppButton variant="secondary" size="sm" @click="loadGenres">{{ $t('common.tryAgain') }}</AppButton>
       </template>
     </AppAlert>
 
     <EmptyState
       v-else-if="!genres.length"
       icon="tag"
-      title="No genres yet"
-      description="Writers pick from this list when they describe a novel. Add the first genre with the form above."
+      :title="$t('adminGenres.emptyTitle')"
+      :description="$t('adminGenres.empty')"
     />
 
     <section v-else aria-labelledby="genre-list-title" class="overflow-hidden rounded-lg border border-black-4 bg-black-2 shadow-sm">
-      <h2 id="genre-list-title" class="sr-only">All genres</h2>
+      <h2 id="genre-list-title" class="sr-only">{{ $t('catalog.allGenres') }}</h2>
       <div class="hidden grid-cols-[minmax(0,12rem)_minmax(0,1fr)_6rem_6rem] gap-4 bg-black-3 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-2 md:grid" aria-hidden="true">
-        <span>Slug</span>
-        <span>Name</span>
-        <span class="text-right">Novels</span>
-        <span class="text-right">Retired</span>
+        <span>{{ $t('adminGenres.slug') }}</span>
+        <span>{{ $t('adminGenres.name') }}</span>
+        <span class="text-right">{{ $t('nav.novels') }}</span>
+        <span class="text-right">{{ $t('adminGenres.retired') }}</span>
       </div>
       <ul class="divide-y divide-black-4">
         <li
@@ -75,7 +74,7 @@
             <!-- Name, with inline rename -->
             <div class="order-1 min-w-0 md:order-none">
               <form v-if="renaming === genre.slug" class="flex flex-wrap items-center gap-2" novalidate @submit.prevent="submitRename(genre)">
-                <label :for="`rename-${genre.slug}`" class="sr-only">New name for {{ genre.slug }}</label>
+                <label :for="`rename-${genre.slug}`" class="sr-only">{{ $t('adminGenres.newName', { slug: genre.slug }) }}</label>
                 <input
                   :id="`rename-${genre.slug}`"
                   v-model="renameText"
@@ -87,12 +86,12 @@
                   :aria-describedby="errors[genre.slug] ? `genre-error-${genre.slug}` : undefined"
                   @keydown.esc.prevent="cancelRename(genre)"
                 >
-                <AppButton type="submit" size="sm" :loading="busy === genre.slug">Save</AppButton>
-                <AppButton size="sm" variant="ghost" :disabled="busy === genre.slug" @click="cancelRename(genre)">Cancel</AppButton>
+                <AppButton type="submit" size="sm" :loading="busy === genre.slug">{{ $t('adminGenres.save') }}</AppButton>
+                <AppButton size="sm" variant="ghost" :disabled="busy === genre.slug" @click="cancelRename(genre)">{{ $t('common.cancel') }}</AppButton>
               </form>
               <div v-else class="flex flex-wrap items-center gap-2">
                 <span :id="`genre-name-${genre.slug}`" class="font-medium" :class="genre.retired ? 'text-gray-2' : 'text-gray-1'">{{ genre.name }}</span>
-                <span v-if="genre.retired" class="rounded-full bg-black-3 px-2 py-0.5 text-xs font-medium text-gray-2">Retired</span>
+                <span v-if="genre.retired" class="rounded-full bg-black-3 px-2 py-0.5 text-xs font-medium text-gray-2">{{ $t('adminGenres.retired') }}</span>
                 <AppButton
                   :id="`rename-button-${genre.slug}`"
                   size="sm"
@@ -100,17 +99,17 @@
                   :disabled="Boolean(busy) || Boolean(renaming)"
                   @click="startRename(genre)"
                 >
-                  Rename<span class="sr-only"> {{ genre.name }}</span>
+                  {{ $t('adminGenres.rename') }}<span class="sr-only"> {{ genre.name }}</span>
                 </AppButton>
               </div>
             </div>
 
             <span class="order-3 text-sm tabular-nums text-gray-2 md:order-none md:text-right">
-              <span class="md:hidden">Used by </span>{{ pluralize(genre.novelCount, 'novel') }}
+              <span class="md:hidden">{{ $t('adminGenres.usedBy') }} </span>{{ countLabel('novels', genre.novelCount) }}
             </span>
 
             <div class="order-1 flex items-center justify-end gap-2 md:order-none">
-              <span :id="`retired-label-${genre.slug}`" class="text-sm text-gray-2 md:sr-only">Retired</span>
+              <span :id="`retired-label-${genre.slug}`" class="text-sm text-gray-2 md:sr-only">{{ $t('adminGenres.retired') }}</span>
               <AppSwitch
                 :id="`retired-${genre.slug}`"
                 :model-value="genre.retired"
@@ -122,16 +121,15 @@
             </div>
           </div>
 
-          <AppAlert v-if="confirming === genre.slug" tone="warning" class="mt-3" :title="`Retire ${genre.name}?`">
-            {{ pluralize(genre.novelCount, 'novel uses', 'novels use') }} this genre. Existing novels keep it and readers can
-            still filter by it, but writers can no longer choose it for a novel. You can bring it back later.
+          <AppAlert v-if="confirming === genre.slug" tone="warning" class="mt-3" :title="$t('adminGenres.retireTitle', { name: genre.name })">
+            {{ $t('adminGenres.retireDescription', { count: formatNumber(genre.novelCount) }, genre.novelCount) }}
             <template #actions>
-              <AppButton id="confirm-retire" variant="danger" size="sm" @click="confirmRetire(genre)">Retire genre</AppButton>
-              <AppButton variant="ghost" size="sm" @click="cancelRetire(genre)">Cancel</AppButton>
+              <AppButton id="confirm-retire" variant="danger" size="sm" @click="confirmRetire(genre)">{{ $t('adminGenres.retire') }}</AppButton>
+              <AppButton variant="ghost" size="sm" @click="cancelRetire(genre)">{{ $t('common.cancel') }}</AppButton>
             </template>
           </AppAlert>
 
-          <p v-if="errors[genre.slug]" :id="`genre-error-${genre.slug}`" class="mt-2 text-sm text-red-1" role="alert">{{ errors[genre.slug] }}</p>
+          <p v-if="errors[genre.slug]" :id="`genre-error-${genre.slug}`" class="mt-2 text-sm text-red-1" role="alert">{{ translate(errors[genre.slug]) }}</p>
         </li>
       </ul>
     </section>
@@ -139,7 +137,8 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from '@/i18n/message'
+import { formatNumber } from '@/i18n/format'
+import { msg, Text, translate } from '@/i18n/message'
 import { nextTick, reactive, ref } from 'vue'
 
 import AppAlert from '@/components/AppAlert.vue'
@@ -161,23 +160,23 @@ import {
   normalizeGenreName,
   suggestGenreSlug
 } from '@/domain/moderation'
-import { pluralize } from '@/domain/novelFormat'
+import { countLabel } from '@/domain/novelFormat'
 
 const genres = ref<AdminGenre[]>([])
 const isLoading = ref(false)
-const loadError = ref('')
-const message = ref('')
+const loadError = ref<Text>('')
+const message = ref<Text>('')
 
 const busy = ref<string | null>(null)
 const confirming = ref<string | null>(null)
 const renaming = ref<string | null>(null)
 const renameText = ref('')
-const errors = reactive<Record<string, string>>({})
+const errors = reactive<Record<string, Text>>({})
 
 const createName = ref('')
 const createSlug = ref('')
 const creating = ref(false)
-const createErrors = reactive<{ name?: string, slug?: string, form?: string }>({})
+const createErrors = reactive<{ name?: Text, slug?: Text, form?: Text }>({})
 // The slug follows the name until the administrator edits it.
 let slugEdited = false
 let createSubmitted = false
@@ -194,7 +193,7 @@ async function loadGenres (): Promise<void> {
   try {
     genres.value = (await listAdminGenres()).items || []
   } catch (error) {
-    loadError.value = translate(getApiErrorMessage(error, 'The genre list is unavailable right now.'))
+    loadError.value = getApiErrorMessage(error, 'adminGenres.errors.load')
   } finally {
     isLoading.value = false
   }
@@ -245,7 +244,7 @@ async function submitCreate (): Promise<void> {
   try {
     const genre = await createGenre({ slug: createSlug.value, name: normalizeGenreName(createName.value) })
     genres.value = [...genres.value.filter((item) => item.slug !== genre.slug), genre]
-    message.value = `“${genre.name}” was added. Writers can choose it now.`
+    message.value = msg('adminGenres.added', { name: genre.name })
     createName.value = ''
     createSlug.value = ''
     slugEdited = false
@@ -254,13 +253,13 @@ async function submitCreate (): Promise<void> {
     const field = getFieldError(error)
 
     if (errorStatus(error) === 409) {
-      createErrors.slug = `A genre with the slug “${createSlug.value}” already exists.`
+      createErrors.slug = msg('adminGenres.errors.slugTaken', { slug: createSlug.value })
       focusElement('genre-slug')
     } else if (field && (field.field === 'slug' || field.field === 'name')) {
-      createErrors[field.field] = translate(field.message)
+      createErrors[field.field] = field.message
       focusElement(`genre-${field.field}`)
     } else {
-      createErrors.form = translate(getApiErrorMessage(error, 'The genre could not be added.'))
+      createErrors.form = getApiErrorMessage(error, 'adminGenres.errors.add')
     }
   } finally {
     creating.value = false
@@ -279,8 +278,8 @@ async function apply (genre: AdminGenre, input: UpdateGenreInput): Promise<boole
     return true
   } catch (error) {
     errors[genre.slug] = errorStatus(error) === 404
-      ? 'This genre no longer exists. Reload the page.'
-      : translate(getApiErrorMessage(error, 'The change could not be saved.'))
+      ? msg('adminGenres.errors.gone')
+      : getApiErrorMessage(error, 'admin.errors.save')
     return false
   } finally {
     busy.value = null

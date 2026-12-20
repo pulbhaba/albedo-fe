@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { translate } from '@/i18n/message'
 
 import {
   DEFAULT_NOVEL_FILTERS,
@@ -79,18 +80,18 @@ describe('moderation state', () => {
   })
 
   it('requires a trimmed takedown reason of at most 500 characters', () => {
-    expect(takedownReasonError('   ')).toMatch(/reason/)
-    expect(takedownReasonError(` ${'x'.repeat(500)} `)).toBe('')
-    expect(takedownReasonError('x'.repeat(501))).toMatch(/500/)
-    expect(takedownReasonError('Line one\nline two')).toBe('')
+    expect(translate(takedownReasonError('   '))).toMatch(/reason/)
+    expect(translate(takedownReasonError(` ${'x'.repeat(500)} `))).toBe('')
+    expect(translate(takedownReasonError('x'.repeat(501)))).toMatch(/500/)
+    expect(translate(takedownReasonError('Line one\nline two'))).toBe('')
   })
 
   it('counts takedown reasons in code points after trimming, as the service does', () => {
     expect('😀'.repeat(300).length).toBe(600)
     expect(takedownReasonLength(` ${'😀'.repeat(300)} `)).toBe(300)
-    expect(takedownReasonError('😀'.repeat(300))).toBe('')
-    expect(takedownReasonError('😀'.repeat(500))).toBe('')
-    expect(takedownReasonError('😀'.repeat(501))).toMatch(/500/)
+    expect(translate(takedownReasonError('😀'.repeat(300)))).toBe('')
+    expect(translate(takedownReasonError('😀'.repeat(500)))).toBe('')
+    expect(translate(takedownReasonError('😀'.repeat(501)))).toMatch(/500/)
     expect(takedownReasonLength('   ')).toBe(0)
   })
 })
@@ -108,29 +109,29 @@ describe('genre slugs and names', () => {
   ])('suggests a slug for %j', (name, slug) => {
     expect(suggestGenreSlug(name)).toBe(slug)
     if (slug) {
-      expect(genreSlugError(slug)).toBe('')
+      expect(translate(genreSlugError(slug))).toBe('')
     }
   })
 
   it('checks slugs with the service pattern and length', () => {
-    expect(genreSlugError('')).toMatch(/Enter/)
-    expect(genreSlugError('sci-fi')).toBe('')
-    expect(genreSlugError('a1-b2-c3')).toBe('')
-    expect(genreSlugError('Sci-Fi')).toMatch(/lower-case/)
-    expect(genreSlugError('sci--fi')).toMatch(/lower-case/)
-    expect(genreSlugError('-scifi')).toMatch(/lower-case/)
-    expect(genreSlugError('sci_fi')).toMatch(/lower-case/)
-    expect(genreSlugError('a'.repeat(40))).toBe('')
-    expect(genreSlugError('a'.repeat(41))).toMatch(/40/)
+    expect(translate(genreSlugError(''))).toMatch(/Enter/)
+    expect(translate(genreSlugError('sci-fi'))).toBe('')
+    expect(translate(genreSlugError('a1-b2-c3'))).toBe('')
+    expect(translate(genreSlugError('Sci-Fi'))).toMatch(/lower-case/)
+    expect(translate(genreSlugError('sci--fi'))).toMatch(/lower-case/)
+    expect(translate(genreSlugError('-scifi'))).toMatch(/lower-case/)
+    expect(translate(genreSlugError('sci_fi'))).toMatch(/lower-case/)
+    expect(translate(genreSlugError('a'.repeat(40)))).toBe('')
+    expect(translate(genreSlugError('a'.repeat(41)))).toMatch(/40/)
   })
 
   it('normalizes and checks names', () => {
     expect(normalizeGenreName('  Slice   of\tLife ')).toBe('Slice of Life')
-    expect(genreNameError('   ')).toMatch(/Enter/)
-    expect(genreNameError(` ${'n'.repeat(60)} `)).toBe('')
-    expect(genreNameError('n'.repeat(61))).toMatch(/60/)
-    expect(genreNameError('😀'.repeat(60))).toBe('')
-    expect(genreNameError(`  ${'😀'.repeat(30)}   ${'😀'.repeat(29)} `)).toBe('')
-    expect(genreNameError('😀'.repeat(61))).toMatch(/60/)
+    expect(translate(genreNameError('   '))).toMatch(/Enter/)
+    expect(translate(genreNameError(` ${'n'.repeat(60)} `))).toBe('')
+    expect(translate(genreNameError('n'.repeat(61)))).toMatch(/60/)
+    expect(translate(genreNameError('😀'.repeat(60)))).toBe('')
+    expect(translate(genreNameError(`  ${'😀'.repeat(30)}   ${'😀'.repeat(29)} `))).toBe('')
+    expect(translate(genreNameError('😀'.repeat(61)))).toMatch(/60/)
   })
 })

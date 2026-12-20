@@ -35,17 +35,7 @@ const ALLOWED_TEXT = new Set<string>(['https://…'])
  * Components not localised yet. Each pull request of the localisation work
  * removes the files it converts; the list must end empty.
  */
-const PENDING = new Set<string>([
-  'views/admin/AdminChapterView.vue',
-  'views/admin/AdminGenresView.vue',
-  'views/admin/AdminLayout.vue',
-  'views/admin/AdminNovelDetailView.vue',
-  'views/admin/AdminNovelsView.vue',
-  'views/admin/AdminUserDetailView.vue',
-  'views/admin/AdminUsersView.vue',
-  'views/admin/UserBadges.vue',
-  'views/PromotionApprovalsView.vue'
-])
+const PENDING = new Set<string>([])
 
 interface Finding { file: string, line: number, text: string }
 
@@ -196,6 +186,64 @@ function untranslatedMessages (source: string, name: string): Finding[] {
   return findings
 }
 
+/**
+ * Sentence-like literals in TypeScript: `.ts` modules and `<script>` blocks.
+ * A literal is flagged when it starts with a capitalised word and has at
+ * least two words ("Could not load"). Errors thrown for code (`new Error`,
+ * `super`) and comments are skipped.
+ */
+const SCRIPT_LITERAL = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g
+
+/**
+ * Text that is not shown to users: values sent to the services (request
+ * reasons, the service's default chapter title), auth headers, and CSS.
+ */
+const SCRIPT_ALLOWED = new Set<string>([
+  'Requested writer access from the Become a writer page.',
+  'Approved from promotion queue.',
+  'Rejected from promotion queue.',
+  'Untitled chapter',
+  // Authorization headers (written with `$` + `{` so lint does not take them for templates).
+  'Bearer $' + '{accessToken}',
+  'Bearer $' + '{authStore.accessToken}',
+  'Georgia, Cambria, "Times New Roman", Times, serif'
+])
+
+function scriptFiles (directory: string): string[] {
+  return readdirSync(directory).flatMap((name) => {
+    const path = join(directory, name)
+    if (statSync(path).isDirectory()) return name === 'i18n' ? [] : scriptFiles(path)
+    return /\.(ts|vue)$/.test(name) && !name.endsWith('.test.ts') ? [path] : []
+  })
+}
+
+function scriptText (file: string): string {
+  const source = readFileSync(file, 'utf8')
+  if (!file.endsWith('.vue')) return source
+  const { descriptor } = parse(source, { filename: file })
+  return (descriptor.scriptSetup?.content ?? '') + (descriptor.script?.content ?? '')
+}
+
+function sentenceLiterals (source: string, name: string): Finding[] {
+  const findings: Finding[] = []
+
+  source.split('\n').forEach((line, index) => {
+    const code = line.trim()
+    if (/^(\/\/|\*|\/\*|import )/.test(code) || /new Error\(|super\(/.test(code)) return
+
+    const pattern = new RegExp(SCRIPT_LITERAL.source, 'g')
+    let match: RegExpExecArray | null
+    while ((match = pattern.exec(line)) !== null) {
+      const value = match[1] ?? match[2] ?? match[3] ?? ''
+      if (/^[A-Z][a-z]+[ ,]/.test(value) && value.trim().split(/\s+/).length >= 2 && !SCRIPT_ALLOWED.has(value)) {
+        findings.push({ file: name, line: index + 1, text: value })
+      }
+    }
+  })
+
+  return findings
+}
+
 describe('component templates', () => {
   it('take their text from the locale files', () => {
     const findings = files
@@ -209,6 +257,14 @@ describe('component templates', () => {
   it('shows kept messages through translate()', () => {
     const findings = files
       .flatMap((file) => untranslatedMessages(readFileSync(file, 'utf8'), relative(SOURCE, file)))
+      .map((finding) => `${finding.file}:${finding.line} ${finding.text}`)
+
+    expect(findings).toEqual([])
+  })
+
+  it('keeps sentences out of TypeScript modules and component scripts', () => {
+    const findings = scriptFiles(SOURCE)
+      .flatMap((file) => sentenceLiterals(scriptText(file), relative(SOURCE, file)))
       .map((finding) => `${finding.file}:${finding.line} ${finding.text}`)
 
     expect(findings).toEqual([])
@@ -244,6 +300,16 @@ const errors = ref<ProfileErrors>({})
     expect(readsAsWords('medium')).toBe(false)
     expect(literalsIn("submitting ? 'Creating account…' : $t('signUp.submit')")).toEqual(['Creating account…'])
     expect(literalsIn('`Up to $' + '{max} characters`')).toEqual(['Up to '])
+  })
+
+  it('flags sentence-like literals in scripts but not keys, comments, or thrown errors', () => {
+    const texts = (source: string) => sentenceLiterals(source, 'example.ts').map((finding) => finding.text)
+
+    expect(texts("errors.title = 'Enter a title.'")).toEqual(['Enter a title.'])
+    expect(texts("errors.title = msg('novelForm.errors.titleRequired')")).toEqual([])
+    expect(texts("throw new Error('No refresh token available')")).toEqual([])
+    expect(texts("// 'Shown to readers'")).toEqual([])
+    expect(texts("const tone = 'success'")).toEqual([])
   })
 
   it('reads SVG titles and v-text but not drawing paths or code', () => {

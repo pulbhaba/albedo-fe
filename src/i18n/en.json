@@ -83,7 +83,12 @@
     "roles": {
         "reader": "Reader",
         "writer": "Writer",
-        "admin": "Administrator"
+        "admin": "Administrator",
+        "grants": {
+            "reader": "Browse the catalog, read published chapters, and keep a library.",
+            "writer": "Create novels and write, publish, and edit their own chapters. Does not include reading other novels.",
+            "admin": "Manage accounts, roles, and writer requests. Does not include reading or writing."
+        }
     },
     "errors": {
         "network": "Could not reach the server. Check your connection and try again.",
@@ -194,7 +199,8 @@
         "unreadChapters": "{count} unread chapter | {count} unread chapters",
         "publishedChapters": "{count} published chapter | {count} published chapters",
         "drafts": "{count} draft | {count} drafts",
-        "words": "{count} word | {count} words"
+        "words": "{count} word | {count} words",
+        "inLibraries": "in {count} library | in {count} libraries"
     },
     "lists": {
         "noMatchHint": "Try other search text, or clear the filters.",
@@ -686,6 +692,206 @@
             "versions": "Could not load the version history.",
             "saveBeforePublish": "Save the chapter before publishing it. Check the save status above and try again.",
             "publishTakenDown": "This novel was taken down by an administrator, so this chapter cannot be published until it is restored. Your text is saved."
+        }
+    },
+    "accountState": {
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "locked": "Locked"
+    },
+    "admin": {
+        "sections": "Administration",
+        "actions": "Actions",
+        "firstPage": "Go to first page",
+        "lastPage": "Go to last page",
+        "pagination": "Pagination",
+        "showingRange": "Showing {from}–{to} of {total}",
+        "updating": "Updating…",
+        "errors": {
+            "save": "The change could not be saved."
+        }
+    },
+    "adminUsers": {
+        "description": "Find accounts, see their roles, and open an account to change its roles or disable it.",
+        "search": "Search users",
+        "searchPlaceholder": "Search by username, name, or email",
+        "role": "Role",
+        "allRoles": "All roles",
+        "accountState": "Account state",
+        "enabledAll": "Enabled and disabled",
+        "enabledOnly": "Enabled only",
+        "disabledOnly": "Disabled only",
+        "loading": "Loading users…",
+        "loadFailedTitle": "Could not load users",
+        "emptyTitle": "No users yet",
+        "columns": {
+            "user": "User",
+            "email": "Email",
+            "rolesAndState": "Roles and state"
+        },
+        "manage": "Manage",
+        "allUsers": "All users",
+        "badgesLabel": "Roles and state of {username}",
+        "errors": {
+            "load": "The user list is unavailable right now."
+        }
+    },
+    "adminUser": {
+        "loading": "Loading account…",
+        "notFoundTitle": "Account not found",
+        "notFound": "No account is named {username}.",
+        "backToUsers": "Back to users",
+        "loadFailedTitle": "Could not load this account",
+        "eyebrow": "Admin · User",
+        "selfTitle": "This is your account",
+        "self": "Removing your administrator role or disabling your account locks you out of administration once your session refreshes. The last enabled administrator cannot do either.",
+        "changesApply": "Changes apply when this person next signs in or their session refreshes. Until then, their current session keeps its old roles and access.",
+        "rolesHint": "Each role is separate; none includes another.",
+        "removeAdminTitle": "Remove administrator access?",
+        "removeAdmin": "{username} will no longer be able to manage accounts or writer requests after their session refreshes.",
+        "removeAdminConfirm": "Remove administrator",
+        "enabled": "Account enabled",
+        "enabledHint": "A disabled account cannot sign in or refresh its session.",
+        "disableTitle": "Disable this account?",
+        "disable": "{username} will not be able to sign in. Their current session ends when it next refreshes.",
+        "disableConfirm": "Disable account",
+        "locked": "Sign-in is temporarily locked after repeated failed attempts.",
+        "details": "Details",
+        "name": "Name",
+        "created": "Created",
+        "lastUpdated": "Last updated",
+        "errors": {
+            "load": "The account is unavailable right now.",
+            "gone": "This account no longer exists."
+        }
+    },
+    "requests": {
+        "description": "Approve a request to give the reader writer access. Their other roles are kept, and the new role applies at their next sign-in or session refresh.",
+        "loading": "Loading writer requests…",
+        "loadFailedTitle": "Could not load writer requests",
+        "emptyTitle": "No writer requests yet",
+        "empty": "When a reader asks to become a writer, the request appears here for review.",
+        "noneWaitingTitle": "Nothing waiting for review",
+        "noneWaiting": "Every writer request has been answered. Earlier decisions are listed below.",
+        "approve": "Approve",
+        "reject": "Reject",
+        "status": {
+            "PENDING": "Pending",
+            "APPROVED": "Approved",
+            "REJECTED": "Rejected"
+        },
+        "errors": {
+            "load": "Could not load writer requests.",
+            "resolve": "Could not resolve this request."
+        }
+    },
+    "adminNovels": {
+        "description": "Every novel that has been published. Open one to read its chapters, take it down, or restore it.",
+        "search": "Search novels",
+        "searchPlaceholder": "Search by title or author, or enter a novel or author ID",
+        "state": "Moderation state",
+        "allStates": "All states",
+        "columns": {
+            "state": "State"
+        },
+        "emptyTitle": "No published novels yet",
+        "empty": "Novels appear here once their author publishes a chapter.",
+        "errors": {
+            "load": "The novel list is unavailable right now."
+        }
+    },
+    "adminNovel": {
+        "notFound": "No published novel has this ID. Novels that were never published do not appear in administration.",
+        "backToNovels": "Back to novels",
+        "loadFailedTitle": "Could not load this novel",
+        "eyebrow": "Admin · Novel",
+        "moderation": "Moderation",
+        "reasonShown": "Reason shown to the author",
+        "takenDownHint": "Readers cannot open this novel or its chapters, and it is left out of the catalog and libraries. The author can still edit it but cannot publish until it is restored.",
+        "publishedHint": "Taking the novel down hides it from readers at once. Favorites, reading progress, and chapters are kept, so restoring it brings everything back.",
+        "restore": "Restore",
+        "changeReason": "Change reason",
+        "takeDown": "Take down",
+        "publishedChapters": "Published chapters",
+        "publishedChaptersHint": "Only published text is shown; drafts and unpublished edits stay private to the author.",
+        "noChaptersTitle": "No chapters are published right now",
+        "noChapters": "The author has unpublished or deleted every chapter. Readers cannot open this novel until one is published again.",
+        "novelId": "Novel ID",
+        "authorId": "Author ID",
+        "chaptersAndLibraries": "Chapters and libraries",
+        "latestChapter": "Latest chapter",
+        "changeReasonTitle": "Change the takedown reason",
+        "takeDownTitle": "Take down {title}?",
+        "takeDownDescription": "Readers lose access at once. The author sees the reason on their novel and cannot publish until an administrator restores it.",
+        "reasonPlaceholder": "For example: copied from another author's work",
+        "saveReason": "Save reason",
+        "restoreTitle": "Restore {title}?",
+        "restoreDescription": "Readers can open the novel and its published chapters again, and it returns to the catalog and to readers' libraries. The author can publish again.",
+        "reasonUpdated": "The takedown reason was updated.",
+        "takenDown": "The novel is taken down. Readers can no longer open it.",
+        "restored": "The novel is restored. Readers can open it again.",
+        "errors": {
+            "load": "The novel is unavailable right now.",
+            "gone": "This novel is no longer available to administrators. Reload the list.",
+            "takeDown": "The novel could not be taken down.",
+            "restore": "The novel could not be restored."
+        }
+    },
+    "moderation": {
+        "summary": {
+            "takenDownByOn": "Taken down by {by} on {time}.",
+            "takenDownBy": "Taken down by {by}.",
+            "takenDownOn": "Taken down on {time}.",
+            "takenDown": "Taken down.",
+            "restoredByOn": "Visible to readers. Restored by {by} on {time}.",
+            "restoredBy": "Visible to readers. Restored by {by}.",
+            "restoredOn": "Visible to readers. Restored on {time}.",
+            "neverActed": "Visible to readers. No administrator has acted on this novel."
+        },
+        "errors": {
+            "reasonRequired": "Give a reason. The author sees it on their novel."
+        }
+    },
+    "adminChapter": {
+        "notFoundTitle": "Chapter not found",
+        "notFound": "This chapter is not published, or the novel is not available to administrators.",
+        "backToNovel": "Back to the novel",
+        "adminView": "Administrator view of the published text. Reading here does not save reading progress.",
+        "lastPublished": "Last published {time}",
+        "navigation": "Chapter navigation",
+        "errors": {
+            "load": "The chapter is unavailable right now."
+        }
+    },
+    "adminGenres": {
+        "description": "Genres writers choose for their novels. Add new ones, rename them, or retire those that should no longer be chosen.",
+        "addTitle": "Add a genre",
+        "addHint": "New genres appear at the end of the list. The slug is permanent.",
+        "name": "Name",
+        "namePlaceholder": "Slice of Life",
+        "slug": "Slug",
+        "slugHint": "Lower-case letters and digits, with hyphens between words.",
+        "add": "Add genre",
+        "added": "“{name}” was added. Writers can choose it now.",
+        "loadFailedTitle": "Could not load genres",
+        "emptyTitle": "No genres yet",
+        "empty": "Writers pick from this list when they describe a novel. Add the first genre with the form above.",
+        "retired": "Retired",
+        "newName": "New name for {slug}",
+        "save": "Save",
+        "rename": "Rename",
+        "usedBy": "Used by",
+        "retireTitle": "Retire {name}?",
+        "retireDescription": "{count} novel uses this genre. Existing novels keep it and readers can still filter by it, but writers can no longer choose it for a novel. You can bring it back later. | {count} novels use this genre. Existing novels keep it and readers can still filter by it, but writers can no longer choose it for a novel. You can bring it back later.",
+        "retire": "Retire genre",
+        "errors": {
+            "load": "The genre list is unavailable right now.",
+            "add": "The genre could not be added.",
+            "gone": "This genre no longer exists. Reload the page.",
+            "slugTaken": "A genre with the slug “{slug}” already exists.",
+            "nameRequired": "Enter a name.",
+            "slugRequired": "Enter a slug.",
+            "slugFormat": "Use lower-case letters and digits, with single hyphens between words."
         }
     }
 }

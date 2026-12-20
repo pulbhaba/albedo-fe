@@ -4,6 +4,7 @@ import { getLibraryAddError } from '@/api/library'
 import { getChapterApiError, getFieldError, getManuscriptApiError, getNovelApiError } from '@/api/novels'
 import { validateCoverDimensions, validateCoverFile } from '@/domain/covers'
 import { emptyNovelForm, validateNovelForm } from '@/domain/manuscripts'
+import { genreNameError, genreSlugError, takedownReasonError } from '@/domain/moderation'
 import { passwordErrorFromApi, profileErrorFromApi, validateProfile } from '@/domain/account'
 import { registrationErrorFromApi, validateRegistration } from '@/domain/registration'
 import { setLocale } from './index'
@@ -92,5 +93,13 @@ describe('messages translated when shown', () => {
     setLocale('si')
 
     expect([translate(notFound), translate(offline)].filter((text) => !SINHALA.test(text))).toEqual([])
+  })
+
+  it('switches administration errors', () => {
+    const kept = [takedownReasonError(''), takedownReasonError('x'.repeat(501)), genreSlugError('Bad Slug'), genreNameError('')]
+
+    setLocale('si')
+
+    expect(kept.map(translate).filter((text) => !SINHALA.test(text))).toEqual([])
   })
 })

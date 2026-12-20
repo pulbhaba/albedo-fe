@@ -1,5 +1,5 @@
 <template>
-  <ul class="flex flex-wrap gap-1.5" :aria-label="`Roles and state of ${user.username}`">
+  <ul class="flex flex-wrap gap-1.5" :aria-label="$t('adminUsers.badgesLabel', { username: user.username })">
     <li
       v-for="role in user.roles"
       :key="role"
@@ -8,15 +8,15 @@
       {{ roleLabel(role) }}
     </li>
     <li v-if="!user.roles.length && showNoRoles" class="rounded-full bg-black-3 px-2.5 py-0.5 text-xs font-medium text-gray-2">
-      No roles
+      {{ $t('account.noRoles') }}
     </li>
     <li
       v-for="state in states"
-      :key="state.label"
+      :key="state.labelKey"
       class="rounded-full px-2.5 py-0.5 text-xs font-medium"
       :class="STATE_CLASSES[state.tone]"
     >
-      {{ state.label }}
+      {{ $t(state.labelKey) }}
     </li>
   </ul>
 </template>
