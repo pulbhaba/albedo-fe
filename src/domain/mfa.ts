@@ -4,6 +4,8 @@
  * the service remains the authority.
  */
 
+import QRCode from 'qrcode'
+
 import { Message, msg } from '@/i18n/message'
 import { httpStatus, isNetworkError, serverMessage } from '@/i18n/serverErrors'
 
@@ -144,4 +146,15 @@ export function isLowOnRecoveryCodes (remaining: number): boolean {
 /** Plain text for copying or saving the recovery codes: an optional heading, then one code per line. */
 export function recoveryCodesText (codes: readonly string[], heading = ''): string {
   return [...(heading ? [heading, ''] : []), ...codes].join('\n') + '\n'
+}
+
+/**
+ * The setup QR code as an SVG image source. Scanners, above all password
+ * managers that read a screenshot and phone cameras pointed at a screen, need
+ * the 4-module quiet zone the QR specification asks for, and SVG stays sharp
+ * at any display size or pixel density.
+ */
+export async function mfaQrImageSrc (otpauthUri: string): Promise<string> {
+  const svg = await QRCode.toString(otpauthUri, { type: 'svg', errorCorrectionLevel: 'M', margin: 4 })
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }

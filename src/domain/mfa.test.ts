@@ -7,6 +7,7 @@ import {
   isRecoveryCode,
   isTotpCode,
   mfaErrorFromApi,
+  mfaQrImageSrc,
   normalizeCode,
   recoveryCodesText,
   validateMfaCode,
@@ -138,5 +139,33 @@ describe('MFA display helpers', () => {
   it('writes the codes one per line, after an optional heading', () => {
     expect(recoveryCodesText(['aaaaa-bbbbb', 'ccccc-ddddd'])).toBe('aaaaa-bbbbb\nccccc-ddddd\n')
     expect(recoveryCodesText(['aaaaa-bbbbb'], 'Heading')).toBe('Heading\n\naaaaa-bbbbb\n')
+  })
+})
+
+describe('mfaQrImageSrc', () => {
+  const uri = 'otpauth://totp/Albedo:reader%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Albedo&algorithm=SHA1&digits=6&period=30'
+
+  async function svgOf (src: string): Promise<string> {
+    const prefix = 'data:image/svg+xml;charset=utf-8,'
+    expect(src.startsWith(prefix)).toBe(true)
+    return decodeURIComponent(src.slice(prefix.length))
+  }
+
+  it('draws a sharp SVG on a white background', async () => {
+    const svg = await svgOf(await mfaQrImageSrc(uri))
+
+    expect(svg).toMatch(/^<svg /)
+    expect(svg).toContain('shape-rendering="crispEdges"')
+    expect(svg).toContain('fill="#ffffff"')
+  })
+
+  it('keeps a 4-module quiet zone around the code', async () => {
+    const svg = await svgOf(await mfaQrImageSrc(uri))
+    const size = Number(/viewBox="0 0 (\d+) \1"/.exec(svg)?.[1])
+    const firstDarkModule = /stroke="#000000" d="M(\d+) (\d+)\.5h/.exec(svg)
+
+    // A QR code is 21 + 4n modules wide, plus the quiet zone on both sides.
+    expect((size - 8 - 21) % 4).toBe(0)
+    expect(firstDarkModule?.slice(1)).toEqual(['4', '4'])
   })
 })
