@@ -16,7 +16,8 @@
     <div v-else class="min-h-screen bg-black-1 text-gray-1">
       <header class="sticky top-0 z-30 border-b border-black-4 bg-black-2">
         <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4">
-          <router-link :to="homePath" class="shrink-0 rounded-md text-lg font-semibold tracking-normal text-gray-1">
+          <router-link :to="homePath" class="flex shrink-0 items-center gap-2 rounded-md text-lg font-semibold tracking-normal text-gray-1">
+            <img src="@/assets/logo.svg" alt="" class="h-8 w-8">
             {{ $t('app.name') }}
           </router-link>
 
