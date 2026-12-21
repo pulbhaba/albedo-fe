@@ -296,7 +296,11 @@ function cancelConfirmation (): void {
  * Sends one change and shows the server's version of the account. Resolves
  * `true` when the change was saved.
  */
-async function apply (control: Control, change: () => Promise<AdminUser>, errorMessage = changeErrorMessage): Promise<boolean> {
+async function apply (
+  control: Control,
+  change: () => Promise<AdminUser>,
+  errorMessage: (error: unknown) => Text | Promise<Text> = changeErrorMessage
+): Promise<boolean> {
   busy.value = control
   confirming.value = null
   delete errors[control]
@@ -307,7 +311,8 @@ async function apply (control: Control, change: () => Promise<AdminUser>, errorM
     user.value = await change()
     return true
   } catch (error) {
-    errors[control] = errorMessage(error)
+    // Awaited so the controls stay locked until any follow-up request ends.
+    errors[control] = await errorMessage(error)
     return false
   } finally {
     busy.value = null
@@ -316,13 +321,14 @@ async function apply (control: Control, change: () => Promise<AdminUser>, errorM
 
 /**
  * The message for a failed reset. When the service finds nothing to reset,
- * the page was out of date, so the account is loaded again.
+ * the page was out of date, so the account is loaded again before the
+ * controls unlock.
  */
-function mfaResetErrorMessage (error: unknown): Text {
+async function mfaResetErrorMessage (error: unknown): Promise<Text> {
   const key = mfaResetErrorKey(errorStatus(error), isSelf.value)
 
   if (key === 'adminUser.mfa.errors.nothingToReset') {
-    refreshUser()
+    await refreshUser()
   }
 
   return key ? msg(key) : getApiErrorMessage(error, 'admin.errors.save')
