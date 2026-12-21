@@ -3,6 +3,7 @@ import App from './App.vue'
 import router from './router'
 import pinia from './store'
 import { setupAuthInterceptors } from './store/auth'
+import './assets/styles/fonts.css'
 import './assets/styles/tailwind.css'
 import i18n from './i18n'
 

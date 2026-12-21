@@ -14,6 +14,7 @@ import {
   migrateLegacyLastRead,
   openingPlan,
   ProgressSaver,
+  READER_FONTS,
   READER_SETTINGS_KEY,
   readerShortcut,
   readingTarget,
@@ -113,6 +114,14 @@ describe('reader settings', () => {
       ...DEFAULT_READER_SETTINGS,
       width: 'wide'
     })
+  })
+
+  it('keeps the stored font keys and uses the bundled font stacks', () => {
+    expect(Object.keys(READER_FONTS)).toEqual(['serif', 'sans'])
+    expect(DEFAULT_READER_SETTINGS.fontFamily).toBe('serif')
+    expect(READER_FONTS.serif.css).toBe('var(--font-serif)')
+    expect(READER_FONTS.sans.css).toBe('var(--font-sans)')
+    expect(loadReaderSettings(memoryStorage({ [READER_SETTINGS_KEY]: JSON.stringify({ fontFamily: 'sans' }) })).fontFamily).toBe('sans')
   })
 
   it('steps font size within the scale', () => {

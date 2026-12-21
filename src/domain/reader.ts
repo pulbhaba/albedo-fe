@@ -146,9 +146,14 @@ export function readerThemeVars (theme: ReaderTheme): Record<string, string> {
   }
 }
 
+/**
+ * Reader fonts: the bundled Literata (serif) and Inter (sans) stacks, with Noto
+ * Sinhala fallbacks. The stacks are defined once in `tailwind.config.js` and
+ * exposed as CSS variables in `tailwind.css`; the keys are stored settings.
+ */
 export const READER_FONTS: Record<ReaderFontFamily, { css: string }> = {
-  serif: { css: 'Georgia, Cambria, "Times New Roman", Times, serif' },
-  sans: { css: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif' }
+  serif: { css: 'var(--font-serif)' },
+  sans: { css: 'var(--font-sans)' }
 }
 
 export const READER_LINE_SPACING: Record<ReaderLineSpacing, { value: number }> = {
