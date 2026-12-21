@@ -23,7 +23,8 @@ import {
   scrollFraction,
   scrollTopFor,
   splitParagraphs,
-  stepFontSize
+  stepFontSize,
+  waitForFonts
 } from './reader'
 
 function memoryStorage (initial: Record<string, string> = {}): KeyValueStorage & { data: Record<string, string> } {
@@ -432,5 +433,58 @@ describe('keyboard shortcuts', () => {
     expect(readerShortcut(key('ArrowRight', { tagName: 'BODY' }, { altKey: true }))).toBeNull()
     expect(isTypingTarget({ tagName: 'SELECT' } as unknown as EventTarget)).toBe(true)
     expect(isTypingTarget(null)).toBe(false)
+  })
+})
+
+describe('waitForFonts', () => {
+  it('resolves at once without the Font Loading API or a font', async () => {
+    await expect(waitForFonts(undefined, '20px serif', 'text')).resolves.toBe(false)
+    await expect(waitForFonts(null, '20px serif', 'text')).resolves.toBe(false)
+    await expect(waitForFonts({} as never, '20px serif', 'text')).resolves.toBe(false)
+    const load = vi.fn(() => Promise.resolve([]))
+    await expect(waitForFonts({ load }, '', 'text')).resolves.toBe(false)
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('loads the font for a sample of the text and clears the timer', async () => {
+    const load = vi.fn(() => Promise.resolve([]))
+    const clearTimer = vi.fn()
+
+    await expect(waitForFonts({ load }, '20px "Literata Variable", serif', 'අ'.repeat(1000), { setTimer: () => 'timer', clearTimer })).resolves.toBe(true)
+
+    expect(load).toHaveBeenCalledWith('20px "Literata Variable", serif', 'අ'.repeat(400))
+    expect(clearTimer).toHaveBeenCalledWith('timer')
+  })
+
+  it('also waits for the other fonts the page is loading', async () => {
+    let finish: () => void = () => {}
+    const ready = new Promise<void>((resolve) => { finish = resolve })
+    let settled = false
+    const result = waitForFonts({ load: () => Promise.resolve([]), ready }, '20px serif', 'text').then((loaded) => {
+      settled = true
+      return loaded
+    })
+
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    finish()
+    await expect(result).resolves.toBe(true)
+  })
+
+  it('stops waiting after the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const result = waitForFonts({ load: () => new Promise(() => {}) }, '20px serif', 'text', { timeoutMs: 1500 })
+      vi.advanceTimersByTime(1500)
+      await expect(result).resolves.toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('never rejects when loading fails', async () => {
+    await expect(waitForFonts({ load: () => Promise.reject(new Error('bad font')) }, '20px serif', 'text')).resolves.toBe(false)
+    await expect(waitForFonts({ load: () => { throw new SyntaxError('bad shorthand') } }, '20px serif', 'text')).resolves.toBe(false)
   })
 })

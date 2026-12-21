@@ -72,6 +72,7 @@
           <ChapterNav class="mb-10" :novel-id="novelId" :position="position" :label="$t('reader.navTop')" />
 
           <div
+            ref="chapterBody"
             class="chapter-body"
             :style="{ fontFamily: fontCss, fontSize: `${settings.fontSize}px`, lineHeight: String(lineHeight) }"
           >
@@ -175,6 +176,7 @@ import ReaderSettingsPanel from '@/components/ReaderSettingsPanel.vue'
 import {
   ChapterLink,
   chapterNavigation,
+  FontLoader,
   loadReaderSettings,
   ProgressSaver,
   READER_FONTS,
@@ -188,7 +190,8 @@ import {
   SavedProgress,
   scrollFraction,
   scrollTopFor,
-  splitParagraphs
+  splitParagraphs,
+  waitForFonts
 } from '@/domain/reader'
 import { pageTitle } from '@/i18n'
 
@@ -210,6 +213,7 @@ const errorMessage = ref<Message | null>(null)
 const settings = ref<ReaderSettings>(loadReaderSettings())
 const drawer = ref<Drawer>(null)
 const heading = ref<HTMLElement | null>(null)
+const chapterBody = ref<HTMLElement | null>(null)
 const drawerElement = ref<HTMLElement | null>(null)
 
 const progress = new ProgressSaver((id, input, options) => saveReadingProgress(id, input, options))
@@ -334,6 +338,15 @@ async function loadChapter (): Promise<void> {
       return
     }
 
+    // The bundled fonts swap in when they arrive and change the page height,
+    // so a saved place is measured only once they have loaded (or timed out).
+    if (plan.restore) {
+      await waitForReaderFonts(loadedContent)
+      if (request !== chapterRequest) {
+        return
+      }
+    }
+
     window.scrollTo({ top: scrollTopFor(plan.restore, document.documentElement.scrollHeight, window.innerHeight) })
     heading.value?.focus({ preventScroll: true })
 
@@ -353,6 +366,14 @@ async function loadChapter (): Promise<void> {
       chapterLoading.value = false
     }
   }
+}
+
+/** Waits for the reader font, at the current size, for the chapter's text. */
+function waitForReaderFonts (chapter: ChapterContent): Promise<boolean> {
+  const body = chapterBody.value
+  const family = body ? window.getComputedStyle(body).fontFamily : ''
+  const fonts = typeof document !== 'undefined' ? (document as Document & { fonts?: FontLoader }).fonts : null
+  return waitForFonts(fonts, family && `${settings.value.fontSize}px ${family}`, `${chapter.title} ${chapter.body}`)
 }
 
 function retry (): void {

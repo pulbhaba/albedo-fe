@@ -205,6 +205,66 @@ export function stepFontSize (current: number, direction: 1 | -1): number {
   return sizes[Math.min(Math.max(start + direction, 0), sizes.length - 1)]
 }
 
+/* Fonts */
+
+/** The part of `document.fonts` (`FontFaceSet`) the reader uses, so tests can pass a fake. */
+export interface FontLoader {
+  load: (font: string, text?: string) => Promise<unknown>
+  /** Settles once every font the page has started loading is done. */
+  ready?: Promise<unknown>
+}
+
+export const FONT_WAIT_TIMEOUT_MS = 1500
+
+/** Characters sent to `fonts.load` so it picks the faces (subsets) the chapter needs. */
+const FONT_SAMPLE_LENGTH = 400
+
+export interface WaitForFontsOptions {
+  timeoutMs?: number
+  setTimer?: (callback: () => void, ms: number) => unknown
+  clearTimer?: (timer: unknown) => void
+}
+
+/**
+ * Waits until the faces for `font` (a CSS `font` shorthand such as
+ * `20px "Literata Variable", serif`) that `text` needs have loaded, and then
+ * for any other font the page is loading, so a restored scroll position is
+ * measured on the final layout. Never rejects and never waits longer than the
+ * timeout; without the Font Loading API (tests, old browsers) it resolves at
+ * once. Resolves true when the fonts loaded.
+ */
+export function waitForFonts (
+  fonts: FontLoader | null | undefined,
+  font: string,
+  text: string,
+  options: WaitForFontsOptions = {}
+): Promise<boolean> {
+  if (!fonts || typeof fonts.load !== 'function' || !font) {
+    return Promise.resolve(false)
+  }
+
+  const setTimer = options.setTimer ?? ((callback, ms) => setTimeout(callback, ms))
+  const clearTimer = options.clearTimer ?? ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>))
+  const sample = text.slice(0, FONT_SAMPLE_LENGTH) || undefined
+
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimer(() => resolve(false), options.timeoutMs ?? FONT_WAIT_TIMEOUT_MS)
+    const done = (loaded: boolean) => {
+      clearTimer(timer)
+      resolve(loaded)
+    }
+
+    try {
+      // The chapter font, then any other font the page is loading (the header).
+      fonts.load(font, sample)
+        .then(() => fonts.ready)
+        .then(() => done(true), () => done(false))
+    } catch {
+      done(false)
+    }
+  })
+}
+
 /* Reading progress */
 
 export interface ReadingTarget {
