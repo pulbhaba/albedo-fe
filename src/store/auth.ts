@@ -37,6 +37,47 @@ interface Session {
 interface Credentials {
   username: string
   password: string
+  /** Authenticator code or recovery code, sent only when given. */
+  mfaCode?: string
+}
+
+/** Why a sign-in needs the second step: no code was sent, or it was wrong. */
+export type MfaChallengeReason = 'mfa_required' | 'invalid_mfa_code'
+
+const MFA_CHALLENGE_REASONS: readonly string[] = ['mfa_required', 'invalid_mfa_code']
+
+/**
+ * Thrown by `login()` when the password was right but the account needs a
+ * multi-factor code. Other failures are rethrown unchanged.
+ */
+export class MfaChallengeError extends Error {
+  readonly reason: MfaChallengeReason
+  /** The failed token request. */
+  readonly original: unknown
+
+  constructor (reason: MfaChallengeReason, original: unknown) {
+    super(reason)
+    // Keeps `instanceof` working when compiled for older targets.
+    Object.setPrototypeOf(this, MfaChallengeError.prototype)
+    this.name = 'MfaChallengeError'
+    this.reason = reason
+    this.original = original
+  }
+}
+
+export function isMfaChallengeError (error: unknown): error is MfaChallengeError {
+  return (error as { name?: unknown } | null | undefined)?.name === 'MfaChallengeError' &&
+    MFA_CHALLENGE_REASONS.includes((error as { reason?: unknown }).reason as string)
+}
+
+/** The MFA reason in a failed token request, if it is one. */
+function mfaChallengeReasonOf (error: unknown): MfaChallengeReason | null {
+  const response = (error as { response?: { status?: number, data?: unknown } } | null | undefined)?.response
+  const code = (response?.data as { error?: unknown } | undefined)?.error
+
+  return response?.status === 400 && typeof code === 'string' && MFA_CHALLENGE_REASONS.includes(code)
+    ? code as MfaChallengeReason
+    : null
 }
 
 export const TOKEN_STORAGE_KEY = 'albedo.auth.tokens'
@@ -265,13 +306,33 @@ export const useAuthStore = defineStore('auth', {
       applyAuthHeader(null)
       removeStoredTokens()
     },
+    /**
+     * Signs in with the password grant. Throws `MfaChallengeError` when the
+     * account needs a code (`mfa_required`) or the code was wrong
+     * (`invalid_mfa_code`); the caller then resends the same credentials with
+     * `mfaCode`.
+     */
     async login (credentials: Credentials): Promise<void> {
-      const response = await requestToken({
+      const params: Record<string, string> = {
         grant_type: 'password',
         username: credentials.username,
         password: credentials.password,
         scope: TOKEN_SCOPE
-      })
+      }
+
+      // Apps often show `123 456`; hyphens in recovery codes are kept.
+      const mfaCode = credentials.mfaCode?.replace(/\s+/g, '')
+      if (mfaCode) {
+        params.mfa_code = mfaCode
+      }
+
+      let response: AxiosResponse<TokenResponse>
+      try {
+        response = await requestToken(params)
+      } catch (error) {
+        const reason = mfaChallengeReasonOf(error)
+        throw reason ? new MfaChallengeError(reason, error) : error
+      }
 
       this.setTokens(response.data)
     },

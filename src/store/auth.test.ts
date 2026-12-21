@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   isAccessTokenExpired,
+  isMfaChallengeError,
+  MfaChallengeError,
   setupAuthInterceptors,
   TOKEN_SCOPE,
   TOKEN_STORAGE_KEY,
@@ -292,5 +294,113 @@ describe('token refresh', () => {
     expect(bodies[0].get('scope')?.split(' ')).not.toContain('openid')
     expect(bodies[1].get('grant_type')).toBe('refresh_token')
     expect(bodies[1].has('scope')).toBe(false)
+  })
+})
+
+describe('multi-factor sign-in', () => {
+  function tokenBodies (reply: (body: URLSearchParams) => Reply): URLSearchParams[] {
+    const bodies: URLSearchParams[] = []
+    useAdapter((config) => {
+      const body = new URLSearchParams(String(config.data))
+      bodies.push(body)
+      return reply(body)
+    })
+    return bodies
+  }
+
+  const signedIn = (): Reply => ({ status: 200, data: { access_token: validToken('dora'), refresh_token: 'refresh-1' } })
+
+  it('sends no mfa_code when none is given and signs in as before', async () => {
+    const store = useAuthStore()
+    const bodies = tokenBodies(signedIn)
+
+    await store.login({ username: 'dora', password: 'Correct-horse-1' })
+
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0].has('mfa_code')).toBe(false)
+    expect(bodies[0].get('username')).toBe('dora')
+    expect(store.isAuthenticated).toBe(true)
+    expect(JSON.parse(localStorage.getItem(TOKEN_STORAGE_KEY) || '{}').refreshToken).toBe('refresh-1')
+  })
+
+  it('treats a blank code as no code', async () => {
+    const store = useAuthStore()
+    const bodies = tokenBodies(signedIn)
+
+    await store.login({ username: 'dora', password: 'Correct-horse-1', mfaCode: '   ' })
+
+    expect(bodies[0].has('mfa_code')).toBe(false)
+  })
+
+  it('resends the credentials with the code when one is given', async () => {
+    const store = useAuthStore()
+    const bodies = tokenBodies(signedIn)
+
+    await store.login({ username: 'dora', password: 'Correct-horse-1', mfaCode: ' abcde-fghij ' })
+
+    expect(bodies[0].get('grant_type')).toBe('password')
+    expect(bodies[0].get('username')).toBe('dora')
+    expect(bodies[0].get('password')).toBe('Correct-horse-1')
+    expect(bodies[0].get('scope')).toBe(TOKEN_SCOPE)
+    expect(bodies[0].get('mfa_code')).toBe('abcde-fghij')
+    expect(store.isAuthenticated).toBe(true)
+  })
+
+  it('drops every space from the code but keeps recovery code hyphens', async () => {
+    const store = useAuthStore()
+    const bodies = tokenBodies(signedIn)
+
+    await store.login({ username: 'dora', password: 'Correct-horse-1', mfaCode: ' 123 456 ' })
+    await store.login({ username: 'dora', password: 'Correct-horse-1', mfaCode: 'abcde - fghij' })
+
+    expect(bodies[0].get('mfa_code')).toBe('123456')
+    expect(bodies[1].get('mfa_code')).toBe('abcde-fghij')
+  })
+
+  it('reports mfa_required as an MFA challenge without signing in', async () => {
+    const store = useAuthStore()
+    tokenBodies(() => ({ status: 400, data: { error: 'mfa_required' } }))
+
+    const error = await store.login({ username: 'dora', password: 'Correct-horse-1' }).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(MfaChallengeError)
+    expect(isMfaChallengeError(error)).toBe(true)
+    expect((error as MfaChallengeError).reason).toBe('mfa_required')
+    expect(store.isAuthenticated).toBe(false)
+    expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
+  })
+
+  it('reports invalid_mfa_code as an MFA challenge', async () => {
+    const store = useAuthStore()
+    tokenBodies(() => ({ status: 400, data: { error: 'invalid_mfa_code' } }))
+
+    const error = await store.login({ username: 'dora', password: 'Correct-horse-1', mfaCode: '123456' })
+      .catch((caught: unknown) => caught)
+
+    expect(isMfaChallengeError(error)).toBe(true)
+    expect((error as MfaChallengeError).reason).toBe('invalid_mfa_code')
+    expect(store.isAuthenticated).toBe(false)
+  })
+
+  it('passes other failures through unchanged', async () => {
+    const store = useAuthStore()
+    tokenBodies(() => ({ status: 400, data: { error: 'invalid_grant' } }))
+
+    const error = await store.login({ username: 'dora', password: 'wrong' }).catch((caught: unknown) => caught)
+
+    expect(isMfaChallengeError(error)).toBe(false)
+    expect(axios.isAxiosError(error)).toBe(true)
+  })
+  it('passes a refused account (401, empty body) through unchanged, with or without a code', async () => {
+    const store = useAuthStore()
+    tokenBodies(() => ({ status: 401, data: '' }))
+
+    for (const mfaCode of [undefined, '123456']) {
+      const error = await store.login({ username: 'dora', password: 'wrong', mfaCode }).catch((caught: unknown) => caught)
+
+      expect(isMfaChallengeError(error)).toBe(false)
+      expect((error as { response?: { status?: number } }).response?.status).toBe(401)
+    }
+    expect(store.isAuthenticated).toBe(false)
   })
 })

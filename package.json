@@ -12,6 +12,7 @@
     "@headlessui/vue": "^1.7.23",
     "axios": "^1.7.9",
     "core-js": "^3.8.3",
+    "qrcode": "^1.5.4",
     "vue": "^3.2.13",
     "vue-i18n": "^11.0.1",
     "vue-router": "^4.0.13",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@babel/core": "^7.12.16",
     "@babel/eslint-parser": "^7.12.16",
+    "@types/qrcode": "^1.5.6",
     "@typescript-eslint/parser": "^5.62.0",
     "@vue/cli-plugin-babel": "~5.0.0",
     "@vue/cli-plugin-eslint": "~5.0.0",

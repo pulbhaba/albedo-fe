@@ -98,6 +98,9 @@
         <router-view />
       </main>
     </div>
+
+    <!-- Outside both layouts, so one-time recovery codes survive route changes and an ended session. -->
+    <RecoveryCodesDialog />
   </div>
 </template>
 
@@ -109,6 +112,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
+import RecoveryCodesDialog from '@/components/RecoveryCodesDialog.vue'
 import { documentTitle, pageTitle } from '@/i18n'
 import { homeRouteFor, navItemsFor } from '@/router/access'
 import { useAuthStore } from '@/store/auth'

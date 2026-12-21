@@ -147,6 +147,8 @@
           </fieldset>
         </form>
       </AppCard>
+
+      <MfaCard class="lg:col-span-2" />
     </div>
   </div>
 </template>
@@ -161,6 +163,7 @@ import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import FormField from '@/components/FormField.vue'
 import LoadingState from '@/components/LoadingState.vue'
+import MfaCard from '@/components/MfaCard.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import {
   buildProfileUpdate,
