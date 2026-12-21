@@ -346,6 +346,17 @@ describe('multi-factor sign-in', () => {
     expect(store.isAuthenticated).toBe(true)
   })
 
+  it('drops every space from the code but keeps recovery code hyphens', async () => {
+    const store = useAuthStore()
+    const bodies = tokenBodies(signedIn)
+
+    await store.login({ username: 'dora', password: 'Correct-horse-1', mfaCode: ' 123 456 ' })
+    await store.login({ username: 'dora', password: 'Correct-horse-1', mfaCode: 'abcde - fghij' })
+
+    expect(bodies[0].get('mfa_code')).toBe('123456')
+    expect(bodies[1].get('mfa_code')).toBe('abcde-fghij')
+  })
+
   it('reports mfa_required as an MFA challenge without signing in', async () => {
     const store = useAuthStore()
     tokenBodies(() => ({ status: 400, data: { error: 'mfa_required' } }))

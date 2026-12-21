@@ -51,6 +51,8 @@
         <p class="mt-1 text-sm text-gray-2">{{ $t('login.mfa.intro', { username: username.trim() }) }}</p>
       </div>
 
+      <AppAlert v-if="mfaFormError" tone="error">{{ translate(mfaFormError) }}</AppAlert>
+
       <div>
         <label for="mfa-code" class="block text-sm font-medium text-gray-2">{{ $t('login.mfa.codeLabel') }}</label>
         <input
@@ -101,6 +103,7 @@ import AppAlert from '@/components/AppAlert.vue'
 import AppButton from '@/components/AppButton.vue'
 import AuthLayout from '@/components/AuthLayout.vue'
 import FormField from '@/components/FormField.vue'
+import { mfaStepFailure } from '@/domain/signIn'
 import { Message, msg, translate } from '@/i18n/message'
 import { homeRouteFor, resolveAccess, safeRedirectTarget } from '@/router/access'
 import { isMfaChallengeError, useAuthStore } from '@/store/auth'
@@ -119,6 +122,8 @@ const codeInput = ref<HTMLInputElement | null>(null)
 // Shown with $t at render, so it follows a language switch.
 const loginFailed = ref(false)
 const mfaError = ref<Message | null>(null)
+/** A failure on the code step that is not about the code: rate limit, network, server. */
+const mfaFormError = ref<Message | null>(null)
 const submitting = ref(false)
 
 const redirectTarget = computed(() => safeRedirectTarget(route.query.redirect))
@@ -163,6 +168,7 @@ async function backToCredentials (): Promise<void> {
   password.value = ''
   mfaCode.value = ''
   mfaError.value = null
+  mfaFormError.value = null
   loginFailed.value = false
   step.value = 'credentials'
   await nextTick()
@@ -174,6 +180,7 @@ async function signIn (code?: string): Promise<void> {
   submitting.value = true
   loginFailed.value = false
   mfaError.value = null
+  mfaFormError.value = null
 
   try {
     await authStore.login({ username: username.value.trim(), password: password.value, mfaCode: code })
@@ -187,13 +194,18 @@ async function signIn (code?: string): Promise<void> {
       }
 
       await showMfaStep()
-    } else {
-      if (step.value === 'mfa') {
-        // Wrong password, lockout or another failure: start again from the
+    } else if (step.value === 'mfa') {
+      const failure = mfaStepFailure(error)
+      if (failure.restart) {
+        // Wrong password or a locked account: start again from the
         // credentials step, where the alert is shown.
         await backToCredentials()
+        loginFailed.value = true
+      } else {
+        // A passing problem: keep the typed code so the user can retry.
+        mfaFormError.value = failure.message
       }
-
+    } else {
       loginFailed.value = true
     }
   } finally {
@@ -210,7 +222,8 @@ async function handleLogin (): Promise<void> {
 }
 
 async function handleMfa (): Promise<void> {
-  const code = mfaCode.value.trim()
+  // Apps often show `123 456`; the store drops the spaces as well.
+  const code = mfaCode.value.replace(/\s+/g, '')
   if (submitting.value || !code) {
     return
   }

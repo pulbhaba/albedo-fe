@@ -58,10 +58,13 @@ Use `reader`, with the authenticator app's clock correct.
 3. Choose **Turn on** with the right password. Scan the QR code with the app,
    or type the grouped setup key. Enter a wrong 6-digit code: the wrong-code
    message appears under the field. Enter the code the app shows now.
-4. The ten recovery codes appear once with the "save these now" warning.
-   **Copy codes** and **Download as text** each give the ten codes, one per line.
-   Keep one code for step 7. Choose **I've saved them** and confirm the sign-in
-   page opens with the MFA notice and the username filled in.
+4. The ten recovery codes appear once, in a dialog, with the "save these now"
+   warning. Escape and clicking outside do not close it, and reloading the tab
+   asks for confirmation. Wait until the access token expires (or navigate
+   with the browser's back button): the dialog stays open over the sign-in
+   page. **Copy codes** and **Download as text** each give the ten codes, one
+   per line. Keep one code for step 7. Choose **I've saved them** and confirm
+   the sign-in page opens with the MFA notice and the username filled in.
 5. Check browser storage (local and session storage): no secret or recovery
    code is stored.
 6. Sign in with the password: the sign-in asks for a code. Enter the app's code
@@ -70,8 +73,8 @@ Use `reader`, with the authenticator app's clock correct.
 7. Sign out and sign in again, this time with the recovery code you kept. It
    works once; signing in with it again is refused. The card shows 9 left.
 8. Choose **New recovery codes**, enter the password and an app code. Ten new
-   codes appear; **I've saved them** returns to the card with 10 left and you
-   stay signed in. An old recovery code no longer works.
+   codes appear in the dialog; **I've saved them** closes it, the card shows
+   10 left, and you stay signed in. An old recovery code no longer works.
 9. Choose **Turn off** and enter the password and a recovery code (or an app
    code). The card shows **Off**, and the next sign-in asks only for the
    password.

@@ -77,19 +77,36 @@ describe('MFA request errors', () => {
   })
 
   it('places a wrong code under the code field', () => {
-    expect(mfaErrorFromApi(failure(400, { message: 'Invalid code' }), 'totp'))
-      .toEqual({ code: { key: 'account.mfa.errors.wrongCode' } })
-    expect(mfaErrorFromApi(failure(400, { message: 'Invalid code' }), 'totpOrRecovery'))
-      .toEqual({ code: { key: 'account.mfa.errors.wrongCodeOrRecovery' } })
+    const wrong = failure(400, { message: 'The verification code is not valid.' })
+    expect(mfaErrorFromApi(wrong, 'totp')).toEqual({ code: { key: 'account.mfa.errors.wrongCode' } })
+    expect(mfaErrorFromApi(wrong, 'totpOrRecovery')).toEqual({ code: { key: 'account.mfa.errors.wrongCodeOrRecovery' } })
+  })
+
+  it('places a missing code from the service under the code field', () => {
+    const missing = failure(400, { message: 'code is required.' })
+    expect(mfaErrorFromApi(missing, 'totp')).toEqual({ code: { key: 'account.mfa.errors.codeRequired' } })
+    expect(mfaErrorFromApi(missing, 'totpOrRecovery')).toEqual({ code: { key: 'account.mfa.errors.codeOrRecoveryRequired' } })
   })
 
   it('places a missing password from the service under the password field', () => {
-    expect(mfaErrorFromApi(failure(400, { message: 'currentPassword: must not be blank' }), 'totp'))
+    expect(mfaErrorFromApi(failure(400, { message: 'currentPassword is required.' }), 'totp'))
       .toEqual({ currentPassword: { key: 'account.errors.currentPasswordRequired' } })
   })
 
-  it('treats a 400 without a code field as an invalid request', () => {
+  it('treats any other 400 as an invalid request, not a wrong code', () => {
     expect(mfaErrorFromApi(failure(400))).toEqual({ form: { key: 'errors.invalidRequest' } })
+    expect(mfaErrorFromApi(failure(400), 'totp')).toEqual({ form: { key: 'errors.invalidRequest' } })
+    expect(mfaErrorFromApi(failure(400, { message: 'Malformed request.' }), 'totpOrRecovery'))
+      .toEqual({ form: { key: 'errors.invalidRequest' } })
+    expect(mfaErrorFromApi(failure(400, { message: 'The verification code is not valid.' })))
+      .toEqual({ form: { key: 'errors.invalidRequest' } })
+  })
+
+  it('reports the server wording for a locked account on the form', () => {
+    expect(mfaErrorFromApi(failure(403, { message: 'The account cannot change two-factor authentication right now.' })))
+      .toEqual({ form: { key: 'account.mfa.errors.locked' } })
+    expect(mfaErrorFromApi(failure(403, { message: 'Current password is incorrect.' })))
+      .toEqual({ currentPassword: { key: 'account.errors.wrongCurrentPassword' } })
   })
 
   it('reports a state conflict and recognises it', () => {

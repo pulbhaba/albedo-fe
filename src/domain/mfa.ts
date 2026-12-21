@@ -72,11 +72,18 @@ export function isMfaConflict (error: unknown): boolean {
   return httpStatus(error) === 409
 }
 
+// The service's wording for a code it rejected; other `400`s are missing or
+// malformed fields.
+const INVALID_CODE_MESSAGE = /verification code is not valid/i
+const MISSING_PASSWORD_MESSAGE = /^currentPassword\b/
+const MISSING_CODE_MESSAGE = /^code\b.*required/i
+
 /**
  * Places an MFA request error next to the field it concerns. A wrong current
- * password has the same status and shape as on the password change; `400`
- * without a `currentPassword` message is a wrong code. `codeKind` chooses the
- * wording of a wrong code; without it a `400` is a generic invalid request.
+ * password has the same status and shape as on the password change; a `400`
+ * is a wrong code only when the service says the code is not valid.
+ * `codeKind` chooses the wording of code errors; without it they are a
+ * generic invalid request.
  */
 export function mfaErrorFromApi (error: unknown, codeKind?: MfaCodeKind): MfaErrors {
   if (isNetworkError(error)) {
@@ -103,16 +110,20 @@ export function mfaErrorFromApi (error: unknown, codeKind?: MfaCodeKind): MfaErr
   }
 
   if (status === 400) {
-    if (/^currentPassword/.test(message)) {
+    if (MISSING_PASSWORD_MESSAGE.test(message)) {
       return { currentPassword: msg('account.errors.currentPasswordRequired') }
     }
 
-    if (codeKind === 'totp') {
-      return { code: msg('account.mfa.errors.wrongCode') }
+    if (codeKind && INVALID_CODE_MESSAGE.test(message)) {
+      return {
+        code: msg(codeKind === 'totp' ? 'account.mfa.errors.wrongCode' : 'account.mfa.errors.wrongCodeOrRecovery')
+      }
     }
 
-    if (codeKind === 'totpOrRecovery') {
-      return { code: msg('account.mfa.errors.wrongCodeOrRecovery') }
+    if (codeKind && MISSING_CODE_MESSAGE.test(message)) {
+      return {
+        code: msg(codeKind === 'totp' ? 'account.mfa.errors.codeRequired' : 'account.mfa.errors.codeOrRecoveryRequired')
+      }
     }
 
     return { form: msg('errors.invalidRequest') }

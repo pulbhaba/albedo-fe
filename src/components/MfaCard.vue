@@ -165,27 +165,6 @@
         </fieldset>
       </form>
 
-      <!-- Recovery codes, shown once. -->
-      <div v-else-if="step === 'codes'" class="space-y-5">
-        <h3 class="text-base font-semibold text-gray-1">{{ $t('account.mfa.codesTitle') }}</h3>
-        <AppAlert v-if="codesAfterEnable" tone="success">{{ $t('account.mfa.codesEnabledNotice') }}</AppAlert>
-        <AppAlert tone="warning">{{ $t('account.mfa.codesWarning') }}</AppAlert>
-
-        <ol
-          class="grid grid-cols-2 gap-2 rounded-md bg-black-3 p-4 font-mono text-sm text-gray-1"
-          :aria-label="$t('account.mfa.codesListLabel')"
-        >
-          <li v-for="recoveryCode in recoveryCodes" :key="recoveryCode" class="select-all">{{ recoveryCode }}</li>
-        </ol>
-
-        <div class="flex flex-wrap items-center gap-3">
-          <AppButton variant="secondary" size="sm" @click="copy(codesText())">{{ $t('account.mfa.copyCodes') }}</AppButton>
-          <AppButton variant="secondary" size="sm" @click="downloadCodes">{{ $t('account.mfa.downloadCodes') }}</AppButton>
-        </div>
-
-        <AppButton :loading="busy" @click="finishCodes">{{ $t('account.mfa.codesSaved') }}</AppButton>
-      </div>
-
       <p class="text-sm text-gray-2" role="status">{{ translate(copyNotice) }}</p>
     </div>
   </AppCard>
@@ -194,7 +173,6 @@
 <script setup lang="ts">
 import QRCode from 'qrcode'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 
 import { disableMfa, enableMfa, getMyMfaStatus, MfaSetup, MfaStatus, regenerateRecoveryCodes, startMfaSetup } from '@/api/account'
 import AppAlert from '@/components/AppAlert.vue'
@@ -211,7 +189,6 @@ import {
   MfaErrors,
   mfaErrorFromApi,
   normalizeCode,
-  recoveryCodesText,
   validateMfaCode,
   validateMfaConfirmation,
   validateMfaPassword
@@ -219,11 +196,12 @@ import {
 import { formatNumber } from '@/i18n/format'
 import { Message, msg, translate } from '@/i18n/message'
 import { useAuthStore } from '@/store/auth'
+import { useRecoveryCodesStore } from '@/store/recoveryCodes'
 
-type Step = 'status' | 'setupPassword' | 'setupScan' | 'regenerate' | 'disable' | 'codes'
+type Step = 'status' | 'setupPassword' | 'setupScan' | 'regenerate' | 'disable'
 
 const authStore = useAuthStore()
-const router = useRouter()
+const recoveryCodesStore = useRecoveryCodesStore()
 
 const status = ref<MfaStatus | null>(null)
 const isLoading = ref(true)
@@ -243,9 +221,6 @@ const code = ref('')
 const setup = ref<MfaSetup | null>(null)
 const qrDataUrl = ref('')
 const qrFailed = ref(false)
-const recoveryCodes = ref<string[]>([])
-/** True when the codes follow turning MFA on, which ends with signing out. */
-const codesAfterEnable = ref(false)
 
 // The date part only, like "Member since", so it does not shift with time zones.
 const enabledSince = computed(() => formatMemberSince(status.value?.enabledAt))
@@ -256,7 +231,6 @@ function clearSecrets (): void {
   setup.value = null
   qrDataUrl.value = ''
   qrFailed.value = false
-  recoveryCodes.value = []
   copyNotice.value = null
 }
 
@@ -284,7 +258,6 @@ async function refreshStatus (): Promise<void> {
 
 function backToStatus (message: Message | null = null): void {
   clearSecrets()
-  codesAfterEnable.value = false
   errors.value = {}
   statusError.value = null
   notice.value = message
@@ -368,16 +341,17 @@ async function confirmSetup (): Promise<void> {
 
   try {
     const result = await enableMfa(normalizeCode(code.value))
-    clearSecrets()
-    recoveryCodes.value = result.recoveryCodes
-    codesAfterEnable.value = true
-    step.value = 'codes'
+    // The codes go to a memory-only store shown over every page, so a
+    // session that ends now (refresh tokens were revoked) does not lose them.
+    recoveryCodesStore.show(result.recoveryCodes, { username: authStore.username || '', afterEnable: true })
+    backToStatus()
   } catch (error) {
     await showError(error, 'totp')
     return
   }
 
   busy.value = false
+  await refreshStatus()
 }
 
 async function submitConfirmation (): Promise<void> {
@@ -403,11 +377,8 @@ async function submitConfirmation (): Promise<void> {
       backToStatus(msg('account.mfa.disabledNotice'))
     } else {
       const result = await regenerateRecoveryCodes(confirmation)
-      clearSecrets()
-      errors.value = {}
-      recoveryCodes.value = result.recoveryCodes
-      codesAfterEnable.value = false
-      step.value = 'codes'
+      recoveryCodesStore.show(result.recoveryCodes, { username: authStore.username || '', afterEnable: false })
+      backToStatus(msg('account.mfa.regeneratedNotice'))
     }
   } catch (error) {
     await showError(error, kind)
@@ -418,10 +389,6 @@ async function submitConfirmation (): Promise<void> {
   await refreshStatus()
 }
 
-function codesText (): string {
-  return recoveryCodesText(recoveryCodes.value, translate(msg('account.mfa.codesFileHeading', { username: authStore.username || '' })))
-}
-
 async function copy (text: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
@@ -429,30 +396,6 @@ async function copy (text: string): Promise<void> {
   } catch {
     copyNotice.value = msg('account.mfa.copyFailed')
   }
-}
-
-function downloadCodes (): void {
-  const url = URL.createObjectURL(new Blob([codesText()], { type: 'text/plain;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'recovery-codes.txt'
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
-async function finishCodes (): Promise<void> {
-  if (!codesAfterEnable.value) {
-    backToStatus(msg('account.mfa.regeneratedNotice'))
-    return
-  }
-
-  // Turning MFA on revoked every refresh token and login session, so this
-  // session could not be renewed. End it now; the next sign-in asks for a code.
-  busy.value = true
-  const username = authStore.username || ''
-  clearSecrets()
-  await authStore.logout()
-  await router.replace({ name: 'Login', query: { reason: 'mfa-enabled', username } })
 }
 
 onMounted(loadStatus)

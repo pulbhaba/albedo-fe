@@ -320,7 +320,8 @@ export const useAuthStore = defineStore('auth', {
         scope: TOKEN_SCOPE
       }
 
-      const mfaCode = credentials.mfaCode?.trim()
+      // Apps often show `123 456`; hyphens in recovery codes are kept.
+      const mfaCode = credentials.mfaCode?.replace(/\s+/g, '')
       if (mfaCode) {
         params.mfa_code = mfaCode
       }
