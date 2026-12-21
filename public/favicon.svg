@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Siththara">
+  <rect width="64" height="64" rx="14" fill="#2563EB"/>
+  <!-- giant fountain pen, held like a broom with the nib on the ground -->
+  <g transform="rotate(28 32 32)">
+    <rect x="28.5" y="3" width="7" height="13" rx="3" fill="#0F0F10"/>
+    <rect x="34.6" y="5" width="1.6" height="11" rx="0.8" fill="#F59E0B"/>
+    <rect x="28.5" y="16" width="7" height="2.2" fill="#F59E0B"/>
+    <rect x="28.5" y="18.2" width="7" height="24" fill="#1A1A1C"/>
+    <path d="M28.5 42.2h7l-1 4h-5z" fill="#0F0F10"/>
+    <path d="M29.5 46.2h5l-2.5 13z" fill="#F59E0B"/>
+    <path d="M32 48.5v7" stroke="#0F0F10" stroke-width="0.9" stroke-linecap="round"/>
+    <circle cx="32" cy="49" r="1" fill="#0F0F10"/>
+  </g>
+  <!-- ink trail swept along by the nib -->
+  <path d="M7 57.5c4-1.6 8-2 12.5-1.4" fill="none" stroke="#0F0F10" stroke-width="2" stroke-linecap="round"/>
+  <!-- small person sweeping with the pen -->
+  <g fill="none" stroke="#F3F4F6" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M41.5 38.5l-1.8 9.5"/>
+    <path d="M39.7 48l-4.2 8.5M39.7 48l4.6 8"/>
+    <path d="M41 40.5l-6.6-2.8M40.4 43.2l-8.6 1.6"/>
+  </g>
+  <circle cx="43" cy="33.5" r="3.6" fill="#F3F4F6"/>
+</svg>
