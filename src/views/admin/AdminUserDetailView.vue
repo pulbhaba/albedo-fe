@@ -201,6 +201,7 @@ import {
 } from '@/api/adminUsers'
 import { getApiErrorMessage } from '@/api/roleRequests'
 import { canResetMfa, mfaResetErrorKey, ROLE_OPTIONS, userDisplayName } from '@/domain/adminUsers'
+import { parseServiceTime } from '@/domain/serviceTime'
 import { useAuthStore } from '@/store/auth'
 import UserBadges from './UserBadges.vue'
 
@@ -397,10 +398,10 @@ function formatTime (value?: string | null): string {
     return '—'
   }
 
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })
+  const date = parseServiceTime(value)
+  return date
+    ? formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })
+    : value
 }
 
 watch(username, () => {

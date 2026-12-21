@@ -54,6 +54,9 @@ describe('novel formatting', () => {
     expect(relativeTime('2025-12-01T12:00:00Z', NOW)).toBe('last year')
     expect(relativeTime(null, NOW)).toBe('')
     expect(relativeTime('not a date', NOW)).toBe('')
+    // A zone-less service time is UTC, whatever the viewer's time zone.
+    expect(relativeTime('2026-12-20T09:00:00', NOW)).toBe('3 hours ago')
+    expect(relativeTime('2026-12-20T20:00:00+11:00', NOW)).toBe('3 hours ago')
   })
 
   it('formats calendar dates', () => {

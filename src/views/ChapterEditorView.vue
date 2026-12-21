@@ -279,6 +279,7 @@ import {
 import { isTakenDown } from '@/domain/moderation'
 import { countLabel } from '@/domain/novelFormat'
 import { intlLocale } from '@/i18n'
+import { parseServiceTime } from '@/domain/serviceTime'
 import { useAuthStore } from '@/store/auth'
 
 const LOCAL_COPY_DELAY = 400
@@ -369,14 +370,10 @@ const confirmTitle = computed(() => {
 })
 
 function formatDateTime (value?: string | null): string {
-  if (!value) {
-    return ''
-  }
-
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleString(intlLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const date = parseServiceTime(value)
+  return date
+    ? date.toLocaleString(intlLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : ''
 }
 
 function chapterLink (id: string) {
