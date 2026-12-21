@@ -109,6 +109,47 @@
           </AppCard>
 
           <AppCard>
+            <h2 class="text-lg font-semibold text-gray-1">{{ $t('adminUser.mfa.title') }}</h2>
+            <p class="mt-1 text-sm text-gray-2">{{ $t('adminUser.mfa.hint') }}</p>
+
+            <dl class="mt-3 flex gap-2 text-sm">
+              <dt class="text-gray-2">{{ $t('adminUser.mfa.status') }}</dt>
+              <dd id="mfa-status" class="font-medium text-gray-1">
+                {{ user.mfaEnabled ? $t('adminUser.mfa.on') : $t('adminUser.mfa.off') }}
+              </dd>
+            </dl>
+
+            <AppButton
+              v-if="canResetMfa(user, isSelf)"
+              id="mfa-reset"
+              variant="secondary"
+              size="sm"
+              class="mt-4"
+              :loading="busy === 'mfa'"
+              :disabled="Boolean(busy) || Boolean(confirming)"
+              @click="openConfirmation('mfa')"
+            >
+              {{ $t('adminUser.mfa.reset') }}
+            </AppButton>
+
+            <p v-else-if="user.mfaEnabled && isSelf" class="mt-4 text-sm text-gray-2">
+              {{ $t('adminUser.mfa.self') }}
+              <router-link :to="{ name: 'Account' }" class="font-medium text-blue-3 hover:underline">{{ $t('adminUser.mfa.openAccount') }}</router-link>
+            </p>
+
+            <AppAlert v-if="confirming === 'mfa'" tone="warning" class="mt-4" :title="$t('adminUser.mfa.resetTitle')">
+              {{ $t('adminUser.mfa.resetBody', { username: user.username }) }}
+              <template #actions>
+                <AppButton id="confirm-change" variant="danger" size="sm" @click="confirmPending">{{ $t('adminUser.mfa.resetConfirm') }}</AppButton>
+                <AppButton variant="ghost" size="sm" @click="cancelConfirmation">{{ $t('common.cancel') }}</AppButton>
+              </template>
+            </AppAlert>
+
+            <AppAlert v-if="mfaNotice" id="mfa-notice" tone="success" class="mt-4" tabindex="-1">{{ translate(mfaNotice) }}</AppAlert>
+            <AppAlert v-if="errors.mfa" tone="error" class="mt-4">{{ translate(errors.mfa) }}</AppAlert>
+          </AppCard>
+
+          <AppCard>
             <h2 class="text-lg font-semibold text-gray-1">{{ $t('adminUser.details') }}</h2>
             <dl class="mt-3 space-y-3 text-sm">
               <div>
@@ -154,15 +195,16 @@ import {
   errorStatus,
   getAdminUser,
   grantAdminUserRole,
+  resetAdminUserMfa,
   revokeAdminUserRole,
   setAdminUserEnabled
 } from '@/api/adminUsers'
 import { getApiErrorMessage } from '@/api/roleRequests'
-import { ROLE_OPTIONS, userDisplayName } from '@/domain/adminUsers'
+import { canResetMfa, mfaResetErrorKey, ROLE_OPTIONS, userDisplayName } from '@/domain/adminUsers'
 import { useAuthStore } from '@/store/auth'
 import UserBadges from './UserBadges.vue'
 
-type Control = AdminRole | 'enabled'
+type Control = AdminRole | 'enabled' | 'mfa'
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -175,6 +217,7 @@ const notFound = ref(false)
 const busy = ref<Control | null>(null)
 const confirming = ref<Control | null>(null)
 const errors = reactive<Partial<Record<Control, Text>>>({})
+const mfaNotice = ref<Text>('')
 
 const isSelf = computed(() => Boolean(user.value && authStore.username === user.value.username))
 
@@ -191,6 +234,7 @@ async function loadUser (): Promise<void> {
   loadError.value = ''
   notFound.value = false
   confirming.value = null
+  mfaNotice.value = ''
   clearErrors()
 
   try {
@@ -220,6 +264,10 @@ function changeErrorMessage (error: unknown): Text {
 }
 
 function switchId (control: Control): string {
+  if (control === 'mfa') {
+    return 'mfa-reset'
+  }
+
   return control === 'enabled' ? 'account-enabled' : `role-${control}`
 }
 
@@ -244,20 +292,67 @@ function cancelConfirmation (): void {
   }
 }
 
-/** Sends one change and shows the server's version of the account. */
-async function apply (control: Control, change: () => Promise<AdminUser>): Promise<void> {
+/**
+ * Sends one change and shows the server's version of the account. Resolves
+ * `true` when the change was saved.
+ */
+async function apply (
+  control: Control,
+  change: () => Promise<AdminUser>,
+  errorMessage: (error: unknown) => Text | Promise<Text> = changeErrorMessage
+): Promise<boolean> {
   busy.value = control
   confirming.value = null
   delete errors[control]
-  // After a confirmation closes, focus returns to the switch it came from.
+  // After a confirmation closes, focus returns to the control it came from.
   focusElement(switchId(control))
 
   try {
     user.value = await change()
+    return true
   } catch (error) {
-    errors[control] = changeErrorMessage(error)
+    // Awaited so the controls stay locked until any follow-up request ends.
+    errors[control] = await errorMessage(error)
+    return false
   } finally {
     busy.value = null
+  }
+}
+
+/**
+ * The message for a failed reset. When the service finds nothing to reset,
+ * the page was out of date, so the account is loaded again before the
+ * controls unlock.
+ */
+async function mfaResetErrorMessage (error: unknown): Promise<Text> {
+  const key = mfaResetErrorKey(errorStatus(error), isSelf.value)
+
+  if (key === 'adminUser.mfa.errors.nothingToReset') {
+    await refreshUser()
+  }
+
+  return key ? msg(key) : getApiErrorMessage(error, 'admin.errors.save')
+}
+
+/** Shows the server's current state after a reset found nothing to reset. */
+async function refreshUser (): Promise<void> {
+  try {
+    user.value = await getAdminUser(username.value)
+  } catch {
+    // The error shown for the reset is enough; a later reload fixes the state.
+  }
+}
+
+async function resetMfa (): Promise<void> {
+  const name = user.value?.username ?? username.value
+  mfaNotice.value = ''
+
+  const saved = await apply('mfa', () => resetAdminUserMfa(username.value), mfaResetErrorMessage)
+
+  if (saved) {
+    mfaNotice.value = msg('adminUser.mfa.resetDone', { username: name })
+    // The reset button is gone now; move focus to the confirmation.
+    focusElement('mfa-notice')
   }
 }
 
@@ -288,7 +383,9 @@ function requestEnabledChange (enabled: boolean): void {
 }
 
 function confirmPending (): void {
-  if (confirming.value === 'enabled') {
+  if (confirming.value === 'mfa') {
+    resetMfa()
+  } else if (confirming.value === 'enabled') {
     changeEnabled(false)
   } else if (confirming.value) {
     changeRole(confirming.value, false)

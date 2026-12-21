@@ -28,7 +28,7 @@ import type { AdminUser } from '@/api/adminUsers'
 import { AccountState, accountStates, roleLabel } from '@/domain/adminUsers'
 
 const props = withDefaults(defineProps<{
-  user: Pick<AdminUser, 'username' | 'roles' | 'enabled' | 'locked'>
+  user: Pick<AdminUser, 'username' | 'roles' | 'enabled' | 'locked'> & Partial<Pick<AdminUser, 'mfaEnabled'>>
   showNoRoles?: boolean
 }>(), {
   showNoRoles: true
@@ -37,7 +37,8 @@ const props = withDefaults(defineProps<{
 const STATE_CLASSES: Record<AccountState['tone'], string> = {
   active: 'bg-green-1/10 text-green-1',
   disabled: 'bg-red-1/10 text-red-1',
-  locked: 'bg-amber-1/10 text-amber-1'
+  locked: 'bg-amber-1/10 text-amber-1',
+  mfa: 'bg-black-3 text-gray-1'
 }
 
 const states = computed(() => accountStates(props.user))

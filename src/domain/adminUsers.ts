@@ -150,11 +150,14 @@ export function roleLabel (role: string): string {
 export interface AccountState {
   /** Locale key of the state's name. */
   labelKey: string
-  tone: 'active' | 'disabled' | 'locked'
+  tone: 'active' | 'disabled' | 'locked' | 'mfa'
 }
 
-/** Account states to show as badges; a disabled account may also be locked. */
-export function accountStates (user: Pick<AdminUser, 'enabled' | 'locked'>): AccountState[] {
+/**
+ * Account states to show as badges; a disabled account may also be locked.
+ * Two-step sign-in is listed when it is on.
+ */
+export function accountStates (user: Pick<AdminUser, 'enabled' | 'locked'> & Partial<Pick<AdminUser, 'mfaEnabled'>>): AccountState[] {
   const states: AccountState[] = [
     user.enabled ? { labelKey: 'accountState.enabled', tone: 'active' } : { labelKey: 'accountState.disabled', tone: 'disabled' }
   ]
@@ -163,5 +166,35 @@ export function accountStates (user: Pick<AdminUser, 'enabled' | 'locked'>): Acc
     states.push({ labelKey: 'accountState.locked', tone: 'locked' })
   }
 
+  if (user.mfaEnabled) {
+    states.push({ labelKey: 'accountState.mfa', tone: 'mfa' })
+  }
+
   return states
+}
+
+/**
+ * Whether an administrator may reset this account's two-step sign-in here.
+ * Their own account is left to the self-service turn-off on the account page,
+ * which asks for their password and a code.
+ */
+export function canResetMfa (user: Pick<AdminUser, 'mfaEnabled'>, isSelf: boolean): boolean {
+  return user.mfaEnabled && !isSelf
+}
+
+/**
+ * Locale key for a failed two-step sign-in reset, or `undefined` to use the
+ * general save error. A 409 is either the administrator's own account or an
+ * account with nothing to reset.
+ */
+export function mfaResetErrorKey (status: number | undefined, isSelf: boolean): string | undefined {
+  if (status === 404) {
+    return 'adminUser.errors.gone'
+  }
+
+  if (status === 409) {
+    return isSelf ? 'adminUser.mfa.errors.self' : 'adminUser.mfa.errors.nothingToReset'
+  }
+
+  return undefined
 }

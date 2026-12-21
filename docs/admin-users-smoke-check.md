@@ -37,8 +37,17 @@ data.
    warning. Disable `admin2` (or remove its administrator role), then try to
    remove your own administrator role: the service refuses with 409 and the
    message appears under the switch, which stays on.
-5. Open `/admin/users/no-such-user` and confirm "Account not found".
-6. Sign in as `reader` in another browser before a role change and confirm the
+5. Two-step sign-in: as `reader`, turn on two-step sign-in on the account
+   page. As `admin1`, confirm the list shows a **Two-step sign-in** badge for
+   `reader`, open `reader`, and confirm the **Two-step sign-in** card says
+   **On**. Choose **Reset two-step sign-in**; confirm that it asks first and
+   that **Cancel** leaves it on. Reset it and confirm the success message, the
+   status **Off**, and that the button is gone. Check that `reader`'s open
+   session ends, that `reader` signs in with the password only, and can turn
+   two-step sign-in on again. With two-step sign-in on for `admin1`, open
+   `admin1`: there is no reset button, only a link to the account page.
+6. Open `/admin/users/no-such-user` and confirm "Account not found".
+7. Sign in as `reader` in another browser before a role change and confirm the
    change applies only after that session refreshes or signs in again.
 
 ## Writer requests

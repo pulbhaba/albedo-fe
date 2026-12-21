@@ -6,11 +6,15 @@ import {
   getAdminUser,
   grantAdminUserRole,
   listAdminUsers,
+  readAdminUser,
+  resetAdminUserMfa,
   revokeAdminUserRole,
   setAdminUserEnabled
 } from './adminUsers'
 
-const USER = { id: 1, username: 'ana', roles: ['ROLE_USER'], enabled: true, locked: false }
+const USER = { id: 1, username: 'ana', roles: ['ROLE_USER'], enabled: true, locked: false, mfaEnabled: false }
+/** As sent by auth services from before two-step sign-in. */
+const OLD_USER = { id: 2, username: 'ben', roles: ['ROLE_USER'], enabled: true, locked: false }
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -59,6 +63,38 @@ describe('admin users API', () => {
 
     expect(put).toHaveBeenCalledWith('/api/admin/users/ana/enabled', { enabled: false })
     expect(updated.enabled).toBe(false)
+  })
+
+  it('reads a missing two-step sign-in flag as off', async () => {
+    vi.spyOn(axios, 'get')
+      .mockResolvedValueOnce({ data: OLD_USER } as never)
+      .mockResolvedValueOnce({ data: { items: [OLD_USER, { ...USER, mfaEnabled: true }], total: 2, page: 0, size: 20 } } as never)
+
+    await expect(getAdminUser('ben')).resolves.toEqual({ ...OLD_USER, mfaEnabled: false })
+    const page = await listAdminUsers()
+    expect(page.items.map((user) => user.mfaEnabled)).toEqual([false, true])
+    expect(page.total).toBe(2)
+  })
+
+  it('keeps only a true two-step sign-in flag', () => {
+    expect(readAdminUser({ ...USER, mfaEnabled: true }).mfaEnabled).toBe(true)
+    expect(readAdminUser({ ...USER, mfaEnabled: null }).mfaEnabled).toBe(false)
+    expect(readAdminUser({ ...USER, mfaEnabled: 'yes' as never }).mfaEnabled).toBe(false)
+  })
+
+  it('resets two-step sign-in with DELETE and returns the updated account', async () => {
+    const del = vi.spyOn(axios, 'delete').mockResolvedValue({ data: { ...USER, mfaEnabled: false } } as never)
+
+    const updated = await resetAdminUserMfa('a b')
+
+    expect(del).toHaveBeenCalledWith('/api/admin/users/a%20b/mfa')
+    expect(updated.mfaEnabled).toBe(false)
+  })
+
+  it('passes a refused reset on to the caller', async () => {
+    vi.spyOn(axios, 'delete').mockRejectedValue({ response: { status: 409 } })
+
+    await expect(resetAdminUserMfa('ana')).rejects.toEqual({ response: { status: 409 } })
   })
 
   it('reads the HTTP status from an error', () => {

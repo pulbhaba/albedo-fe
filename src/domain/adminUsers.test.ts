@@ -3,11 +3,13 @@ import { t } from '@/i18n'
 
 import {
   accountStates,
+  canResetMfa,
   DEFAULT_FILTERS,
   filtersFromQuery,
   filtersToParams,
   filtersToQuery,
   MAX_PAGE,
+  mfaResetErrorKey,
   pageCount,
   pageRange,
   roleLabel,
@@ -95,5 +97,28 @@ describe('user presentation', () => {
   it('reports enabled, disabled, and locked states', () => {
     expect(accountStates({ enabled: true, locked: false }).map((state) => t(state.labelKey))).toEqual(['Enabled'])
     expect(accountStates({ enabled: false, locked: true }).map((state) => t(state.labelKey))).toEqual(['Disabled', 'Locked'])
+  })
+
+  it('lists two-step sign-in when it is on', () => {
+    expect(accountStates({ enabled: true, locked: false, mfaEnabled: true }).map((state) => t(state.labelKey)))
+      .toEqual(['Enabled', 'Two-step sign-in'])
+    expect(accountStates({ enabled: true, locked: true, mfaEnabled: false }).map((state) => state.tone))
+      .toEqual(['active', 'locked'])
+  })
+})
+
+describe('two-step sign-in reset', () => {
+  it('is offered only when it is on and the account is not your own', () => {
+    expect(canResetMfa({ mfaEnabled: true }, false)).toBe(true)
+    expect(canResetMfa({ mfaEnabled: true }, true)).toBe(false)
+    expect(canResetMfa({ mfaEnabled: false }, false)).toBe(false)
+  })
+
+  it('explains a refused reset', () => {
+    expect(t(mfaResetErrorKey(409, true) as string)).toBe('You cannot reset two-step sign-in for your own account here. Turn it off from your account page.')
+    expect(t(mfaResetErrorKey(409, false) as string)).toBe('Two-step sign-in is already off for this account, so there is nothing to reset.')
+    expect(mfaResetErrorKey(404, false)).toBe('adminUser.errors.gone')
+    expect(mfaResetErrorKey(500, false)).toBeUndefined()
+    expect(mfaResetErrorKey(undefined, false)).toBeUndefined()
   })
 })
