@@ -13,6 +13,12 @@ describe('code step failures', () => {
     expect(mfaStepFailure(refused)).toEqual({ restart: true })
   })
 
+  it('starts again from the password when the account is refused with 401', () => {
+    expect(mfaStepFailure(failure(401, ''))).toEqual({ restart: true })
+    expect(mfaStepFailure(failure(401))).toEqual({ restart: true })
+    expect(mfaStepFailure({ response: { status: 401 } })).toEqual({ restart: true })
+  })
+
   it('stays on the code step when rate limited', () => {
     expect(mfaStepFailure(failure(429))).toEqual({ restart: false, message: { key: 'errors.rateLimited' } })
   })

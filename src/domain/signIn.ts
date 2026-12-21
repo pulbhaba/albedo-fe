@@ -7,7 +7,7 @@ import { Message } from '@/i18n/message'
 import { errorMessageFor } from '@/i18n/serverErrors'
 
 export type MfaStepFailure =
-  /** The password is wrong or the account is locked: start again from the password. */
+  /** The password is wrong or the account is locked or disabled: start again from the password. */
   | { restart: true }
   /** A passing problem (rate limit, network, server): stay on the code step with this message. */
   | { restart: false, message: Message }
@@ -18,8 +18,13 @@ export function isInvalidGrant (error: unknown): boolean {
   return (data as { error?: unknown } | null | undefined)?.error === 'invalid_grant'
 }
 
+/**
+ * The auth service refuses a wrong password or a locked account with `401`
+ * and an empty body; `invalid_grant` is the OAuth wording for the same.
+ */
 export function mfaStepFailure (error: unknown): MfaStepFailure {
-  if (isInvalidGrant(error)) {
+  const status = (error as { response?: { status?: unknown } } | null | undefined)?.response?.status
+  if (status === 401 || isInvalidGrant(error)) {
     return { restart: true }
   }
 

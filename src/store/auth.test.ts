@@ -391,4 +391,16 @@ describe('multi-factor sign-in', () => {
     expect(isMfaChallengeError(error)).toBe(false)
     expect(axios.isAxiosError(error)).toBe(true)
   })
+  it('passes a refused account (401, empty body) through unchanged, with or without a code', async () => {
+    const store = useAuthStore()
+    tokenBodies(() => ({ status: 401, data: '' }))
+
+    for (const mfaCode of [undefined, '123456']) {
+      const error = await store.login({ username: 'dora', password: 'wrong', mfaCode }).catch((caught: unknown) => caught)
+
+      expect(isMfaChallengeError(error)).toBe(false)
+      expect((error as { response?: { status?: number } }).response?.status).toBe(401)
+    }
+    expect(store.isAuthenticated).toBe(false)
+  })
 })
