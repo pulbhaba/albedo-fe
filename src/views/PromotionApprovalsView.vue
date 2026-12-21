@@ -104,6 +104,7 @@ import { roleLabel } from '@/domain/adminUsers'
 import { listStatus, pendingFirst, pendingSummary } from '@/domain/listState'
 import { t } from '@/i18n'
 import { formatDate } from '@/i18n/format'
+import { parseServiceTime } from '@/domain/serviceTime'
 
 const requests = ref<RoleRequest[] | null>(null)
 const isLoading = ref(false)
@@ -186,11 +187,8 @@ function statusLabel (status: string): string {
 }
 
 function resolvedLabel (request: RoleRequest): string {
-  if (!request.resolvedAt) {
-    return ''
-  }
-
-  return formatDate(new Date(request.resolvedAt), { dateStyle: 'medium', timeStyle: 'short' })
+  const resolved = parseServiceTime(request.resolvedAt)
+  return resolved ? formatDate(resolved, { dateStyle: 'medium', timeStyle: 'short' }) : ''
 }
 
 function statusClass (status: string): string {

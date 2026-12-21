@@ -1,5 +1,6 @@
 import type { LibraryItem } from '@/api/library'
 import type { ChapterContent, PublishedChapter, ReadingProgress, SaveProgressInput, SaveProgressOptions } from '@/api/novels'
+import { parseServiceTime } from './serviceTime'
 
 /*
  * Reader helpers.
@@ -524,7 +525,7 @@ export interface LibraryReading {
 
 /** Milliseconds since the epoch, or NaN for a missing or invalid time (NaN never compares greater). */
 function time (value: string | null | undefined): number {
-  return value ? Date.parse(value) : NaN
+  return parseServiceTime(value)?.getTime() ?? NaN
 }
 
 /** What the library card says about the reader's place in a novel. */

@@ -6,6 +6,7 @@ import { intlLocale, t } from '@/i18n'
 import { Message, msg, Text } from '@/i18n/message'
 import { httpStatus, serverField, serverMessage } from '@/i18n/serverErrors'
 import { codePointLength } from './account'
+import { parseServiceTime } from './serviceTime'
 
 export const ADMIN_NOVELS_PAGE_SIZE = 20
 
@@ -114,10 +115,10 @@ export function moderationStateLabel (state: ModerationState): string {
 
 /** Date and time such as "Dec 20, 2026, 10:00 AM" in the current language; the input for invalid values. */
 export function formatDateTime (value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+  const date = parseServiceTime(value)
+  return date
+    ? date.toLocaleString(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+    : value
 }
 
 /**

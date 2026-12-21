@@ -9,6 +9,7 @@ import type {
 import { intlLocale, t } from '../i18n'
 import { Message, msg, Text } from '../i18n/message'
 import { hasAllRoles, WRITER_ROLES } from '../router/access'
+import { parseServiceTime } from './serviceTime'
 
 /** Writing needs `ROLE_EDITOR`; administration does not include writing. */
 export function canManageManuscripts (roles: readonly string[]): boolean {
@@ -385,10 +386,10 @@ export function retryDelay (attempts: number): number {
 }
 
 export function formatClock (value: string, locale = intlLocale()): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  const date = parseServiceTime(value)
+  return date
+    ? date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    : ''
 }
 
 /** Short status line for the editor. */

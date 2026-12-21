@@ -1,6 +1,7 @@
 import type { CompletionStatus, Genre, Novel } from '@/api/novels'
 import { intlLocale, t } from '@/i18n'
 import { formatNumber, formatRelativeTime } from '@/i18n/format'
+import { parseServiceTime } from './serviceTime'
 
 export const COMPLETION_STATUSES: readonly CompletionStatus[] = ['ongoing', 'completed', 'hiatus']
 
@@ -44,17 +45,13 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 
 /** "3 days ago" style time; "just now" under a minute; "" for missing or invalid input. */
 export function relativeTime (value?: string | null, now: Date = new Date()): string {
-  if (!value) {
+  const date = parseServiceTime(value)
+
+  if (!date) {
     return ''
   }
 
-  const time = new Date(value).getTime()
-
-  if (Number.isNaN(time)) {
-    return ''
-  }
-
-  const seconds = Math.round((time - now.getTime()) / 1000)
+  const seconds = Math.round((date.getTime() - now.getTime()) / 1000)
 
   if (Math.abs(seconds) < 60) {
     return t('time.justNow')
@@ -71,14 +68,10 @@ export function relativeTime (value?: string | null, now: Date = new Date()): st
 
 /** Calendar date such as "Dec 20, 2026" in the current language; "" for missing or invalid input. */
 export function formatDate (value?: string | null): string {
-  if (!value) {
-    return ''
-  }
-
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleDateString(intlLocale(), { year: 'numeric', month: 'short', day: 'numeric' })
+  const date = parseServiceTime(value)
+  return date
+    ? date.toLocaleDateString(intlLocale(), { year: 'numeric', month: 'short', day: 'numeric' })
+    : ''
 }
 
 /** Stable small hash of a string, for picking fallback cover colours. */
