@@ -55,8 +55,11 @@ Use `reader`, with the authenticator app's clock correct.
 1. The **Two-step sign-in** card shows **Off** and a **Turn on** button.
 2. Choose **Turn on**, enter a wrong current password, and confirm the wrong
    password message under the field. **Cancel** returns to **Off**.
-3. Choose **Turn on** with the right password. Scan the QR code with the app,
-   or type the grouped setup key. Enter a wrong 6-digit code: the wrong-code
+3. Choose **Turn on** with the right password. Scan the QR code with the app
+   (also try a password manager that reads QR codes from the screen, such as
+   the Bitwarden or 1Password browser extension), or type the grouped setup
+   key. On a phone, **Open in an authenticator app on this device** offers the
+   account to the installed authenticator or password manager. Enter a wrong 6-digit code: the wrong-code
    message appears under the field. Enter the code the app shows now.
 4. The ten recovery codes appear once, in a dialog, with the "save these now"
    warning. Escape and clicking outside do not close it, and reloading the tab

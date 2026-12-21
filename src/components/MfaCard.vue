@@ -89,9 +89,9 @@
               v-if="qrDataUrl"
               :src="qrDataUrl"
               :alt="$t('account.mfa.qrAlt')"
-              class="h-48 w-48 rounded-md bg-white p-2"
-              width="192"
-              height="192"
+              class="h-64 w-64 rounded-md bg-white"
+              width="256"
+              height="256"
             >
             <AppAlert v-else-if="qrFailed" tone="warning">{{ $t('account.mfa.qrFailed') }}</AppAlert>
           </div>
@@ -105,6 +105,9 @@
               >{{ formatSecret(setup.secret) }}</code>
               <AppButton variant="secondary" size="sm" @click="copy(setup.secret)">{{ $t('account.mfa.copy') }}</AppButton>
             </div>
+            <p class="mt-3 text-sm">
+              <a :href="setup.otpauthUri" class="rounded font-medium text-blue-3 hover:text-blue-2">{{ $t('account.mfa.openInApp') }}</a>
+            </p>
           </div>
 
           <FormField
@@ -171,7 +174,6 @@
 </template>
 
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { disableMfa, enableMfa, getMyMfaStatus, MfaSetup, MfaStatus, regenerateRecoveryCodes, startMfaSetup } from '@/api/account'
@@ -188,6 +190,7 @@ import {
   MfaCodeKind,
   MfaErrors,
   mfaErrorFromApi,
+  mfaQrImageSrc,
   normalizeCode,
   validateMfaCode,
   validateMfaConfirmation,
@@ -317,7 +320,7 @@ async function startSetup (): Promise<void> {
   step.value = 'setupScan'
 
   try {
-    qrDataUrl.value = await QRCode.toDataURL(setup.value.otpauthUri, { errorCorrectionLevel: 'M', margin: 1, width: 192 })
+    qrDataUrl.value = await mfaQrImageSrc(setup.value.otpauthUri)
   } catch {
     qrFailed.value = true
   }
