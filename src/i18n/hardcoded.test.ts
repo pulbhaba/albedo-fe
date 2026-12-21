@@ -196,7 +196,7 @@ const SCRIPT_LITERAL = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|
 
 /**
  * Text that is not shown to users: values sent to the services (request
- * reasons, the service's default chapter title), auth headers, and CSS.
+ * reasons, the service's default chapter title), and auth headers.
  */
 const SCRIPT_ALLOWED = new Set<string>([
   'Requested writer access from the Become a writer page.',
@@ -206,7 +206,6 @@ const SCRIPT_ALLOWED = new Set<string>([
   // Authorization headers (written with `$` + `{` so lint does not take them for templates).
   'Bearer $' + '{accessToken}',
   'Bearer $' + '{authStore.accessToken}',
-  'Georgia, Cambria, "Times New Roman", Times, serif',
   // Identifiers that look like words: route names, keyboard keys, and parts of
   // message keys (`moderation.summary.takenDown${'$'}{variant}`).
   'Account', 'Forbidden', 'Home', 'Library', 'Login', 'Novel', 'Novels', 'Writing',

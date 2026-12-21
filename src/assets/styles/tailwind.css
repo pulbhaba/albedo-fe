@@ -4,9 +4,18 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* Font stacks for inline styles, such as the reader's font setting. */
+    --font-serif: theme('fontFamily.serif');
+    --font-sans: theme('fontFamily.sans');
+  }
+
   html {
     color-scheme: dark;
     @apply bg-black-1 text-gray-1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   /* Visible keyboard focus for every interactive element. */

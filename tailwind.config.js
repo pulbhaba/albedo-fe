@@ -1,9 +1,20 @@
 // Design tokens. The app uses a dark theme by default; templates refer to these
 // numbered colours (for example `bg-black-2`, `text-gray-1`, `text-green-1`).
+const defaultTheme = require('tailwindcss/defaultTheme')
+
+// Bundled fonts (see `src/assets/styles/fonts.css`), then a Noto Sinhala
+// fallback for Sinhala text, then the platform fonts while they load.
+const serif = ['"Literata Variable"', 'Literata', '"Noto Serif Sinhala Variable"', '"Noto Serif Sinhala"', 'Georgia', 'Cambria', '"Times New Roman"', 'Times', 'serif']
+const sans = ['"Inter Variable"', 'Inter', '"Noto Sans Sinhala Variable"', '"Noto Sans Sinhala"', ...defaultTheme.fontFamily.sans]
+
 module.exports = {
   content: ['./src/**/*.{vue,js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        serif, // reading text: chapters, headings, the editor
+        sans // the app interface (default)
+      },
       colors: {
         black: {
           1: '#0F0F10', // page background

@@ -62,7 +62,10 @@ mocked API data.
    choosing one opens it and closes the drawer.
 5. **Reader settings**: change theme (Dark, Light, Sepia), text size, font
    (Serif, Sans), line spacing, and width. The page updates at once; reload and
-   open another chapter: the settings stay (stored in this browser).
+   open another chapter: the settings stay (stored in this browser). Serif
+   shows Literata and Sans shows Inter on every device; Sinhala text uses Noto
+   Serif Sinhala or Noto Sans Sinhala. The network panel shows the fonts served
+   from the app (`/fonts/...`), never from an external font host.
 6. On the latest chapter, "End of published chapters — check back soon"
    appears and Next is disabled.
 7. Click through several chapters quickly (or throttle the network): the page
