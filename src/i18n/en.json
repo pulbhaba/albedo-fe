@@ -767,7 +767,8 @@
     "accountState": {
         "enabled": "Enabled",
         "disabled": "Disabled",
-        "locked": "Locked"
+        "locked": "Locked",
+        "mfa": "Two-step sign-in"
     },
     "admin": {
         "sections": "Administration",
@@ -830,6 +831,24 @@
         "name": "Name",
         "created": "Created",
         "lastUpdated": "Last updated",
+        "mfa": {
+            "title": "Two-step sign-in",
+            "hint": "When it is on, this person enters a code from an authenticator app, or a recovery code, after their password.",
+            "status": "Status",
+            "on": "On",
+            "off": "Off",
+            "reset": "Reset two-step sign-in",
+            "resetTitle": "Reset two-step sign-in?",
+            "resetBody": "Use this when {username} has lost their authenticator app and recovery codes. They will sign in with their password only and can set up two-step sign-in again from their account page. Their current sessions end and they must sign in again.",
+            "resetConfirm": "Reset two-step sign-in",
+            "resetDone": "Two-step sign-in is reset. {username} can sign in with their password only and set it up again.",
+            "self": "To turn off two-step sign-in for your own account, use your account page. It asks for your password and a code.",
+            "openAccount": "Open your account",
+            "errors": {
+                "self": "You cannot reset two-step sign-in for your own account here. Turn it off from your account page.",
+                "nothingToReset": "Two-step sign-in is already off for this account, so there is nothing to reset."
+            }
+        },
         "errors": {
             "load": "The account is unavailable right now.",
             "gone": "This account no longer exists."
